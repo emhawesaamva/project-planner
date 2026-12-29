@@ -1,0 +1,8 @@
+{
+  "name": "@pp/engine",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts", "./internal": "./src/internal.ts" },
+  "scripts": { "typecheck": "tsc -p tsconfig.json", "build": "tsc -p tsconfig.json" }
+}

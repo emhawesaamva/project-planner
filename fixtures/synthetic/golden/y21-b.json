@@ -1,0 +1,109 @@
+{
+ "id": "y21-b",
+ "description": "Y21 (b): Alpha plus a milestone dated Mon 2027-03-15",
+ "cases": [
+  {
+   "name": "b",
+   "today": "2027-01-15",
+   "snapshot": {
+    "settings": {
+     "fiscalYearStartMonth": 10,
+     "windowMonths": 12,
+     "sizeBands": [
+      {
+       "size": "XS",
+       "maxDays": 5
+      },
+      {
+       "size": "S",
+       "maxDays": 15
+      },
+      {
+       "size": "M",
+       "maxDays": 30
+      },
+      {
+       "size": "L",
+       "maxDays": 60
+      },
+      {
+       "size": "XL",
+       "maxDays": null
+      }
+     ]
+    },
+    "people": [
+     {
+      "id": "per_avery",
+      "name": "Avery",
+      "capacity": [
+       {
+        "from": null,
+        "percent": 80
+       }
+      ]
+     },
+     {
+      "id": "per_blake",
+      "name": "Blake",
+      "capacity": [
+       {
+        "from": null,
+        "percent": 80
+       }
+      ]
+     }
+    ],
+    "events": [],
+    "projects": [
+     {
+      "id": "prj_alpha",
+      "key": "alpha-upgrade",
+      "title": "Alpha Upgrade",
+      "planTitle": null,
+      "type": "work",
+      "lifecycle": "active",
+      "rank": 1,
+      "groupId": null,
+      "startDate": "2027-02-01",
+      "finishDate": null,
+      "sizeDays": 10,
+      "remainingDays": null,
+      "closure": null,
+      "deletedAt": null
+     }
+    ],
+    "milestones": [
+     {
+      "id": "mil_1",
+      "projectId": "prj_alpha",
+      "kind": "milestone",
+      "number": 1,
+      "name": "M1",
+      "date": "2027-03-15",
+      "deadlineType": null,
+      "status": "upcoming"
+     }
+    ],
+    "tasks": [],
+    "assignments": [
+     {
+      "id": "asg_1",
+      "projectId": "prj_alpha",
+      "personId": "per_avery",
+      "allocationPercent": 50,
+      "sortOrder": 1
+     },
+     {
+      "id": "asg_2",
+      "projectId": "prj_alpha",
+      "personId": "per_blake",
+      "allocationPercent": 20,
+      "sortOrder": 2
+     }
+    ],
+    "dependencies": []
+   }
+  }
+ ]
+}

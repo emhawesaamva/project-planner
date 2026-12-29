@@ -1,0 +1,4 @@
+#!/bin/sh
+# OPS-003: secret scan (SEC-200 regex, PEM blocks, simple-mode token shape) over the tracked and staged files.
+# MIG-026: the same run also refuses staged paths under fixtures/wiki-snapshot and migrate-out.
+exec node tools/secrets.mjs --staged

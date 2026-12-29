@@ -1,0 +1,445 @@
+{
+ "id": "tracker-13",
+ "description": "Part 4 section 13 dependency tracker scenario (Alpha, Beta, Gamma, d1..d12), today 2026-12-04",
+ "cases": [
+  {
+   "name": "tracker",
+   "today": "2026-12-04",
+   "snapshot": {
+    "settings": {
+     "fiscalYearStartMonth": 10,
+     "windowMonths": 12,
+     "sizeBands": [
+      {
+       "size": "XS",
+       "maxDays": 5
+      },
+      {
+       "size": "S",
+       "maxDays": 15
+      },
+      {
+       "size": "M",
+       "maxDays": 30
+      },
+      {
+       "size": "L",
+       "maxDays": 60
+      },
+      {
+       "size": "XL",
+       "maxDays": null
+      }
+     ],
+     "loadBands": [
+      0.75,
+      0.9,
+      1.1,
+      1.3,
+      1.5
+     ],
+     "dependencySoonDays": 30,
+     "staleDaysDefault": 30,
+     "peopleOrder": []
+    },
+    "people": [
+     {
+      "id": "per_avery",
+      "name": "Avery",
+      "kind": "team",
+      "capacity": [
+       {
+        "from": null,
+        "percent": 80
+       }
+      ]
+     },
+     {
+      "id": "per_blake",
+      "name": "Blake",
+      "kind": "team",
+      "capacity": [
+       {
+        "from": null,
+        "percent": 80
+       }
+      ]
+     },
+     {
+      "id": "per_casey",
+      "name": "Casey",
+      "kind": "team",
+      "capacity": [
+       {
+        "from": null,
+        "percent": 70
+       }
+      ]
+     },
+     {
+      "id": "per_devon",
+      "name": "Devon",
+      "kind": "team",
+      "capacity": [
+       {
+        "from": null,
+        "percent": 80
+       }
+      ]
+     }
+    ],
+    "events": [],
+    "projects": [
+     {
+      "id": "prj_alpha",
+      "key": "alpha-upgrade",
+      "title": "Alpha Upgrade",
+      "planTitle": null,
+      "type": "work",
+      "lifecycle": "active",
+      "rank": 1,
+      "groupId": null,
+      "startDate": "2026-12-01",
+      "finishDate": null,
+      "sizeDays": 10,
+      "remainingDays": null,
+      "remainingAsOf": null,
+      "epic": null,
+      "closure": null,
+      "deletedAt": null,
+      "version": 1
+     },
+     {
+      "id": "prj_beta",
+      "key": "beta-migration",
+      "title": "Beta Migration",
+      "planTitle": null,
+      "type": "work",
+      "lifecycle": "active",
+      "rank": 2,
+      "groupId": null,
+      "startDate": "2026-11-02",
+      "finishDate": null,
+      "sizeDays": 10,
+      "remainingDays": null,
+      "remainingAsOf": null,
+      "epic": null,
+      "closure": null,
+      "deletedAt": null,
+      "version": 1
+     },
+     {
+      "id": "prj_gamma",
+      "key": "gamma-hand-over",
+      "title": "Gamma Hand-over",
+      "planTitle": null,
+      "type": "work",
+      "lifecycle": "active",
+      "rank": 3,
+      "groupId": null,
+      "startDate": "2026-12-07",
+      "finishDate": null,
+      "sizeDays": 14,
+      "remainingDays": null,
+      "remainingAsOf": null,
+      "epic": null,
+      "closure": null,
+      "deletedAt": null,
+      "version": 1
+     }
+    ],
+    "milestones": [
+     {
+      "id": "mil_a1",
+      "projectId": "prj_alpha",
+      "kind": "milestone",
+      "number": 1,
+      "name": "Alpha 1",
+      "date": "2027-01-29",
+      "deadlineType": null,
+      "status": "upcoming"
+     },
+     {
+      "id": "mil_a2",
+      "projectId": "prj_alpha",
+      "kind": "milestone",
+      "number": 2,
+      "name": "Alpha 2",
+      "date": "2027-03-26",
+      "deadlineType": null,
+      "status": "upcoming"
+     },
+     {
+      "id": "mil_b1",
+      "projectId": "prj_beta",
+      "kind": "milestone",
+      "number": 1,
+      "name": "Beta 1",
+      "date": "2026-11-20",
+      "deadlineType": null,
+      "status": "done"
+     },
+     {
+      "id": "mil_b2",
+      "projectId": "prj_beta",
+      "kind": "milestone",
+      "number": 2,
+      "name": "Beta 2",
+      "date": "2027-02-26",
+      "deadlineType": null,
+      "status": "upcoming"
+     },
+     {
+      "id": "mil_g1",
+      "projectId": "prj_gamma",
+      "kind": "milestone",
+      "number": 1,
+      "name": "Gamma 1",
+      "date": "2027-04-30",
+      "deadlineType": null,
+      "status": "upcoming"
+     }
+    ],
+    "tasks": [],
+    "assignments": [
+     {
+      "id": "asg_1",
+      "projectId": "prj_alpha",
+      "personId": "per_avery",
+      "allocationPercent": 50,
+      "sortOrder": 1
+     },
+     {
+      "id": "asg_2",
+      "projectId": "prj_alpha",
+      "personId": "per_blake",
+      "allocationPercent": 20,
+      "sortOrder": 2
+     },
+     {
+      "id": "asg_3",
+      "projectId": "prj_alpha",
+      "personId": "per_casey",
+      "allocationPercent": 10,
+      "sortOrder": 3
+     },
+     {
+      "id": "asg_4",
+      "projectId": "prj_beta",
+      "personId": "per_avery",
+      "allocationPercent": 50,
+      "sortOrder": 1
+     },
+     {
+      "id": "asg_5",
+      "projectId": "prj_beta",
+      "personId": "per_devon",
+      "allocationPercent": 50,
+      "sortOrder": 2
+     },
+     {
+      "id": "asg_6",
+      "projectId": "prj_gamma",
+      "personId": "per_casey",
+      "allocationPercent": 1,
+      "sortOrder": 1
+     }
+    ],
+    "dependencies": [
+     {
+      "id": "dep_d1",
+      "projectId": "prj_alpha",
+      "type": "decision",
+      "title": "Approve network change",
+      "milestoneId": "mil_a1",
+      "target": null,
+      "eventId": null,
+      "ownerId": "per_casey",
+      "ownerText": null,
+      "needBy": "2027-01-15",
+      "window": null,
+      "status": "open",
+      "sortOrder": 1
+     },
+     {
+      "id": "dep_d5",
+      "projectId": "prj_alpha",
+      "type": "vendor",
+      "title": "Vendor sandbox",
+      "milestoneId": "mil_a1",
+      "target": null,
+      "eventId": null,
+      "ownerId": null,
+      "ownerText": "Vendor X contact",
+      "needBy": "2026-11-30",
+      "window": null,
+      "status": "open",
+      "sortOrder": 2
+     },
+     {
+      "id": "dep_d7",
+      "projectId": "prj_alpha",
+      "type": "event",
+      "title": "Change freeze",
+      "milestoneId": null,
+      "target": null,
+      "eventId": null,
+      "ownerId": null,
+      "ownerText": null,
+      "needBy": null,
+      "window": {
+       "start": "2026-12-21",
+       "finish": "2027-01-04"
+      },
+      "status": "open",
+      "sortOrder": 3
+     },
+     {
+      "id": "dep_d9",
+      "projectId": "prj_alpha",
+      "type": "decision",
+      "title": "Retired option",
+      "milestoneId": null,
+      "target": null,
+      "eventId": null,
+      "ownerId": null,
+      "ownerText": null,
+      "needBy": null,
+      "window": null,
+      "status": "superseded",
+      "sortOrder": 4
+     },
+     {
+      "id": "dep_d10",
+      "projectId": "prj_alpha",
+      "type": "project",
+      "title": "Omega Project",
+      "milestoneId": null,
+      "target": null,
+      "eventId": null,
+      "ownerId": null,
+      "ownerText": null,
+      "needBy": null,
+      "window": null,
+      "status": "open",
+      "sortOrder": 5
+     },
+     {
+      "id": "dep_d2",
+      "projectId": "prj_beta",
+      "type": "decision",
+      "title": "approve network change",
+      "milestoneId": "mil_b2",
+      "target": null,
+      "eventId": null,
+      "ownerId": null,
+      "ownerText": null,
+      "needBy": null,
+      "window": null,
+      "status": "open",
+      "sortOrder": 1
+     },
+     {
+      "id": "dep_d6",
+      "projectId": "prj_beta",
+      "type": "project",
+      "title": "Alpha Upgrade milestone 1",
+      "milestoneId": "mil_b1",
+      "target": {
+       "projectId": "prj_alpha",
+       "milestoneId": "mil_a1"
+      },
+      "eventId": null,
+      "ownerId": null,
+      "ownerText": null,
+      "needBy": "2026-12-20",
+      "window": null,
+      "status": "open",
+      "sortOrder": 2
+     },
+     {
+      "id": "dep_d8",
+      "projectId": "prj_beta",
+      "type": "vendor",
+      "title": "Old vendor quote",
+      "milestoneId": null,
+      "target": null,
+      "eventId": null,
+      "ownerId": null,
+      "ownerText": null,
+      "needBy": null,
+      "window": null,
+      "status": "resolved",
+      "sortOrder": 3
+     },
+     {
+      "id": "dep_d11",
+      "projectId": "prj_beta",
+      "type": "blocker",
+      "title": "Licence key",
+      "milestoneId": "mil_b2",
+      "target": null,
+      "eventId": null,
+      "ownerId": "per_devon",
+      "ownerText": null,
+      "needBy": "2027-03-01",
+      "window": null,
+      "status": "conflict",
+      "sortOrder": 4
+     },
+     {
+      "id": "dep_d12",
+      "projectId": "prj_beta",
+      "type": "staffing",
+      "title": "Backfill hire",
+      "milestoneId": "mil_b1",
+      "target": null,
+      "eventId": null,
+      "ownerId": "per_devon",
+      "ownerText": null,
+      "needBy": null,
+      "window": null,
+      "status": "open",
+      "sortOrder": 5
+     },
+     {
+      "id": "dep_d3",
+      "projectId": "prj_gamma",
+      "type": "project",
+      "title": "Alpha Upgrade milestone 1",
+      "milestoneId": "mil_g1",
+      "target": {
+       "projectId": "prj_alpha",
+       "milestoneId": "mil_a1"
+      },
+      "eventId": null,
+      "ownerId": null,
+      "ownerText": null,
+      "needBy": "2027-01-10",
+      "window": null,
+      "status": "open",
+      "sortOrder": 1
+     },
+     {
+      "id": "dep_d4",
+      "projectId": "prj_gamma",
+      "type": "project",
+      "title": "Beta Migration",
+      "milestoneId": null,
+      "target": {
+       "projectId": "prj_beta",
+       "milestoneId": null
+      },
+      "eventId": null,
+      "ownerId": null,
+      "ownerText": null,
+      "needBy": null,
+      "window": null,
+      "status": "open",
+      "sortOrder": 2
+     }
+    ]
+   }
+  }
+ ]
+}

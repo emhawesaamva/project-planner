@@ -1,0 +1,149 @@
+{
+  "note": "Expected values of the enum catalogue test (enums.test.ts): one row per enum, its key and its cell of values and labels. A deliberate change of an enum or a label is made here too.",
+  "rows": [
+    {
+      "key": "`lifecycle` (project)",
+      "cell": "`proposed` = Proposed; \"Proposed\" · `active` = Active; \"Active\" (or \"At risk\" when health ≠ on-track) · `paused` = Paused; \"Paused\" · `complete` = Complete; \"Complete\" · `deferred` = Deferred; \"Deferred\" (legacy folder `deferred/`, status paused) · `cancelled` = Cancelled; \"Cancelled\""
+    },
+    {
+      "key": "`health` (project)",
+      "cell": "`on-track` = On track; \"Active\" · `at-risk` = At risk; \"At risk\" · `off-track` = Off track; \"At risk\""
+    },
+    {
+      "key": "`project.type`",
+      "cell": "`work` = Project; — · `event` = Event; — (not the `events` collection, whose UI label is \"Calendar window\"; [Superseded by owner decision OWN-D47 (2026-12-20): the enum was `project.kind` and the member `kind`])"
+    },
+    {
+      "key": "`size` band (derived, never stored; read-model field `sizeBand`)",
+      "cell": "`XS` `S` `M` `L` `XL` = same text; same"
+    },
+    {
+      "key": "`milestone.deadlineType`",
+      "cell": "`hard` = Hard; \"Hard\" · `soft` = Soft; \"Soft\" · `null` = not set (warning `milestone.deadline_type_missing`; the legacy parser read it as \"Hard\") (Part 4 BR-GEN-10: `Deadline type` `Hard`/`Soft` ↔ `hard`/`soft`)"
+    },
+    {
+      "key": "`visibility` (project; briefings had it until OWN-D120)",
+      "cell": "`normal` = Normal; — · `restricted` = Restricted; —"
+    },
+    {
+      "key": "`closure.kind`",
+      "cell": "`complete` · `deferred` · `cancelled` (equal to the lifecycle entered)"
+    },
+    {
+      "key": "`person.kind`",
+      "cell": "`team` = Team member; — · `stakeholder` = Stakeholder; — · `consultant` = Consultant; — · `placeholder` = Planned hire; \"New Hire\" · `project-manager` = Project manager; —"
+    },
+    {
+      "key": "`user.role`",
+      "cell": "`owner` = Owner · `planner` = Planner · `contributor` = Contributor · `viewer` = Viewer (no legacy)"
+    },
+    {
+      "key": "`user.status`",
+      "cell": "`active` = Active · `disabled` = Disabled"
+    },
+    {
+      "key": "token `scopes`",
+      "cell": "`read` · `propose` · `status` · `plan:write` · `admin` (labels as written; role ceilings of canon §C14.10: viewer → read; contributor → read, propose, status; planner → + plan:write; owner → + admin)"
+    },
+    {
+      "key": "`settings.unitDisplay`",
+      "cell": "`days` = Days · `hours` = Hours (UI unit for sizes and task days)"
+    },
+    {
+      "key": "`milestone.kind`",
+      "cell": "`milestone` = Milestone; numbered row · [was `key-date` = Key date; unnumbered row; removed by OWN-D16] · `deadline` = Deadline; — (legacy: the project's `deadline` frontmatter) [Superseded by owner decision OWN-D16 (2026-12-15): the milestone kind key-date is removed; a milestone is a milestone or a deadline.]"
+    },
+    {
+      "key": "`milestone.status`",
+      "cell": "`upcoming` = Upcoming; \"Upcoming\" (⏳) · `done` = Done; \"Done\" (✅); for `kind = deadline` the UI label of `done` is Met [Superseded by owner decision OWN-D37 (2026-12-20): the second label of an upcoming milestone, Date unconfirmed with its question-mark icon, is removed with the confirmation flag]"
+    },
+    {
+      "key": "`task.status`",
+      "cell": "`not-started` = Not started; \"Not started\" (⏳) · `in-progress` = In progress; \"Under way\" (▶) · `done` = Done; \"Done\" (✅) [Superseded by owner decisions OWN-D42 and OWN-D45 (2026-12-20): the value was under-way with the label Under way in both columns; migration 0019 rewrites the stored value; the legacy wiki's ▶ still reads Under way]"
+    },
+    {
+      "key": "assignment allocation basis (derived, never stored)",
+      "cell": "\"Set\" when `allocationPercent != null`; \"No allocation set\" when `allocationPercent = null`; the legacy values \"Even split\" and \"No share set\" are retired and are not enum values (Part 4 BR-GEN-10)"
+    },
+    {
+      "key": "`dependency.type`",
+      "cell": "`project` `decision` `stakeholder` `vendor` `staffing` `event` `blocker` `task` = same word capitalised; \"Project\", \"Decision\", \"Stakeholder\", \"Vendor\", \"Staffing\", \"Event\", \"Blocker\", \"Task\""
+    },
+    {
+      "key": "`dependency.status`",
+      "cell": "`open` = Open; \"Open\" · `resolved` = Resolved; \"Resolved\" · `conflict` = Conflict to resolve; \"Conflict to resolve\" · `superseded` = Superseded; \"Superseded\""
+    },
+    {
+      "key": "`event.kind` (Zod enum `CalendarWindowKind`; ruling Q15)",
+      "cell": "`freeze` = Change freeze · `holiday` = Holiday · `cycle` = Cycle · `other` = Other; —"
+    },
+    {
+      "key": "`event.scope`",
+      "cell": "`all` = All projects · `projects` = Selected projects; —"
+    },
+    {
+      "key": "`source.kind` (`proposals.source.kind`)",
+      "cell": "`owner` = Owner · `email` · `teams` · `meeting` · `jira` · `document` · `agent` · `migrated`; —"
+    },
+    {
+      "key": "`proposal.suggestion`",
+      "cell": "`apply` = Apply · `keep` = Keep as is · `unsure` = Unsure; legacy review table \"Suggested\" `new` → `apply`, `keep` → `keep`, `unsure` → `unsure`"
+    },
+    {
+      "key": "`proposal.status`",
+      "cell": "`open` = Open · `accepted` = Accepted · `rejected` = Rejected · `withdrawn` = Withdrawn; —"
+    },
+    {
+      "key": "`origin` (proposal) / `channel` (audit, change set)",
+      "cell": "`ui` `api` `mcp` `migration`; audit and change sets add `system`"
+    },
+    {
+      "key": "`audit.action`",
+      "cell": "`create` `update` `delete` `restore`"
+    },
+    {
+      "key": "`audit.entityType`",
+      "cell": "the plural collection names (`projects`, `users`, `apiTokens`, `sessions`, …; never singular) — every collection except `auditLog`, `changeSets`, `changeFeed`, `counters`, `idempotencyKeys`, `loginAttempts`, `systemEvents`, `migrations`; plus exactly three event types without a document: `export`, `backup`, `migration` (§18) [Extended by owner decisions OWN-D120 and OWN-D121 (2026-12-26): and the retired names of briefings and baselines, which kept records name.]"
+    },
+    {
+      "key": "`attachment.kind`",
+      "cell": "`link` = Link · `jira` = Jira · `sharepoint` = SharePoint · `wiki` = Wiki page; —"
+    },
+    {
+      "key": "`operation.op`",
+      "cell": "`create` `update` `delete`"
+    },
+    {
+      "key": "`operation.entity`",
+      "cell": "`projects` `milestones` `tasks` `assignments` `dependencies` `waits` `events` `people` `goals` `groups` `attachments` `settings` (DM-800) [Superseded by owner decision OWN-D120 (2026-12-26): the entity for briefings is removed.]"
+    },
+    {
+      "key": "`session.purpose`",
+      "cell": "`session` = signed-in session · `mfa` = pending second factor (single use, 5 minutes)"
+    },
+    {
+      "key": "`session.amr[]`",
+      "cell": "`pwd` · `totp` · `passkey` · `oidc` (the last two reserved for Part 8 SEC-081; never assume `pwd` is present)"
+    },
+    {
+      "key": "`idempotency.state`",
+      "cell": "`in-progress` · `done`"
+    },
+    {
+      "key": "`loginAttempt.kind`",
+      "cell": "`account` · `ip`"
+    },
+    {
+      "key": "`systemEvent.level` (Zod enum `SystemEventLevel`)",
+      "cell": "`info` · `warn` · `error`"
+    },
+    {
+      "key": "`systemEvent.kind` (Zod enum `SystemEventKind`; ruling Q15: no enum is named `EventKind`)",
+      "cell": "`error` · `login-failed` · `login-throttled` · `rate-limited` · `forbidden`"
+    },
+    {
+      "key": "`migration.status`",
+      "cell": "`applied`"
+    }
+  ]
+}

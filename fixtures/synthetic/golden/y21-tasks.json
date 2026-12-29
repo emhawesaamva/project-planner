@@ -1,0 +1,272 @@
+{
+ "id": "y21-tasks",
+ "description": "Y21 tasks variant: Design 4 done, Build 5 under way, Test 3 not started, Docs unsized (today Mon 2027-02-08); the variant has every task done by 2027-02-12 at today 2027-02-17",
+ "cases": [
+  {
+   "name": "tasks",
+   "today": "2027-02-08",
+   "snapshot": {
+    "settings": {
+     "fiscalYearStartMonth": 10,
+     "windowMonths": 12,
+     "sizeBands": [
+      {
+       "size": "XS",
+       "maxDays": 5
+      },
+      {
+       "size": "S",
+       "maxDays": 15
+      },
+      {
+       "size": "M",
+       "maxDays": 30
+      },
+      {
+       "size": "L",
+       "maxDays": 60
+      },
+      {
+       "size": "XL",
+       "maxDays": null
+      }
+     ]
+    },
+    "people": [
+     {
+      "id": "per_avery",
+      "name": "Avery",
+      "capacity": [
+       {
+        "from": null,
+        "percent": 80
+       }
+      ]
+     },
+     {
+      "id": "per_blake",
+      "name": "Blake",
+      "capacity": [
+       {
+        "from": null,
+        "percent": 80
+       }
+      ]
+     }
+    ],
+    "events": [],
+    "projects": [
+     {
+      "id": "prj_alpha",
+      "key": "alpha-upgrade",
+      "title": "Alpha Upgrade",
+      "planTitle": null,
+      "type": "work",
+      "lifecycle": "active",
+      "rank": 1,
+      "groupId": null,
+      "startDate": "2027-02-01",
+      "finishDate": null,
+      "sizeDays": null,
+      "remainingDays": null,
+      "closure": null,
+      "deletedAt": null
+     }
+    ],
+    "milestones": [],
+    "tasks": [
+     {
+      "id": "tsk_1",
+      "projectId": "prj_alpha",
+      "name": "Design",
+      "effortDays": 4,
+      "milestoneId": null,
+      "status": "done",
+      "actualFinish": "2027-02-05",
+      "sortOrder": 1
+     },
+     {
+      "id": "tsk_2",
+      "projectId": "prj_alpha",
+      "name": "Build",
+      "effortDays": 5,
+      "milestoneId": null,
+      "status": "in-progress",
+      "actualFinish": null,
+      "sortOrder": 2
+     },
+     {
+      "id": "tsk_3",
+      "projectId": "prj_alpha",
+      "name": "Test",
+      "effortDays": 3,
+      "milestoneId": null,
+      "status": "not-started",
+      "actualFinish": null,
+      "sortOrder": 3
+     },
+     {
+      "id": "tsk_4",
+      "projectId": "prj_alpha",
+      "name": "Docs",
+      "effortDays": null,
+      "milestoneId": null,
+      "status": "not-started",
+      "actualFinish": null,
+      "sortOrder": 4
+     }
+    ],
+    "assignments": [
+     {
+      "id": "asg_1",
+      "projectId": "prj_alpha",
+      "personId": "per_avery",
+      "allocationPercent": 50,
+      "sortOrder": 1
+     },
+     {
+      "id": "asg_2",
+      "projectId": "prj_alpha",
+      "personId": "per_blake",
+      "allocationPercent": 20,
+      "sortOrder": 2
+     }
+    ],
+    "dependencies": []
+   }
+  },
+  {
+   "name": "tasks-all-done",
+   "today": "2027-02-17",
+   "snapshot": {
+    "settings": {
+     "fiscalYearStartMonth": 10,
+     "windowMonths": 12,
+     "sizeBands": [
+      {
+       "size": "XS",
+       "maxDays": 5
+      },
+      {
+       "size": "S",
+       "maxDays": 15
+      },
+      {
+       "size": "M",
+       "maxDays": 30
+      },
+      {
+       "size": "L",
+       "maxDays": 60
+      },
+      {
+       "size": "XL",
+       "maxDays": null
+      }
+     ]
+    },
+    "people": [
+     {
+      "id": "per_avery",
+      "name": "Avery",
+      "capacity": [
+       {
+        "from": null,
+        "percent": 80
+       }
+      ]
+     },
+     {
+      "id": "per_blake",
+      "name": "Blake",
+      "capacity": [
+       {
+        "from": null,
+        "percent": 80
+       }
+      ]
+     }
+    ],
+    "events": [],
+    "projects": [
+     {
+      "id": "prj_alpha",
+      "key": "alpha-upgrade",
+      "title": "Alpha Upgrade",
+      "planTitle": null,
+      "type": "work",
+      "lifecycle": "active",
+      "rank": 1,
+      "groupId": null,
+      "startDate": "2027-02-01",
+      "finishDate": null,
+      "sizeDays": null,
+      "remainingDays": null,
+      "closure": null,
+      "deletedAt": null
+     }
+    ],
+    "milestones": [],
+    "tasks": [
+     {
+      "id": "tsk_1",
+      "projectId": "prj_alpha",
+      "name": "Design",
+      "effortDays": 4,
+      "milestoneId": null,
+      "status": "done",
+      "actualFinish": "2027-02-05",
+      "sortOrder": 1
+     },
+     {
+      "id": "tsk_2",
+      "projectId": "prj_alpha",
+      "name": "Build",
+      "effortDays": 5,
+      "milestoneId": null,
+      "status": "done",
+      "actualFinish": "2027-02-12",
+      "sortOrder": 2
+     },
+     {
+      "id": "tsk_3",
+      "projectId": "prj_alpha",
+      "name": "Test",
+      "effortDays": 3,
+      "milestoneId": null,
+      "status": "done",
+      "actualFinish": "2027-02-11",
+      "sortOrder": 3
+     },
+     {
+      "id": "tsk_4",
+      "projectId": "prj_alpha",
+      "name": "Docs",
+      "effortDays": null,
+      "milestoneId": null,
+      "status": "done",
+      "actualFinish": null,
+      "sortOrder": 4
+     }
+    ],
+    "assignments": [
+     {
+      "id": "asg_1",
+      "projectId": "prj_alpha",
+      "personId": "per_avery",
+      "allocationPercent": 50,
+      "sortOrder": 1
+     },
+     {
+      "id": "asg_2",
+      "projectId": "prj_alpha",
+      "personId": "per_blake",
+      "allocationPercent": 20,
+      "sortOrder": 2
+     }
+    ],
+    "dependencies": []
+   }
+  }
+ ]
+}

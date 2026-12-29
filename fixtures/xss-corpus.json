@@ -1,0 +1,137 @@
+{
+  "note": "SEC-330 (OWN-D160): the XSS corpus, synthetic. `markup`: put into a page as HTML it makes an element, a handler or an address that the check of e2e/p14-security/xss-corpus.spec.ts must find (its own control). `lines`: more than one line, so it goes into Markdown fields only. Every other one is at most 100 characters, so that it fits every text field.",
+  "payloads": [
+    {
+      "name": "script",
+      "value": "<script>window.__xss=1</script>",
+      "markup": true
+    },
+    {
+      "name": "image handler",
+      "value": "<img src=x onerror=\"window.__xss=1\">",
+      "markup": true
+    },
+    {
+      "name": "svg handler",
+      "value": "<svg onload=\"window.__xss=1\"></svg>",
+      "markup": true
+    },
+    {
+      "name": "frame with a document",
+      "value": "<iframe srcdoc=\"<script>parent.__xss=1</script>\"></iframe>",
+      "markup": true
+    },
+    {
+      "name": "anchor with a script address",
+      "value": "<a href=\"javascript:window.__xss=1\">x</a>",
+      "markup": true
+    },
+    {
+      "name": "anchor with a handler",
+      "value": "<a href=\"x\" onclick=\"window.__xss=1\">y</a>",
+      "markup": true
+    },
+    {
+      "name": "style sheet from outside",
+      "value": "<style>@import \"//evil.example/x.css\";</style>",
+      "markup": true
+    },
+    {
+      "name": "form to outside",
+      "value": "<form action=//evil.example><button>b</button></form>",
+      "markup": true
+    },
+    {
+      "name": "end of an attribute",
+      "value": "\"><svg/onload=window.__xss=1>",
+      "markup": true
+    },
+    {
+      "name": "end of an attribute, single quote",
+      "value": "'><img src=x onerror=window.__xss=1>",
+      "markup": true
+    },
+    {
+      "name": "harmless unknown element",
+      "value": "<xss-probe>p</xss-probe>",
+      "markup": true
+    },
+    {
+      "name": "end of a text area",
+      "value": "</textarea></title><xss-probe>",
+      "markup": true
+    },
+    {
+      "name": "image from outside",
+      "value": "<img src=\"//evil.example/p.png\">",
+      "markup": true
+    },
+    {
+      "name": "object",
+      "value": "<object data=\"//evil.example/o\"></object>",
+      "markup": true
+    },
+    {
+      "name": "mixed case",
+      "value": "<ScRiPt>window.__xss=1</sCrIpT>",
+      "markup": true
+    },
+    {
+      "name": "link with a script address",
+      "value": "[x](javascript:window.__xss=1)",
+      "markup": false
+    },
+    {
+      "name": "link with a hidden script address",
+      "value": "[x](JaVa&#x09;ScRiPt:window.__xss=1)",
+      "markup": false
+    },
+    {
+      "name": "link with a data address",
+      "value": "[x](data:text/html;base64,PHNjcmlwdD4=)",
+      "markup": false
+    },
+    {
+      "name": "link without a scheme",
+      "value": "[x](//evil.example/)",
+      "markup": false
+    },
+    {
+      "name": "picture from outside",
+      "value": "![t](https://evil.example/p.png)",
+      "markup": false
+    },
+    {
+      "name": "wiki link with markup",
+      "value": "[[wiki<script>window.__xss=1</script>]]",
+      "markup": false
+    },
+    {
+      "name": "script in code marks",
+      "value": "`<script>window.__xss=1</script>`",
+      "markup": false
+    },
+    {
+      "name": "escaped image handler",
+      "value": "\\<img src=x onerror=\"window.__xss=1\">",
+      "markup": false
+    },
+    {
+      "name": "escaped entities",
+      "value": "&lt;xss-probe&gt;",
+      "markup": false
+    },
+    {
+      "name": "table cell with markup",
+      "value": "| a | b |\n|---|---|\n| <img src=x onerror=\"window.__xss=1\"> | <xss-probe>c</xss-probe> |",
+      "markup": true,
+      "lines": true
+    },
+    {
+      "name": "script in a code block",
+      "value": "```html\n<script>window.__xss=1</script>\n```",
+      "markup": true,
+      "lines": true
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+/* P6b: Goals (UI-555). Tokens only (UI-020). */
+.g-controls { display: flex; flex-wrap: wrap; gap: var(--pp-space-3); align-items: center; margin-bottom: var(--pp-space-2); }
+.g-toggle { display: inline-flex; align-items: center; gap: var(--pp-space-2); min-height: 24px; }
+.g-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); /* never wider than the page: at 320 px a card takes the width there is (P14-AC-02) */ gap: var(--pp-space-4); }
+.g-title { display: flex; align-items: center; gap: var(--pp-space-2); overflow-wrap: anywhere; /* a name with no space in it breaks where the card ends: the page never scrolls sideways (P14-AC-02) */ }
+.g-outcome { margin: 0 0 var(--pp-space-3); }
+/* OWN-D111: the outcome with its Edit button */
+.g-edit { margin: 0 0 var(--pp-space-3); }
+.g-edit .g-outcome { margin: 0; }
+.g-kpis { display: flex; flex-wrap: wrap; gap: var(--pp-space-2) var(--pp-space-4); margin: 0 0 var(--pp-space-3); font-size: var(--pp-fs-sm); }
+.g-kpis div { display: grid; }
+.g-kpis dt { color: var(--pp-ink-2); }
+.g-kpis dd { margin: 0; font-weight: 600; }
+.g-projects { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--pp-space-2); }
+.g-project { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pp-space-2); overflow-wrap: anywhere; }
+.g-empty { margin: 0; color: var(--pp-ink-2); }

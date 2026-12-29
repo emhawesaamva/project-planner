@@ -1,0 +1,198 @@
+{
+ "id": "y21-delta",
+ "description": "Y21 unscheduled Delta Rollout: start 2027-03-01, size 5, no allocation, one milestone on 2027-03-19, today 2027-01-15; the variant has no start",
+ "cases": [
+  {
+   "name": "delta",
+   "today": "2027-01-15",
+   "snapshot": {
+    "settings": {
+     "fiscalYearStartMonth": 10,
+     "windowMonths": 12,
+     "sizeBands": [
+      {
+       "size": "XS",
+       "maxDays": 5
+      },
+      {
+       "size": "S",
+       "maxDays": 15
+      },
+      {
+       "size": "M",
+       "maxDays": 30
+      },
+      {
+       "size": "L",
+       "maxDays": 60
+      },
+      {
+       "size": "XL",
+       "maxDays": null
+      }
+     ]
+    },
+    "people": [
+     {
+      "id": "per_avery",
+      "name": "Avery",
+      "capacity": [
+       {
+        "from": null,
+        "percent": 80
+       }
+      ]
+     },
+     {
+      "id": "per_blake",
+      "name": "Blake",
+      "capacity": [
+       {
+        "from": null,
+        "percent": 80
+       }
+      ]
+     }
+    ],
+    "events": [],
+    "projects": [
+     {
+      "id": "prj_delta",
+      "key": "delta-rollout",
+      "title": "Delta Rollout",
+      "planTitle": null,
+      "type": "work",
+      "lifecycle": "active",
+      "rank": 1,
+      "groupId": null,
+      "startDate": "2027-03-01",
+      "finishDate": null,
+      "sizeDays": 5,
+      "remainingDays": null,
+      "closure": null,
+      "deletedAt": null
+     }
+    ],
+    "milestones": [
+     {
+      "id": "mil_1",
+      "projectId": "prj_delta",
+      "kind": "milestone",
+      "number": 1,
+      "name": "M1",
+      "date": "2027-03-19",
+      "deadlineType": null,
+      "status": "upcoming"
+     }
+    ],
+    "tasks": [],
+    "assignments": [
+     {
+      "id": "asg_1",
+      "projectId": "prj_delta",
+      "personId": "per_avery",
+      "allocationPercent": null,
+      "sortOrder": 1
+     }
+    ],
+    "dependencies": []
+   }
+  },
+  {
+   "name": "delta-no-start",
+   "today": "2027-01-15",
+   "snapshot": {
+    "settings": {
+     "fiscalYearStartMonth": 10,
+     "windowMonths": 12,
+     "sizeBands": [
+      {
+       "size": "XS",
+       "maxDays": 5
+      },
+      {
+       "size": "S",
+       "maxDays": 15
+      },
+      {
+       "size": "M",
+       "maxDays": 30
+      },
+      {
+       "size": "L",
+       "maxDays": 60
+      },
+      {
+       "size": "XL",
+       "maxDays": null
+      }
+     ]
+    },
+    "people": [
+     {
+      "id": "per_avery",
+      "name": "Avery",
+      "capacity": [
+       {
+        "from": null,
+        "percent": 80
+       }
+      ]
+     },
+     {
+      "id": "per_blake",
+      "name": "Blake",
+      "capacity": [
+       {
+        "from": null,
+        "percent": 80
+       }
+      ]
+     }
+    ],
+    "events": [],
+    "projects": [
+     {
+      "id": "prj_delta",
+      "key": "delta-rollout",
+      "title": "Delta Rollout",
+      "planTitle": null,
+      "type": "work",
+      "lifecycle": "active",
+      "rank": 1,
+      "groupId": null,
+      "startDate": null,
+      "finishDate": null,
+      "sizeDays": 5,
+      "remainingDays": null,
+      "closure": null,
+      "deletedAt": null
+     }
+    ],
+    "milestones": [
+     {
+      "id": "mil_1",
+      "projectId": "prj_delta",
+      "kind": "milestone",
+      "number": 1,
+      "name": "M1",
+      "date": "2027-03-19",
+      "deadlineType": null,
+      "status": "upcoming"
+     }
+    ],
+    "tasks": [],
+    "assignments": [
+     {
+      "id": "asg_1",
+      "projectId": "prj_delta",
+      "personId": "per_avery",
+      "allocationPercent": null,
+      "sortOrder": 1
+     }
+    ],
+    "dependencies": []
+   }
+  }
+ ]
+}

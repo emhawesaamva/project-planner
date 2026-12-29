@@ -1,0 +1,62 @@
+/* P7: Load (UI-460, UI 4.5). Tokens only (UI-020). Band pairs are Part 7's heat table: fill and ink declared together. */
+.load-controls { display: flex; flex-wrap: wrap; gap: var(--pp-space-3); align-items: center; margin-bottom: var(--pp-space-3); }
+.load-group { display: inline-flex; gap: var(--pp-space-1); align-items: center; }
+.load-chart { position: relative; margin-bottom: var(--pp-space-4); }
+.load-chart figcaption { color: var(--pp-ink-2); font-size: var(--pp-fs-sm); margin-bottom: var(--pp-space-2); }
+.load-chart-plot { position: relative; }
+.load-bar { cursor: pointer; outline: none; }
+.load-bar-hit { fill: transparent; }
+.load-bar:focus-visible .load-bar-hit { stroke: var(--pp-focus); stroke-width: 3; }
+.load-bar:hover .chart-bar { fill: var(--pp-q600); }
+.load-capacity-line { stroke: var(--pp-q200); stroke-width: 3; stroke-linecap: round; pointer-events: none; }
+.load-bar-selected { fill: var(--pp-q700); stroke: var(--pp-ink); stroke-width: 3; }
+.load-tip { min-width: 220px; max-width: min(320px, calc(100vw - 16px)); border: 0; padding: var(--pp-space-2) var(--pp-space-3); background: var(--pp-ink); color: var(--pp-bg); border-radius: var(--pp-radius-md); font-size: var(--pp-fs-xs); pointer-events: none; }
+.load-tip ul { list-style: none; margin: var(--pp-space-1) 0 0; padding: 0; }
+.load-tip p { margin: var(--pp-space-1) 0 0; }
+.load-legend { display: flex; flex-wrap: wrap; gap: var(--pp-space-2) var(--pp-space-4); align-items: center; margin-bottom: var(--pp-space-2); }
+.load-legend-note { margin: 0; color: var(--pp-ink-2); font-size: var(--pp-fs-sm); }
+
+.load-heatmap-wrap { position: relative; max-width: 100%; overflow: auto; scroll-padding-left: calc(min(20rem, 55vw) + 2 * var(--pp-space-3)); /* a cell scrolled to or focused stops clear of the fixed person column */ }
+.load-heatmap { border-collapse: separate; border-spacing: 0; width: max-content; min-width: 100%; }
+.load-heatmap th, .load-heatmap td { border-bottom: 1px solid var(--pp-grid); padding: 0; text-align: center; font-size: var(--pp-fs-sm); }
+.load-month { position: sticky; top: 0; z-index: 2; min-width: 68px; padding: var(--pp-space-2) var(--pp-space-1); background: var(--pp-surface-2); font-weight: 600; }
+.load-corner { position: sticky; top: 0; left: 0; z-index: 3; min-width: 168px; padding: var(--pp-space-2) var(--pp-space-3); background: var(--pp-surface-2); text-align: left; }
+.load-person { position: sticky; left: 0; z-index: 1; min-width: 168px; padding: var(--pp-space-2) var(--pp-space-3); background: var(--pp-surface); text-align: left; font-weight: 400; }
+/* OWN-D132: the Capacity action beside the name. The box is never wider than 20rem or 55% of the window, and a long name breaks: the fixed column
+   must leave room for a month beside it on a phone, or no cell can be reached by pointer (P14-AC-02). */
+.load-person-box { display: flex; align-items: center; justify-content: space-between; gap: var(--pp-space-2); max-width: min(20rem, 55vw); }
+.load-person-box > div { min-width: 0; }
+.load-person-name { font-weight: 600; overflow-wrap: anywhere; }
+.load-person-kind, .load-person-avail { color: var(--pp-ink-2); font-size: var(--pp-fs-xs); }
+.load-person-avail { display: block; }
+.load-td { height: 40px; background: var(--pp-heat-none); }
+.load-cell { display: flex; align-items: center; justify-content: center; gap: 2px; width: 100%; height: 40px; min-width: 68px; margin: 0; padding: 0; border: 0; border-radius: 0; font: inherit; font-variant-numeric: tabular-nums; color: var(--pp-heat-none-ink); background: var(--pp-heat-none); cursor: pointer; }
+.load-cell[data-band='light'] { background: var(--pp-heat-light); color: var(--pp-heat-light-ink); }
+.load-cell[data-band='under'] { background: var(--pp-heat-under); color: var(--pp-heat-under-ink); }
+.load-cell[data-band='full'] { background: var(--pp-heat-full); color: var(--pp-heat-full-ink); }
+.load-cell[data-band='heavy'] { background: var(--pp-heat-heavy); color: var(--pp-heat-heavy-ink); }
+.load-cell[data-band='over'] { background: var(--pp-heat-over); color: var(--pp-heat-over-ink); }
+.load-cell[data-band='critical'] { background: var(--pp-heat-critical); color: var(--pp-heat-critical-ink); }
+.load-cell:focus-visible { outline: 3px solid var(--pp-focus); outline-offset: -3px; box-shadow: inset 0 0 0 5px var(--pp-surface); }
+/* OWN-D132: a figure of a capacity that is not saved yet, while its dialog is open */
+.load-cell[data-preview='true'] { outline: 2px dashed var(--pp-ink); outline-offset: -3px; font-weight: 600; }
+/* owner 2026-12-22: no borders. This month: its heading is filled. A selected month: its heading and foot are filled and its cells are tinted. */
+.load-month[data-today='true'] { background: var(--pp-ink); color: var(--pp-bg); }
+.load-month[data-highlight='true'], .load-over-count[data-highlight='true'] { background: var(--pp-accent); color: var(--pp-accent-ink); }
+.load-td[data-highlight='true'] .load-cell { box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--pp-accent) 22%, transparent); }
+.load-td[data-highlight='true'] .load-cell:focus-visible { box-shadow: inset 0 0 0 5px var(--pp-surface); }
+.load-over-count { height: 32px; padding: 0 var(--pp-space-1); color: var(--pp-ink-2); background: var(--pp-surface); }
+.load-heatmap tfoot th { border-bottom: 0; }
+
+/* OWN-D141: the drawer of a cell */
+.load-drawer-facts { margin: 0 0 var(--pp-space-3); display: grid; gap: var(--pp-space-1); }
+.load-drawer-facts > div { display: grid; grid-template-columns: 6.5rem 1fr; gap: var(--pp-space-2); }
+.load-drawer-facts dt { color: var(--pp-ink-2); }
+.load-drawer-facts dd { margin: 0; }
+.load-contributions { list-style: none; margin: 0 0 var(--pp-space-3); padding: 0; }
+.load-contributions > li { padding: var(--pp-space-2) 0; border-top: 1px solid var(--pp-grid); overflow-wrap: anywhere; }
+.load-drawer-edit { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pp-space-1) var(--pp-space-2); margin-top: var(--pp-space-1); }
+.load-unowned, .load-note { margin-top: var(--pp-space-3); color: var(--pp-ink-2); font-size: var(--pp-fs-sm); overflow-wrap: anywhere; }
+.load-unowned a { color: var(--pp-accent); }
+.load-chart svg text { pointer-events: none; }
+.load-heatmap th.load-person, .load-heatmap th.load-corner { text-align: left; }

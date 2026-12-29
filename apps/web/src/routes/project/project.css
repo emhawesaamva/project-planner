@@ -1,0 +1,114 @@
+/* R1-PAGE: the project page (UI 4.4). Tokens only (UI-020). */
+.project-header { margin-bottom: var(--pp-space-4); }
+.project-actions { margin: var(--pp-space-2) 0 var(--pp-space-3); } /* R3-FLUENT */
+/* The summary card: two rows of labelled facts (label above, value below). The first row holds the key figures in larger text. */
+.project-summary { margin: var(--pp-space-3) 0; padding: var(--pp-space-3) var(--pp-space-4); }
+.project-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--pp-space-3) var(--pp-space-5); margin: 0; }
+.project-facts + .project-facts { margin-top: var(--pp-space-3); padding-top: var(--pp-space-3); border-top: 1px solid var(--pp-grid); }
+.project-field { min-width: 0; scroll-margin-top: calc(var(--pp-header-h) + var(--pp-space-3)); border-radius: var(--pp-radius-sm); }
+.project-field-wide { grid-column: span 2; }
+.project-field-label { color: var(--pp-ink-2); font-size: var(--pp-fs-xs); font-weight: 600; margin-bottom: 2px; }
+.project-field-value { margin: 0; display: flex; flex-wrap: wrap; gap: var(--pp-space-1) var(--pp-space-2); align-items: center; font-size: var(--pp-fs-sm); min-width: 0; }
+.project-field-value > .entry-text { flex: 1 1 auto; } /* OWN-D137: a set Epic is a link; the room beside it opens the editor */
+.project-field-value > .entry-text .chip { padding-block: 0; }
+.project-field-value > .entry-text .chip a { display: inline-flex; align-items: center; min-height: 24px; padding-block: 0; } /* two targets side by side: each 24 px */
+.project-field-main .project-field-value { font-size: var(--pp-fs-lg); font-weight: 600; }
+.project-field-main .project-field-value .chip { font-size: var(--pp-fs-sm); font-weight: 400; }
+.project-field-main .project-field-value .pill { font-size: inherit; }
+/* OWN-D84: the "Project status" dialog. Text only: nothing in it looks or acts like a control but Close. */
+dialog.dialog:has(.project-status-list) { width: min(720px, calc(100vw - 32px)); max-width: min(720px, calc(100vw - 32px)); padding-top: 0; }
+dialog.dialog:has(.project-status-list) > h2 { margin: var(--pp-space-5) 0 0; padding-right: 6rem; }
+.project-status-close { position: sticky; top: var(--pp-space-3); z-index: 1; display: flex; justify-content: flex-end; height: 32px; margin: -28px 0 var(--pp-space-3); } /* beside the title, then at the top while the text scrolls */
+.project-status-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--pp-space-3); overflow-wrap: anywhere; }
+.project-status-item { border: 1px solid var(--pp-border); border-radius: var(--pp-radius-md); padding: var(--pp-space-3); }
+.project-status-item h3 { margin: 0; font-size: var(--pp-fs-md); }
+.project-status-item h4 { margin: 0 0 var(--pp-space-1); font-size: var(--pp-fs-sm); }
+.project-status-item p { margin: var(--pp-space-1) 0 0; font-size: var(--pp-fs-sm); }
+.project-status-item p.project-status-reach { color: var(--pp-ink-2); }
+.project-status-choose { margin-top: var(--pp-space-3); }
+.project-status-effect { margin-top: var(--pp-space-2); padding-top: var(--pp-space-2); border-top: 1px solid var(--pp-grid); }
+.project-status-effect ul { margin: 0; padding-left: var(--pp-space-5); font-size: var(--pp-fs-sm); }
+.project-section { margin: var(--pp-space-5) 0; scroll-margin-top: calc(var(--pp-header-h) + var(--pp-space-3)); }
+.project-section:focus, .project-field:focus { outline: none; }
+.project-section:focus-visible, .project-field:focus-visible { outline: 2px solid var(--pp-accent); outline-offset: 2px; }
+.project-section-title { font-size: var(--pp-fs-lg); margin: 0 0 var(--pp-space-2); }
+.project-subtitle { font-size: var(--pp-fs-md); margin: var(--pp-space-4) 0 var(--pp-space-2); }
+.project-triangle { width: 100%; }
+.project-triangle th[scope='row'] { text-align: left; white-space: nowrap; }
+.project-triangle-person th { font-weight: normal; padding-left: var(--pp-space-5); }
+.project-triangle-how { color: var(--pp-ink-2); }
+.project-triangle-link { margin-left: var(--pp-space-3); white-space: nowrap; }
+.project-triangle-note { margin: var(--pp-space-1) 0 0; font-size: var(--pp-fs-sm); white-space: normal; }
+.project-band { display: inline-flex; }
+.project-brief { margin: 0; overflow-wrap: anywhere; }
+.quote-bg { background: var(--pp-quote-bg); }
+.project-health-label { display: block; font-size: var(--pp-fs-xs); color: var(--pp-ink-2); }
+.project-summary { margin: 0 0 var(--pp-space-2); font-size: var(--pp-fs-sm); }
+.project-check { display: inline-flex; align-items: center; gap: var(--pp-space-1); min-height: 32px; margin-bottom: var(--pp-space-2); }
+.project-tasks-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pp-space-2) var(--pp-space-3); margin-bottom: var(--pp-space-2); }
+.project-tasks-bar .project-check { margin-bottom: 0; }
+.project-tasks-bar .btn { text-decoration: none; }
+.project-note, .project-footer { margin: var(--pp-space-2) 0 0; font-size: var(--pp-fs-sm); }
+.project-date { border-bottom: 1px dotted var(--pp-ink-2); }
+.project-date-calculated { position: relative; font-style: italic; color: var(--pp-ink-2); } /* OWN-D80: never looks entered; relative keeps its .sr-only text inside the table's scroll region */
+.project-derived-note { margin: 0 0 var(--pp-space-1); font-size: var(--pp-fs-sm); }
+.project-health-note { margin: var(--pp-space-2) 0; border-left: 4px solid var(--pp-quote-border); padding: var(--pp-space-1) var(--pp-space-2); }
+.size-section { margin-bottom: var(--pp-space-4); }
+.size-facts { margin: 0 0 var(--pp-space-2); display: grid; gap: var(--pp-space-1); }
+.size-fact { display: flex; gap: var(--pp-space-3); }
+.size-fact dt { min-width: 11rem; color: var(--pp-ink-2); }
+.size-fact dd { margin: 0; }
+.size-muted { color: var(--pp-ink-2); }
+.size-period { font-size: var(--pp-fs-sm); font-weight: normal; }
+
+/* Name cells with reference chips (Jira keys): a long name shortens with an ellipsis, the chips always stay in view. */
+.name-cell { display: flex; align-items: center; gap: var(--pp-space-1); min-width: 0; }
+.name-cell-text { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.name-cell > .chip { flex: none; }
+
+/* OWN-D26: the Waits write controls and the Add / Edit / Delete dialogs. Tokens only (UI-020). */
+.project-section-bar { margin: 0 0 var(--pp-space-2); }
+.row-actions { display: inline-flex; gap: var(--pp-space-1); }
+/* OWN-D165: the row's buttons are always in view. Where a table of the page is still wider than the window its Actions column stays at the right edge, over
+   the columns that scroll; the scroll padding keeps a focused control out from under it. The text of these tables wraps, so that
+   most of them fit; the Dependencies table, with the most columns, also has its buttons under each other. */
+@media (min-width: 768px) {
+  .project-section .table-wrap:has(td > .row-actions) { scroll-padding-right: 13rem; }
+  .project-section .table:has(td > .row-actions) thead th:last-child { right: 0; z-index: 3; border-left: 1px solid var(--pp-grid); }
+  .project-section .table td:last-child:has(> .row-actions) { position: sticky; right: 0; z-index: 1; border-left: 1px solid var(--pp-grid); }
+  .project-section .table tbody tr:nth-child(odd):not(.row-flash) td:last-child:has(> .row-actions) { background: var(--pp-surface); }
+  .project-dependencies .table :is(th, td) { white-space: normal; overflow-wrap: break-word; vertical-align: top; }
+  .project-dependencies .row-actions { white-space: nowrap; }
+}
+@media (min-width: 768px) and (max-width: 1599px) {
+  .project-section .table:has(td > .row-actions) :is(th, td) { white-space: normal; overflow-wrap: break-word; }
+  .project-section .table :is(.row-actions, .chip, .pill) { white-space: nowrap; }
+  .project-section .table:has(td > .row-actions) .name-cell-text { white-space: normal; }
+  .project-dependencies .row-actions { flex-direction: column; align-items: stretch; }
+}
+dialog.dialog:has(.wait-form) { width: min(480px, calc(100vw - 32px)); max-width: min(480px, calc(100vw - 32px)); }
+.wait-form { display: flex; flex-direction: column; gap: var(--pp-space-3); }
+.wait-form .field textarea { font: inherit; font-size: var(--pp-fs-sm); padding: var(--pp-space-1) var(--pp-space-2); border: 1px solid var(--pp-ink-2); border-radius: var(--pp-radius-md); background: var(--pp-surface); color: var(--pp-ink); resize: vertical; min-height: 80px; }
+.wait-form .field input[aria-invalid='true'], .wait-form .field textarea[aria-invalid='true'] { border-color: var(--pp-critical); }
+.wait-hint, .wait-end, .wait-form-error { margin: 0; font-size: var(--pp-fs-sm); }
+.wait-end output { font-weight: 600; }
+.dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--pp-space-2); margin-top: var(--pp-space-3); }
+/* OWN-D50: the project's own size and remaining days, locked while any task carries days */
+.project-size-locked { display: flex; flex-wrap: wrap; gap: var(--pp-space-2); margin-top: var(--pp-space-1); font-size: var(--pp-fs-sm); }
+.project-size-locked label { display: inline-flex; align-items: center; gap: var(--pp-space-1); color: var(--pp-ink-2); }
+.project-size-locked input[disabled] { width: 12rem; padding: 0 var(--pp-space-1); border: 1px solid var(--pp-border); border-radius: var(--pp-radius-sm); background: var(--pp-surface-3); color: var(--pp-ink-2); cursor: not-allowed; }
+/* R2-PAGE: the title and its Edit button; the editor takes the row's width */
+.project-title-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--pp-space-1) var(--pp-space-2); margin-bottom: var(--pp-space-2); }
+.project-title-row .page-title { margin-bottom: 0; }
+.project-title-row .entry-edit { flex: 1 1 100%; }
+
+/* R3-ASSIST (UI-364): the finish-by drawer */
+.project-panel-actions { margin-bottom: var(--pp-space-3); }
+.finishby-card { margin-top: var(--pp-space-3); }
+.finishby-card h4 { margin: 0 0 var(--pp-space-1); }
+.finishby-card p { margin: 0 0 var(--pp-space-2); }
+.finishby-main { font-weight: 600; }
+.finishby-step { border-top: 1px solid var(--pp-border); padding-top: var(--pp-space-2); }
+
+/* OWN-D148: the line under the not-found state of an archived project */
+.state-note { text-align: center; margin-top: var(--pp-space-3); color: var(--pp-ink-2); }

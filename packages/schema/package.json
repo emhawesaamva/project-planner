@@ -1,0 +1,9 @@
+{
+  "name": "@pp/schema",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts", "./plan": "./src/plan.ts", "./goal-colour": "./src/goal-colour.ts", "./app-name": "./src/app-name.ts", "./content-guard": "./src/content-guard.ts", "./sent-text": "./src/sent-text.ts" },
+  "scripts": { "typecheck": "tsc -p tsconfig.json", "build": "tsc -p tsconfig.json" },
+  "dependencies": { "zod": "4.6.7" }
+}

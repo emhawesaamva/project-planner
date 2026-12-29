@@ -1,0 +1,8 @@
+/* R4-HANDOVER (OWN-D156): the Hand over dialog. Tokens only (UI-020). Lists, not tables: every value is on screen at every width. */
+dialog.dialog[data-testid='dialog-handover'] { width: min(640px, calc(100vw - 32px)); max-width: min(640px, calc(100vw - 32px)); }
+.handover-form select { font: inherit; min-height: 36px; max-width: 100%; width: 100%; }
+.handover-heading { margin: var(--pp-space-3) 0 var(--pp-space-1); font-size: var(--pp-fs-sm); font-weight: 600; }
+.handover-list { margin: 0; padding-left: var(--pp-space-5); font-size: var(--pp-fs-sm); overflow-wrap: anywhere; }
+.handover-list li + li { margin-top: 2px; }
+.handover-result { font-size: var(--pp-fs-sm); overflow-wrap: anywhere; }
+.handover-result p { margin: var(--pp-space-2) 0 0; }

@@ -1,0 +1,5 @@
+/* R3-FLUENT: the shift and duplicate dialogs. Tokens only (UI-020). */
+dialog.dialog[data-testid='dialog-shift'] { width: min(640px, calc(100vw - 32px)); max-width: min(640px, calc(100vw - 32px)); }
+.fluent-moves, .fluent-result { font-size: var(--pp-fs-sm); overflow-wrap: anywhere; }
+.fluent-moves ul, .fluent-result ul { margin: 0; padding-left: var(--pp-space-5); }
+.fluent-moves p, .fluent-result p { margin: var(--pp-space-2) 0 0; }

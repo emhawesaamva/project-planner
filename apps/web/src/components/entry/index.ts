@@ -1,0 +1,34 @@
+// R2-PAGE step 1: the entry foundation of the project page (the edit host, the fields' grammars, the Markdown editor, the preview line, the
+// dialogs and the status menu). Screen code imports from here.
+export { InlineEdit, EditGroup, SaveTurns, LockedValue } from './InlineEdit.tsx';
+export type { InlineEditProps, EditOption } from './InlineEdit.tsx';
+export { EntryForm, EntryConfirm, useEntryWrite, useFormEdit, useOpenerFocus } from './EntryDialog.tsx';
+export type { CustomControl, FormField, FormOption } from './EntryDialog.tsx';
+export { listLoad } from './listLoad.ts';
+export type { ListLoad } from './listLoad.ts';
+export { useQuickWrite } from './useQuickWrite.ts';
+export { selectableLink } from './TextButton.tsx';
+export { StatusMenu } from './StatusMenu.tsx';
+export type { StatusOption } from './StatusMenu.tsx';
+export { MarkdownEditor } from './MarkdownEditor.tsx';
+export { parseDateInput, nonWorkingOf, NOT_A_DATE, DATE_REQUIRED } from './dateInput.ts';
+export type { DateContext } from './dateInput.ts';
+export { parseDateField } from './fieldParse.ts';
+export type { FieldParse } from './fieldParse.ts';
+export { parseDaysInput, parsePercentInput, numberText, ALLOCATION_ZERO_HINT, ALLOCATION_TOO_HIGH, ALLOCATION_INVALID, TASK_DAYS_MAX, SCOPE_MAX } from './numberInput.ts';
+export type { NumberParse } from './numberInput.ts';
+export { entryFailure, failureLine, conflictInDialog, staleAfterRefusal, warningText, ifMatch, outcomeUnknown, CONFLICT_MESSAGE } from './failure.ts';
+export type { Again } from './failure.ts';
+export { secretError, secretErrors, secretWords } from './secretText.ts';
+export type { EntryFailure } from './failure.ts';
+export { endDateSentence, previewText, previewSentences, NO_END_MOVE } from './preview.ts';
+export type { PreviewOp, PreviewData } from './preview.ts';
+export type { PreviewAnswer } from './usePreview.ts';
+export { htmlToMarkdown } from './htmlToMarkdown.ts';
+export { WaitingLine } from './WaitingLine.tsx';
+export { UnsavedGuard, ShellUnsavedGuard } from './UnsavedGuard.tsx';
+export { leaveEdit } from './dirty.ts';
+export { DatePicker } from './DatePicker.tsx';
+export { dirtyEdits, useDirtyEdit, valuesChanged, withSameDays } from './dirty.ts';
+export { editReducer, keyAction, VIEW } from './editState.ts';
+export type { EditState, EditEvent } from './editState.ts';

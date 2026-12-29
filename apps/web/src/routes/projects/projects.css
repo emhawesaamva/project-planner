@@ -1,0 +1,40 @@
+/* R1-PROJECTS: Projects cards and table (UI-300, UI-304). Tokens only (UI-020). */
+.projects-toolbar { display: flex; flex-wrap: wrap; gap: var(--pp-space-3); align-items: end; margin: var(--pp-space-2) 0 var(--pp-space-3); }
+.projects-segment { display: inline-flex; gap: var(--pp-space-1); }
+.projects-check { display: inline-flex; align-items: center; gap: var(--pp-space-1); min-height: 32px; }
+.projects-expand { display: inline-flex; gap: var(--pp-space-2); margin-left: auto; }
+.projects-legend-note { margin: 0 0 var(--pp-space-3); font-size: var(--pp-fs-xs); }
+.projects-group { margin-bottom: var(--pp-space-5); }
+.projects-group-heading { font-size: var(--pp-fs-md); margin: var(--pp-space-3) 0 var(--pp-space-2); }
+.projects-card-title { display: inline-flex; flex-wrap: wrap; gap: var(--pp-space-1); align-items: baseline; overflow-wrap: anywhere; /* a title with no space in it breaks where the card ends (P14-AC-02) */ }
+.projects-chips { min-width: 0; max-width: 100%; display: flex; flex-wrap: wrap; gap: var(--pp-space-1); align-items: center; margin-bottom: var(--pp-space-2); }
+/* OWN-D107: the next milestone on a Home card is one line; what does not fit ends in three dots */
+.projects-card-next { margin: 0 0 var(--pp-space-2); min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: var(--pp-fs-sm); }
+.projects-tag { font-size: var(--pp-fs-xs); color: var(--pp-ink-2); }
+.projects-peek { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pp-space-2); border-top: 1px solid var(--pp-grid); padding-top: var(--pp-space-2); }
+.projects-peek-pills { margin: 0; }
+.projects-peek-section h4 { margin: 0 0 var(--pp-space-1); font-size: var(--pp-fs-sm); }
+.projects-facts { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 2px var(--pp-space-3); font-size: var(--pp-fs-sm); }
+.projects-facts dt { color: var(--pp-ink-2); }
+.projects-facts dd { margin: 0; overflow-wrap: anywhere; }
+.projects-list { margin: 0; padding-left: var(--pp-space-1); list-style-position: inside; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; font-size: var(--pp-fs-sm); }
+/* OWN-D101: every bullet is one line; what does not fit ends in three dots */
+.projects-list li { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* OWN-D105: a done milestone or task has a check mark for its bullet; `relative` keeps its hidden "(done)" clipped inside the line */
+.projects-list .projects-item-done { position: relative; list-style-type: '✓ '; }
+/* OWN-D112: data entry on the Projects screen */
+.projects-heading { display: flex; flex-wrap: wrap; gap: var(--pp-space-3); align-items: center; justify-content: space-between; }
+.projects-heading:focus { outline: none; }
+.projects-card-actions, .projects-peek-actions { display: flex; flex-wrap: wrap; gap: var(--pp-space-2); align-items: center; }
+.projects-card-actions .entry-status-button { font-size: var(--pp-fs-sm); }
+.projects-closure { margin: 0; font-size: var(--pp-fs-sm); }
+.projects-bulkbar { display: flex; flex-wrap: wrap; gap: var(--pp-space-3); align-items: center; margin: 0 0 var(--pp-space-3); padding: var(--pp-space-2) var(--pp-space-3); border: 1px solid var(--pp-border); border-radius: var(--pp-radius-md); background: var(--pp-surface-2); }
+.projects-select { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 24px; min-height: 24px; cursor: pointer; }
+.projects-title-cell { display: flex; gap: var(--pp-space-1); align-items: center; min-width: 0; }
+.projects-title-cell > a { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.projects-title-cell > :not(a) { flex: none; }
+/* a cell in edit shows the whole editor: the field, its notes and its buttons wrap inside the column */
+.table td:has(.entry-edit), .table td:has(.entry-conflict) { position: relative; overflow: visible; white-space: normal; vertical-align: top; text-align: left; } /* relative: the editor's hidden status text scrolls with the table and never widens the page */
+.table td .entry-saving { position: relative; }
+.projects-title-cell:has(.entry-edit) { flex-wrap: wrap; }
+.projects-title-cell > .entry-edit { flex: 1 1 100%; }

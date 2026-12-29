@@ -1,0 +1,17 @@
+/* R4-SPLIT (OWN-D157): the Split project dialog. Tokens only (UI-020). Lists, not tables: every value is on screen at every width. */
+dialog.dialog[data-testid='dialog-split'] { width: min(720px, calc(100vw - 32px)); max-width: min(720px, calc(100vw - 32px)); }
+.split-items { border: 1px solid var(--pp-border); border-radius: var(--pp-radius-sm); padding: var(--pp-space-2); font-size: var(--pp-fs-sm); min-width: 0; }
+.split-list { list-style: none; margin: 0; padding: 0; }
+.split-list > li + li { margin-top: var(--pp-space-1); }
+.split-sub { margin: var(--pp-space-1) 0 var(--pp-space-2) var(--pp-space-5); }
+.split-item { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: var(--pp-space-2); min-height: 24px; }
+.split-item input[type='checkbox'] { margin-top: 3px; }
+.split-item-body { min-width: 0; overflow-wrap: anywhere; }
+.split-item-body label { font-weight: 600; }
+.split-item-body .field-error { margin: 2px 0 0; }
+.split-group { margin: var(--pp-space-3) 0 var(--pp-space-1); font-weight: 600; }
+.split-heading { margin: var(--pp-space-3) 0 var(--pp-space-1); font-size: var(--pp-fs-sm); font-weight: 600; }
+.split-lines { margin: 0; padding-left: var(--pp-space-5); font-size: var(--pp-fs-sm); overflow-wrap: anywhere; }
+.split-lines li + li { margin-top: 2px; }
+.split-result { font-size: var(--pp-fs-sm); overflow-wrap: anywhere; }
+.split-result p { margin: var(--pp-space-2) 0 0; }

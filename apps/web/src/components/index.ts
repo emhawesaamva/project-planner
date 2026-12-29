@@ -1,0 +1,30 @@
+// The shared UI components (lane `ui-foundation`, GR-18: changed only by this lane or the orchestrator). Screen lanes
+// import from here and never patch these files.
+export { Button } from './Button.tsx';
+export { PageTitle, Breadcrumbs } from './PageTitle.tsx';
+export { Chip } from './Chip.tsx';
+export { StatusPill } from './StatusPill.tsx';
+export type { PillKind } from './StatusPill.tsx';
+export { Banner } from './Banner.tsx';
+export { Legend } from './Legend.tsx';
+export type { LegendItem } from './Legend.tsx';
+export { Card, CardGrid } from './Card.tsx';
+export { DataTable } from './DataTable.tsx';
+export type { Column, SortState, TableGrouping } from './DataTable.tsx';
+export { BarChart } from './BarChart.tsx';
+export type { BarDatum } from './BarChart.tsx';
+export { Markdown, safeLink } from './Markdown.tsx';
+export { Popover, usePopoverClose } from './Popover.tsx';
+export { Dialog } from './Dialog.tsx';
+export { Drawer } from './Drawer.tsx';
+export { Tabs } from './Tabs.tsx';
+export type { TabSpec } from './Tabs.tsx';
+export { Tooltip } from './Tooltip.tsx';
+export { ToastProvider, useToasts } from './Toast.tsx';
+export { UndoProvider, useUndo, useUndoBusy } from './undo/UndoProvider.tsx';
+export { LoadingState, EmptyState, FilteredEmptyState, ErrorState, NotFoundState } from './states.tsx';
+export { FilterBar } from './FilterBar.tsx';
+export { parseFilters, planQuery, projectsListQuery, withFilters, clearFilters, activeChips, withoutText } from './filters.ts';
+export type { FilterState, FilterKind } from './filters.ts';
+export { labelOf, LABELS } from './labels.ts';
+export type { LabelKey } from './labels.ts';

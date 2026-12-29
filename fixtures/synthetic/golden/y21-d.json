@@ -1,0 +1,304 @@
+{
+ "id": "y21-d",
+ "description": "Y21 (d): the slip, today Wed 2027-02-17, remainingDays 6, no milestone; variants with the deadline of (c) and a hard deadline on 2027-02-26",
+ "cases": [
+  {
+   "name": "d",
+   "today": "2027-02-17",
+   "snapshot": {
+    "settings": {
+     "fiscalYearStartMonth": 10,
+     "windowMonths": 12,
+     "sizeBands": [
+      {
+       "size": "XS",
+       "maxDays": 5
+      },
+      {
+       "size": "S",
+       "maxDays": 15
+      },
+      {
+       "size": "M",
+       "maxDays": 30
+      },
+      {
+       "size": "L",
+       "maxDays": 60
+      },
+      {
+       "size": "XL",
+       "maxDays": null
+      }
+     ]
+    },
+    "people": [
+     {
+      "id": "per_avery",
+      "name": "Avery",
+      "capacity": [
+       {
+        "from": null,
+        "percent": 80
+       }
+      ]
+     },
+     {
+      "id": "per_blake",
+      "name": "Blake",
+      "capacity": [
+       {
+        "from": null,
+        "percent": 80
+       }
+      ]
+     }
+    ],
+    "events": [],
+    "projects": [
+     {
+      "id": "prj_alpha",
+      "key": "alpha-upgrade",
+      "title": "Alpha Upgrade",
+      "planTitle": null,
+      "type": "work",
+      "lifecycle": "active",
+      "rank": 1,
+      "groupId": null,
+      "startDate": "2027-02-01",
+      "finishDate": null,
+      "sizeDays": 10,
+      "remainingDays": 6,
+      "closure": null,
+      "deletedAt": null
+     }
+    ],
+    "milestones": [],
+    "tasks": [],
+    "assignments": [
+     {
+      "id": "asg_1",
+      "projectId": "prj_alpha",
+      "personId": "per_avery",
+      "allocationPercent": 50,
+      "sortOrder": 1
+     },
+     {
+      "id": "asg_2",
+      "projectId": "prj_alpha",
+      "personId": "per_blake",
+      "allocationPercent": 20,
+      "sortOrder": 2
+     }
+    ],
+    "dependencies": []
+   }
+  },
+  {
+   "name": "d-deadline-0331",
+   "today": "2027-02-17",
+   "snapshot": {
+    "settings": {
+     "fiscalYearStartMonth": 10,
+     "windowMonths": 12,
+     "sizeBands": [
+      {
+       "size": "XS",
+       "maxDays": 5
+      },
+      {
+       "size": "S",
+       "maxDays": 15
+      },
+      {
+       "size": "M",
+       "maxDays": 30
+      },
+      {
+       "size": "L",
+       "maxDays": 60
+      },
+      {
+       "size": "XL",
+       "maxDays": null
+      }
+     ]
+    },
+    "people": [
+     {
+      "id": "per_avery",
+      "name": "Avery",
+      "capacity": [
+       {
+        "from": null,
+        "percent": 80
+       }
+      ]
+     },
+     {
+      "id": "per_blake",
+      "name": "Blake",
+      "capacity": [
+       {
+        "from": null,
+        "percent": 80
+       }
+      ]
+     }
+    ],
+    "events": [],
+    "projects": [
+     {
+      "id": "prj_alpha",
+      "key": "alpha-upgrade",
+      "title": "Alpha Upgrade",
+      "planTitle": null,
+      "type": "work",
+      "lifecycle": "active",
+      "rank": 1,
+      "groupId": null,
+      "startDate": "2027-02-01",
+      "finishDate": null,
+      "sizeDays": 10,
+      "remainingDays": 6,
+      "closure": null,
+      "deletedAt": null
+     }
+    ],
+    "milestones": [
+     {
+      "id": "mil_2",
+      "projectId": "prj_alpha",
+      "kind": "deadline",
+      "number": null,
+      "name": "M2",
+      "date": "2027-03-31",
+      "deadlineType": "hard",
+      "status": "upcoming"
+     }
+    ],
+    "tasks": [],
+    "assignments": [
+     {
+      "id": "asg_1",
+      "projectId": "prj_alpha",
+      "personId": "per_avery",
+      "allocationPercent": 50,
+      "sortOrder": 1
+     },
+     {
+      "id": "asg_2",
+      "projectId": "prj_alpha",
+      "personId": "per_blake",
+      "allocationPercent": 20,
+      "sortOrder": 2
+     }
+    ],
+    "dependencies": []
+   }
+  },
+  {
+   "name": "d-deadline-0226",
+   "today": "2027-02-17",
+   "snapshot": {
+    "settings": {
+     "fiscalYearStartMonth": 10,
+     "windowMonths": 12,
+     "sizeBands": [
+      {
+       "size": "XS",
+       "maxDays": 5
+      },
+      {
+       "size": "S",
+       "maxDays": 15
+      },
+      {
+       "size": "M",
+       "maxDays": 30
+      },
+      {
+       "size": "L",
+       "maxDays": 60
+      },
+      {
+       "size": "XL",
+       "maxDays": null
+      }
+     ]
+    },
+    "people": [
+     {
+      "id": "per_avery",
+      "name": "Avery",
+      "capacity": [
+       {
+        "from": null,
+        "percent": 80
+       }
+      ]
+     },
+     {
+      "id": "per_blake",
+      "name": "Blake",
+      "capacity": [
+       {
+        "from": null,
+        "percent": 80
+       }
+      ]
+     }
+    ],
+    "events": [],
+    "projects": [
+     {
+      "id": "prj_alpha",
+      "key": "alpha-upgrade",
+      "title": "Alpha Upgrade",
+      "planTitle": null,
+      "type": "work",
+      "lifecycle": "active",
+      "rank": 1,
+      "groupId": null,
+      "startDate": "2027-02-01",
+      "finishDate": null,
+      "sizeDays": 10,
+      "remainingDays": 6,
+      "closure": null,
+      "deletedAt": null
+     }
+    ],
+    "milestones": [
+     {
+      "id": "mil_2",
+      "projectId": "prj_alpha",
+      "kind": "deadline",
+      "number": null,
+      "name": "M2",
+      "date": "2027-02-26",
+      "deadlineType": "hard",
+      "status": "upcoming"
+     }
+    ],
+    "tasks": [],
+    "assignments": [
+     {
+      "id": "asg_1",
+      "projectId": "prj_alpha",
+      "personId": "per_avery",
+      "allocationPercent": 50,
+      "sortOrder": 1
+     },
+     {
+      "id": "asg_2",
+      "projectId": "prj_alpha",
+      "personId": "per_blake",
+      "allocationPercent": 20,
+      "sortOrder": 2
+     }
+    ],
+    "dependencies": []
+   }
+  }
+ ]
+}

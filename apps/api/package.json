@@ -1,0 +1,28 @@
+{
+  "name": "@pp/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@pp/engine": "workspace:*",
+    "@pp/schema": "workspace:*",
+    "@fastify/static": "11.0.0",
+    "@fastify/swagger": "9.9.5",
+    "@fastify/swagger-ui": "6.1.5",
+    "@modelcontextprotocol/server": "2.4.0",
+    "fastify": "5.12.8",
+    "mongodb": "7.9.1",
+    "zod": "4.6.7"
+  },
+  "exports": {},
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json",
+    "dev": "node --env-file-if-exists=../../.env.development --import tsx --watch src/server.ts",
+    "start": "node --import tsx src/server.ts",
+    "pp": "node --import tsx cli/pp.ts"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "2.4.0"
+  }
+}

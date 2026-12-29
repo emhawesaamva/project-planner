@@ -1,0 +1,72 @@
+/* R2-PAGE: data entry on the project page (the edit host, the entry dialogs, the status menu). Tokens only (UI-020). */
+.entry-value { font: inherit; color: inherit; background: transparent; border: 1px solid transparent; border-radius: var(--pp-radius-sm); padding: 0 var(--pp-space-1); margin: 0 calc(-1 * var(--pp-space-1)); min-height: 24px; max-width: 100%; text-align: left; cursor: pointer; display: inline-flex; flex-wrap: wrap; gap: var(--pp-space-1) var(--pp-space-2); align-items: center; }
+.entry-value:hover:not(:disabled) { border-color: var(--pp-border); background: var(--pp-surface-2); }
+.entry-value:focus-visible { outline: 2px solid var(--pp-accent); outline-offset: 1px; }
+.entry-value:disabled { cursor: not-allowed; color: var(--pp-ink-2); }
+.entry-textbutton { user-select: text; -webkit-user-select: text; } /* UC-44 */
+.entry-text { position: relative; min-width: 0; max-width: calc(100% + 2 * var(--pp-space-1)); border: 1px solid transparent; border-radius: var(--pp-radius-sm); padding: 0 var(--pp-space-1); margin: 0 calc(-1 * var(--pp-space-1)); } /* OWN-D137 */
+.entry-text-opens { cursor: pointer; min-height: 26px; } /* its button lies inside the border: 24 px */
+.entry-text-opens:hover { border-color: var(--pp-border); background: var(--pp-surface-2); }
+.entry-text-opens a { padding-block: 4px; } /* a link inside a target is one of its own: 24 px high, with the lines where they were */
+.entry-text-button { position: absolute; inset: 0; border: 0; padding: 0; background: transparent; border-radius: inherit; pointer-events: none; } /* over the text for its focus ring; the pointer goes to the text */
+.entry-text-button:focus-visible { outline: 2px solid var(--pp-accent); outline-offset: 1px; }
+.entry-saving { opacity: 0.7; }
+.entry-edit { display: flex; flex-direction: column; gap: var(--pp-space-1); min-width: 0; width: 100%; font-size: var(--pp-fs-sm); font-weight: 400; }
+.entry-edit-row { display: flex; flex-wrap: wrap; gap: var(--pp-space-2); align-items: flex-start; }
+.entry-edit input[type='text'], .entry-edit select, .entry-edit textarea, .entry-form textarea { font: inherit; font-size: var(--pp-fs-sm); min-height: 32px; padding: var(--pp-space-1) var(--pp-space-2); border: 1px solid var(--pp-ink-2); border-radius: var(--pp-radius-md); background: var(--pp-surface); color: var(--pp-ink); min-width: 0; }
+.entry-edit input[type='text'], .entry-edit select { flex: 1 1 10rem; max-width: 22rem; }
+.entry-edit-short input[type='text'] { flex: 0 1 8rem; }
+.entry-edit-wide input[type='text'], .entry-edit-wide textarea, .entry-edit-wide .entry-markdown { flex: 1 1 100%; max-width: none; }
+.entry-edit textarea, .entry-form textarea { resize: vertical; width: 100%; }
+.entry-edit [aria-invalid='true'], .entry-form [aria-invalid='true'] { border-color: var(--pp-critical); }
+.entry-actions { display: inline-flex; gap: var(--pp-space-1); }
+.entry-choice { flex: 1 1 100%; display: inline-flex; align-items: center; gap: var(--pp-space-1); min-height: 24px; } /* P5 (OWN-D76) */
+.entry-notice { overflow-wrap: anywhere; }
+.entry-notice:empty { position: absolute; } /* a live region stays mounted; empty, it takes no gap */
+.entry-line { margin: 0; font-size: var(--pp-fs-sm); }
+/* OWN-D150 (b): the warning that other projects wait on what moves. Marked by the bar and by its first words, never by the colour of the text. */
+.entry-dependents { margin: 0; padding-left: var(--pp-space-2); border-left: 3px solid var(--pp-warning); font-size: var(--pp-fs-sm); overflow-wrap: anywhere; }
+.entry-checks { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; min-width: 0; }
+.entry-form .entry-checks legend { padding: 0; font-size: var(--pp-fs-sm); }
+.entry-check { display: inline-flex; align-items: center; gap: var(--pp-space-1); min-height: 24px; }
+.entry-conflict { display: inline-flex; flex-wrap: wrap; gap: var(--pp-space-2); align-items: center; font-size: var(--pp-fs-sm); font-weight: 400; }
+.entry-conflict .field-error { margin: 0; }
+.entry-locked { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--pp-space-1); font-size: var(--pp-fs-sm); font-weight: 400; }
+.entry-markdown { display: flex; flex-direction: column; gap: var(--pp-space-1); min-width: 0; width: 100%; }
+.entry-markdown-bar { margin: 0; font-size: var(--pp-fs-sm); }
+.entry-markdown-preview { padding: var(--pp-space-2); border-radius: var(--pp-radius-md); overflow-wrap: anywhere; }
+.entry-status { display: inline-flex; }
+.entry-status-button { font: inherit; color: inherit; background: transparent; border: 1px solid var(--pp-border); border-radius: var(--pp-radius-pill); padding: 0 var(--pp-space-2); min-height: 24px; cursor: pointer; display: inline-flex; align-items: center; gap: var(--pp-space-1); }
+.entry-status-button::after { content: '▾'; color: var(--pp-ink-2); }
+.entry-status-button:hover:not(:disabled) { background: var(--pp-surface-2); }
+.entry-status-button:focus-visible, .entry-menu-item:focus-visible { outline: 2px solid var(--pp-accent); outline-offset: 1px; }
+.entry-menu { min-width: 9rem; display: flex; flex-direction: column; background: var(--pp-surface); border: 1px solid var(--pp-border); border-radius: var(--pp-radius-md); box-shadow: var(--pp-shadow); padding: var(--pp-space-1); }
+.entry-menu-item { font: inherit; font-size: var(--pp-fs-sm); color: inherit; background: transparent; border: 0; border-radius: var(--pp-radius-sm); padding: var(--pp-space-1) var(--pp-space-2); min-height: 32px; text-align: left; cursor: pointer; white-space: nowrap; }
+.entry-menu-item:hover { background: var(--pp-surface-2); }
+.entry-menu-item[aria-checked='true'] { font-weight: 600; }
+dialog.dialog:has(.entry-form) { width: min(520px, calc(100vw - 32px)); max-width: min(520px, calc(100vw - 32px)); }
+.entry-form { display: flex; flex-direction: column; gap: var(--pp-space-3); }
+.entry-form-error { margin: 0; }
+.entry-form input:disabled { background: var(--pp-surface-2); color: var(--pp-ink-2); cursor: not-allowed; }
+.entry-form .entry-line { margin-top: 2px; }
+.entry-blocked:empty { position: absolute; } /* P2 (OWN-D69): a live region stays mounted; empty, it takes no gap */
+.entry-date-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--pp-space-2); align-items: start; }
+.entry-cal { display: inline-flex; }
+.entry-cal-button { min-width: 32px; min-height: 32px; padding: 0; }
+dialog.entry-cal-panel { position: fixed; inset: auto; left: var(--entry-cal-x, 8px); top: var(--entry-cal-y, 8px); margin: 0; padding: 0; max-width: none; max-height: none; overflow: visible; background: var(--pp-surface); color: var(--pp-ink); border: 1px solid var(--pp-border); border-radius: var(--pp-radius-md); box-shadow: var(--pp-shadow); font-size: var(--pp-fs-sm); font-weight: 400; }
+dialog.entry-cal-panel::backdrop { background: transparent; }
+.entry-cal-box { display: flex; flex-direction: column; gap: var(--pp-space-1); padding: var(--pp-space-2); }
+.entry-cal-head { display: flex; align-items: center; justify-content: space-between; gap: var(--pp-space-2); }
+.entry-cal-title { font-weight: 600; }
+.entry-cal-grid { border-collapse: separate; border-spacing: 2px; }
+.entry-cal-grid th { width: 32px; height: 24px; padding: 0; text-align: center; font-size: var(--pp-fs-xs); font-weight: 600; color: var(--pp-ink-2); }
+.entry-cal-grid td { width: 32px; height: 32px; padding: 0; text-align: center; border: 1px solid transparent; border-radius: var(--pp-radius-sm); }
+.entry-cal-day { cursor: pointer; }
+.entry-cal-day:hover { background: var(--pp-surface-2); }
+.entry-cal-weekend { background: var(--pp-weekend); }
+.entry-cal-day.entry-cal-today { border-color: var(--pp-ink-2); border-radius: 50%; }
+.entry-cal-day[aria-selected='true'] { border: 2px solid var(--pp-accent); font-weight: 600; }
+.entry-cal-day:focus-visible { outline: 2px solid var(--pp-accent); outline-offset: 1px; }
+.entry-cal-foot { display: flex; flex-wrap: wrap; gap: var(--pp-space-1); border-top: 1px solid var(--pp-grid); padding-top: var(--pp-space-1); }
+/* P5 (OWN-D76): a fact whose edit holds a choice and its notice takes two columns, from the moment it opens (never while typing) */
+@media (min-width: 700px) { .project-facts-main > :has(.entry-choice) { grid-column: span 2; } }

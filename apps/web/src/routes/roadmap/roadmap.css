@@ -1,0 +1,151 @@
+/* P6a: the Roadmap (UI-230..234). Every colour, size and metric is a token (`var(--pp-*)`, UI-020); the numbers that are not
+   tokens are the chart's own geometry and mirror constants in gantt.ts (label column 350 px, narrower on a phone: OWN-D165, bar 26 px at 17 px, header 48 px). */
+/* OWN-D18: one toolbar row: time-frame controls left, filter buttons and the Legend button right; wraps below 1280 px. */
+.gantt-toolbar { position: relative; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--pp-space-2) var(--pp-space-3); margin-bottom: var(--pp-space-2); }
+.gantt-timeframe { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pp-space-2) var(--pp-space-3); }
+.gantt-filters { margin-left: auto; }
+.gantt-filters:focus { outline: none; }
+.gantt-toolgroup { display: inline-flex; gap: var(--pp-space-1); align-items: center; }
+.gantt-toolbar .filterbar { margin-bottom: 0; justify-content: flex-end; gap: var(--pp-space-1); }
+.gantt-toolbar .legend-body { width: max-content; max-width: min(520px, calc(100vw - var(--pp-space-4) * 4)); }
+.legend-caption { margin: 0 0 var(--pp-space-1); font-size: var(--pp-fs-sm); font-weight: 600; color: var(--pp-ink-2); }
+.legend-body .legend { margin: 0 0 var(--pp-space-3); }
+.legend-body .legend:last-child { margin-bottom: 0; }
+@media (max-width: 767px) {
+  .gantt-timeframe { gap: var(--pp-space-1) var(--pp-space-2); }
+  .gantt-filters { margin-left: 0; width: 100%; }
+  .gantt-toolbar .filterbar { justify-content: flex-start; }
+  .gantt-toolbar .legend-body { width: auto; max-width: none; }
+}
+.gantt-marks { margin-top: 0; }
+
+.gantt-scroll { --gantt-label-w: 350px; overflow: auto; position: relative; background: var(--pp-surface); border: 1px solid var(--pp-border); border-radius: var(--pp-radius-md); scroll-padding-top: 48px; scroll-padding-left: var(--gantt-label-w); cursor: grab; overscroll-behavior: contain; }
+.gantt-scroll:active { cursor: grabbing; }
+/* UC-44: the hand shows only where a drag pans: the rows and the date header. The name column does not start one (it keeps the arrow, and its text can be
+   selected; OWN-D81: a finger or a pen there scrolls the rows, never the dates); links keep the pointer. While a drag is on, no text is selected and
+   the closed hand shows whatever is under the pointer. */
+.gantt-label { cursor: default; touch-action: pan-y pinch-zoom; }
+.gantt-scroll a, .gantt-scroll button { cursor: pointer; }
+.gantt-dragging, .gantt-dragging * { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
+.gantt-content { position: relative; min-width: 1120px; }
+.gantt-grid { display: block; }
+.gantt-row { display: flex; box-sizing: border-box; border-bottom: 1px solid var(--pp-grid); position: relative; }
+.gantt-row-group { background: var(--pp-surface-2); }
+.gantt-header { position: sticky; top: 0; z-index: 6; background: var(--pp-surface-2); border-bottom: 1px solid var(--pp-axis); }
+.gantt-label { position: sticky; left: 0; z-index: 4; flex: none; width: var(--gantt-label-w); box-sizing: border-box; padding: 6px var(--pp-space-2); background: var(--pp-surface); border-right: 1px solid var(--pp-grid); overflow: hidden; }
+.gantt-corner { z-index: 7; display: flex; align-items: center; font-weight: 600; background: var(--pp-surface-2); }
+.gantt-label-member { padding-left: calc(var(--pp-space-2) + 16px); } /* OWN-D9, UI Roadmap: group members are indented 16 px */
+.gantt-label-group { display: flex; align-items: center; gap: var(--pp-space-1); background: var(--pp-surface-2); padding-top: 0; padding-bottom: 0; }
+.gantt-group-name { font-weight: 700; }
+.gantt-track { position: relative; flex: none; z-index: 2; pointer-events: none; }
+.gantt-track a, .gantt-subtext, .gantt-head-track { pointer-events: auto; }
+
+.gantt-head-track { overflow: hidden; }
+.gantt-tier { position: relative; height: 24px; }
+.gantt-tier-bottom { border-top: 1px solid var(--pp-grid); }
+.gantt-cell { position: absolute; top: 0; bottom: 0; box-sizing: border-box; padding: 0 var(--pp-space-1); border-left: 1px solid var(--pp-axis); font-size: var(--pp-fs-xs); line-height: 23px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* OWN-D28: a week label "Wk 53 · 12/28/26" must fit its 7 days (112 px) */
+.gantt-cell-week { padding: 0 1px; font-weight: 500; }
+.gantt-cell-small { font-weight: 400; color: var(--pp-ink-2); border-left-color: var(--pp-grid); }
+/* owner 2026-12-22: week zoom, one capital letter centred in a 16 px day cell: no padding, a small font, nothing cut off */
+.gantt-cell-day { padding: 0; text-align: center; font-size: 9px; font-weight: 600; letter-spacing: 0; text-transform: uppercase; text-overflow: clip; }
+/* a calculated milestone's label can be hovered for its tooltip; everything else on the track still lets the pointer through */
+.gantt-ms-label .tip { pointer-events: auto; }
+.gantt-today-tab { position: absolute; bottom: 2px; z-index: 3; padding: 0 var(--pp-space-2); border-radius: var(--pp-radius-sm); background: var(--pp-accent); color: var(--pp-accent-ink); font-size: var(--pp-fs-xs); line-height: 16px; }
+
+.gantt-label-head { display: flex; align-items: flex-start; gap: var(--pp-space-1); }
+.gantt-toggle { flex: 1; min-width: 0; display: flex; gap: var(--pp-space-1); align-items: flex-start; min-height: 24px; padding: 0 2px; border: 0; background: transparent; color: var(--pp-ink); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.gantt-chevron { flex: none; width: 14px; }
+.gantt-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; line-height: 1.25; }
+.gantt-open { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 24px; min-height: 24px; color: var(--pp-accent); text-decoration: none; }
+/* OWN-D142: the People control of a writer's row, in the line of the title: it takes from the title's room, never from the column's width or the row's height */
+.gantt-people { flex: none; min-width: 72px; min-height: 24px; padding: 0 var(--pp-space-1); border: 1px solid var(--pp-border); border-radius: var(--pp-radius-sm); background: var(--pp-surface); color: var(--pp-ink-2); font: inherit; font-size: var(--pp-fs-xs); white-space: nowrap; }
+.gantt-people:hover { background: var(--pp-surface-2); color: var(--pp-ink); }
+.gantt-people-bar { margin: var(--pp-space-3) 0 var(--pp-space-2); }
+.gantt-people-actions { display: inline-flex; gap: var(--pp-space-1); }
+.gantt-sub { display: flex; align-items: center; gap: var(--pp-space-1); padding-left: 20px; font-size: var(--pp-fs-xs); line-height: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gantt-dot { display: inline-block; flex: none; width: 10px; height: 10px; border-radius: 50%; border: 1px solid var(--pp-border); background: var(--gantt-bar, var(--pp-nogoal)); }
+.gantt-info { list-style: none; margin: var(--pp-space-1) 0 0; padding: 0 0 0 20px; font-size: var(--pp-fs-sm); }
+.gantt-info li { height: 20px; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gantt-ghost { display: flex; align-items: center; padding-left: 20px; }
+
+/* OWN-D165: on a phone the name column leaves the room to the timeline. The title has the full width of the column and two lines, with the goal's dot
+   under its arrow; below, in the same 60 px, stand the Event chip, the link to the page and the People control. The goal's name is on the bar and in the Legend. */
+@media (max-width: 767px) {
+  .gantt-scroll { --gantt-label-w: 160px; }
+  .gantt-row:not(.gantt-row-group):not(.gantt-header) > .gantt-label { display: flex; flex-wrap: wrap; align-content: flex-start; align-items: center; justify-content: flex-end; gap: 0 var(--pp-space-1); padding: 0 var(--pp-space-1); }
+  .gantt-label-head { display: contents; }
+  .gantt-toggle { flex: 0 0 100%; height: 35px; padding: 0; }
+  .gantt-title { font-size: var(--pp-fs-sm); }
+  .gantt-sub { position: absolute; left: 6px; top: 20px; width: 10px; padding-left: 0; }
+  .gantt-label-head > .chip { padding: 0 var(--pp-space-1); font-size: var(--pp-fs-xs); }
+  .gantt-label-head > :not(.gantt-toggle) { order: 2; }
+  .gantt-people { min-width: 0; }
+  .gantt-info, .gantt-ghost { order: 3; flex: 0 0 100%; min-width: 0; padding-left: 0; }
+  .gantt-info { margin-top: 0; font-size: var(--pp-fs-xs); }
+  .gantt-group-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; font-size: var(--pp-fs-sm); line-height: 1.1; }
+}
+
+.gantt-bar { position: absolute; top: 17px; height: 26px; box-sizing: border-box; display: block; border-radius: var(--pp-radius-sm); background-color: var(--gantt-bar, var(--pp-nogoal)); color: var(--gantt-bar-ink, var(--pp-nogoal-ink)); border: 1px solid var(--pp-border); text-decoration: none; }
+/* OWN-D142: the hover card. It lets the pointer through: what is under it can be pressed and dragged. It opens and closes without a movement. */
+.gantt-card { max-width: min(340px, calc(100vw - 16px)); pointer-events: none; font-size: var(--pp-fs-sm); line-height: 1.4; }
+.gantt-card p { margin: 0; overflow-wrap: anywhere; }
+.gantt-card-title { font-weight: 700; }
+.gantt-card dl { display: grid; gap: 2px; margin: var(--pp-space-2) 0 0; }
+.gantt-card dl > div { display: grid; grid-template-columns: 136px minmax(0, 1fr); column-gap: var(--pp-space-2); }
+.gantt-card dt { color: var(--pp-ink-2); grid-column: 1; }
+.gantt-card dd { margin: 0; grid-column: 2; overflow-wrap: anywhere; }
+.gantt-bar-event { background-color: transparent; border: 2px solid var(--gantt-bar, var(--pp-nogoal)); }
+.gantt-hatch { background-image: repeating-linear-gradient(45deg, var(--pp-surface) 0 3px, transparent 3px 7px); }
+.gantt-pattern { background-image: repeating-linear-gradient(45deg, var(--pp-ink-2) 0 2px, transparent 2px 6px); }
+/* OWN-D39: the same shading marks every stretch of the bar that carries no load: a wait, and the days after the work is done (.gantt-idle). */
+/* A wait is a section of its bar: the solid fill gives way to diagonal lines in the bar's own colour (owner decision, 2026-12-20). */
+.gantt-wait { position: absolute; top: 17px; height: 26px; box-sizing: border-box; z-index: 1; border-top: 1px solid var(--pp-border); border-bottom: 1px solid var(--pp-border); background-color: var(--pp-surface); background-image: repeating-linear-gradient(135deg, var(--gantt-bar, var(--pp-nogoal)) 0 3px, transparent 3px 8px); }
+.gantt-wait:focus-visible { outline: 2px solid var(--pp-accent); outline-offset: 1px; }
+.gantt-bar-dim { opacity: 0.45; }
+.gantt-glyph { position: absolute; top: 50%; transform: translateY(-50%); font-size: var(--pp-fs-xs); line-height: 1; color: var(--gantt-bar-ink, var(--pp-ink)); pointer-events: none; }
+.gantt-bar-event .gantt-glyph { color: var(--pp-ink); }
+.gantt-glyph-left { left: 2px; }
+.gantt-glyph-right { right: 2px; }
+.gantt-note { position: absolute; top: 17px; line-height: 26px; font-size: var(--pp-fs-sm); white-space: nowrap; color: var(--pp-ink); pointer-events: none; }
+
+.gantt-flag { position: absolute; top: 0; width: 24px; height: 60px; z-index: 2; text-decoration: none; }
+.gantt-flag-line { position: absolute; left: 11px; top: 0; bottom: 0; width: 2px; background: var(--pp-critical); }
+.gantt-flag-none .gantt-flag-line { background: transparent; border-left: 2px dashed var(--pp-critical); }
+.gantt-flag-glyph { position: absolute; left: 12px; top: 0; font-size: var(--pp-fs-md); line-height: 1; color: var(--pp-critical); }
+
+.gantt-subline { position: absolute; left: 0; right: 0; pointer-events: none; }
+.gantt-stem { position: absolute; width: 0; border-left: 1px dotted var(--pp-ink-2); pointer-events: none; }
+.gantt-ms { position: absolute; top: 2px; width: 24px; height: 24px; display: block; text-decoration: none; }
+.gantt-diamond { position: absolute; left: 6px; top: 6px; width: 12px; height: 12px; box-sizing: border-box; transform: rotate(45deg); border: 2px solid var(--pp-ink); background: var(--pp-surface); }
+.gantt-ms-done .gantt-diamond { background: var(--pp-done); }
+.gantt-ms-late .gantt-diamond { background: var(--pp-late); border-color: var(--pp-late); }
+/* OWN-D80: a calculated milestone: a dotted outline and never a fill, whatever its state (dashes on a 12 px side look solid) */
+.gantt-ms-calculated .gantt-diamond { border-style: dotted; background: var(--pp-surface); }
+.gantt-ms-calculated .gantt-ms-glyph { color: var(--pp-ink); }
+.gantt-ms-glyph { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 700; line-height: 1; color: var(--pp-surface); pointer-events: none; }
+.gantt-ms-label { position: absolute; top: 4px; line-height: 20px; font-size: var(--pp-fs-sm); white-space: nowrap; color: var(--pp-ink); }
+.gantt-subtext { position: sticky; left: calc(var(--gantt-label-w) + var(--pp-space-2)); display: inline-block; font-size: var(--pp-fs-sm); line-height: 28px; color: var(--pp-ink-2); white-space: nowrap; }
+
+.gantt-overlay { position: absolute; z-index: 1; pointer-events: none; }
+.gantt-band { position: absolute; top: 0; bottom: 0; pointer-events: auto; box-sizing: border-box; }
+.gantt-band-freeze { background-color: var(--pp-freeze); background-image: repeating-linear-gradient(45deg, var(--pp-axis) 0 1px, transparent 1px 7px); }
+.gantt-band-cycle { background-color: var(--pp-band); border-left: 1px dotted var(--pp-band-line); border-right: 1px dotted var(--pp-band-line); }
+.gantt-band-holiday { background-color: var(--pp-holiday); }
+.gantt-band-other { background-color: var(--pp-weekend); border-left: 1px solid var(--pp-axis); border-right: 1px solid var(--pp-axis); }
+.gantt-band-label { padding: 0 var(--pp-space-2); line-height: 18px; pointer-events: none; } /* OWN-D83: the bars under it can still be pressed */
+.gantt-today { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px dashed var(--pp-accent); transform: translateX(-1px); pointer-events: none; }
+.gantt-skeleton { position: absolute; top: 0; bottom: 0; width: 120px; background: var(--pp-surface-3); opacity: 0.6; }
+.gantt-skeleton-left { left: 0; }
+.gantt-skeleton-right { right: 0; }
+
+/* R3-DRAG (OWN-D143): a bar that is being moved: over the marks of its row, with the dashed edge of what is not saved. The label and the strip are in the top layer. */
+.gantt-bar-moved { z-index: 3; border-style: dashed; border-color: var(--pp-ink); }
+.gantt-move-label { padding: 0 var(--pp-space-2); line-height: 22px; font-weight: 600; pointer-events: none; }
+.gantt-move { max-width: min(420px, calc(100vw - 16px)); font-size: var(--pp-fs-sm); line-height: 1.4; }
+.gantt-move p { margin: 0; overflow-wrap: anywhere; }
+.gantt-move-title { font-weight: 700; font-size: var(--pp-fs-md); }
+.gantt-move-effect { margin-top: var(--pp-space-2); }
+.gantt-move-effect ul { margin: 0; padding-left: var(--pp-space-4); }
+.gantt-move .field-error { margin-top: var(--pp-space-2); }
+.gantt-move-actions { display: flex; gap: var(--pp-space-2); margin-top: var(--pp-space-3); }

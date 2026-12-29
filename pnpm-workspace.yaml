@@ -1,0 +1,9 @@
+packages:
+  - packages/*
+  - apps/*
+allowBuilds:
+  esbuild: false
+minimumReleaseAge: 4320
+overrides:
+  # flatted 3.6.x was published inside the 3-day release-age window at P0 (2026-12-05); 3.5.1 is the newest outside it.
+  flatted: 3.5.1

@@ -1,0 +1,29 @@
+# dependencies and build output
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+# environment (OPS-003, OPS-107): only .env.example is committed
+.env
+.env.*
+!.env.example
+# real-data and dump classes (OPS-107, GR-03)
+*.archive
+*.archive.gz
+*.age
+dump/
+exports/
+fixtures-real/
+/fixtures/wiki-snapshot/
+/migrate-out/
+*.pem
+*.key
+# test output
+test-results/
+playwright-report/
+blob-report/
+e2e/**/*-snapshots/*-actual.png
+# lanes (GR-17) and spike scratch
+.lanes/
+.spikes/
+.DS_Store

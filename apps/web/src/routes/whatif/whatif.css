@@ -1,0 +1,31 @@
+/* R3-WHATIF: the What if screen. Tokens only (UI-020). The table and the load grid scroll sideways inside their own regions. */
+.whatif-top:focus { outline: none; }
+.whatif-bar { flex-wrap: wrap; margin-bottom: var(--pp-space-3); }
+.whatif-bar p { margin: 0; overflow-wrap: anywhere; }
+.whatif-bar > p:first-child { flex: 1 1 16rem; }
+.whatif-bar > p:not(:first-child) { flex: 1 1 100%; }
+.whatif-actions { display: inline-flex; gap: var(--pp-space-2); }
+.whatif-effects { margin-bottom: var(--pp-space-4); }
+.whatif-effects :is(ul, p) { margin: var(--pp-space-1) 0; overflow-wrap: anywhere; }
+.whatif-effects[data-state='waiting'] ul { opacity: 0.75; }
+.whatif-table { margin-bottom: var(--pp-space-5); }
+.whatif-table .table td { white-space: normal; vertical-align: top; overflow: visible; }
+.whatif-table .table tbody tr:has([data-changed='true']) td:first-child { box-shadow: inset 4px 0 0 var(--pp-unsaved); }
+.whatif-project { min-width: 11rem; overflow-wrap: anywhere; }
+.whatif-start { min-width: 15rem; }
+.whatif-start .entry-edit-row { flex-wrap: nowrap; }
+.whatif-end:not([data-kind='none']) { font-weight: 600; }
+.whatif-load-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pp-space-2) var(--pp-space-4); }
+.whatif-everyone { display: inline-flex; align-items: center; gap: var(--pp-space-1); min-height: 24px; }
+.whatif-load .load-cell.whatif-cell { cursor: default; min-width: 84px; padding: 0 var(--pp-space-2); white-space: nowrap; }
+.whatif-load .whatif-cell[data-changed='true'] { outline: 2px dashed currentColor; outline-offset: -3px; font-weight: 600; }
+.whatif-over { display: block; font-size: var(--pp-fs-xs); }
+/* On a phone the project's name stays in view while its dates scroll past it. */
+@media (max-width: 767px) {
+  .whatif-table .table :is(th, td):first-child { position: sticky; left: 0; z-index: 1; }
+  .whatif-table .table th:first-child { z-index: 3; }
+  .whatif-table .table tbody tr:nth-child(odd) td:first-child { background: var(--pp-surface); }
+  .whatif-table .table :is(th, td):nth-child(2) { display: none; }
+  .whatif-project { min-width: 0; width: 7.5rem; }
+  .whatif-start { min-width: 13rem; }
+}

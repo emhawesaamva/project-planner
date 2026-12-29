@@ -1,0 +1,215 @@
+{
+  "note": "QA-207: features the plan fixture must exercise, with the phase that first needs each. A predicate runs over STORED data (never a computed result) and is added with the slice that loads the data; fixture-coverage.test.ts fails when a feature whose phase is <= the current phase has no passing predicate.",
+  "features": [
+    {
+      "id": "FX-01",
+      "phase": 3,
+      "feature": "grouped and ungrouped projects (alpha/beta vs gamma)",
+      "predicate": "fx01"
+    },
+    {
+      "id": "FX-02",
+      "phase": 3,
+      "feature": "a work project (no finish stored) and an event project with both dates entered (eta)",
+      "predicate": "fx02"
+    },
+    {
+      "id": "FX-03",
+      "phase": 3,
+      "feature": "size entered (alpha, epsilon, zeta) and size not set (kappa, sigma)",
+      "predicate": "fx03"
+    },
+    {
+      "id": "FX-04",
+      "phase": 4,
+      "feature": "a work project with no allocation: not yet schedulable, in unownedProjectIds (zeta)",
+      "predicate": "fx04"
+    },
+    {
+      "id": "FX-05",
+      "phase": 4,
+      "feature": "deadline milestones, hard and soft (alpha and gamma hard; beta and kappa soft)",
+      "predicate": "fx05"
+    },
+    {
+      "id": "FX-06",
+      "phase": 3,
+      "feature": "restricted R1 and R2 (delta, sigma)",
+      "predicate": "fx06"
+    },
+    {
+      "id": "FX-07",
+      "phase": 3,
+      "feature": "lifecycles proposed/paused/complete/deferred (zeta, eta, theta, iota)",
+      "predicate": "fx07"
+    },
+    {
+      "id": "FX-08",
+      "phase": 4,
+      "feature": "follows rule (epsilon after gamma)",
+      "predicate": "fx08"
+    },
+    {
+      "id": "FX-09",
+      "phase": 4,
+      "feature": "shared dependencies across projects (vendor line; alpha-M1 line; freeze line)",
+      "predicate": "fx09"
+    },
+    {
+      "id": "FX-10",
+      "phase": 2,
+      "feature": "event scope all and projects (E1-E4)",
+      "predicate": "fx10"
+    },
+    {
+      "id": "FX-11",
+      "phase": 4,
+      "feature": "milestones done / upcoming (gamma)",
+      "predicate": "fx11"
+    },
+    {
+      "id": "FX-12",
+      "phase": 4,
+      "feature": "milestone on a weekend (epsilon 2)",
+      "predicate": "fx12"
+    },
+    {
+      "id": "FX-13",
+      "phase": 4,
+      "feature": "milestone in the past, not done (gamma 2)",
+      "predicate": "fx13"
+    },
+    {
+      "id": "FX-14",
+      "phase": 4,
+      "feature": "milestone inside the freeze (epsilon 1) and inside a project-scoped window (alpha 2)",
+      "predicate": "fx14"
+    },
+    {
+      "id": "FX-15",
+      "phase": 4,
+      "feature": "size from tasks, with tasks done / under way / not started (beta, gamma, delta)",
+      "predicate": "fx15"
+    },
+    {
+      "id": "FX-16",
+      "phase": 4,
+      "feature": "an End date held by a dated milestone (beta 3, gamma 3, delta 1, epsilon 2)",
+      "predicate": "fx16"
+    },
+    {
+      "id": "FX-17",
+      "retired": true,
+      "note": "removed by owner decision OWN-D50 (a project with sized tasks holds no entered size; it is cleared when a task gets days); the id is not reused"
+    },
+    {
+      "id": "FX-18",
+      "phase": 4,
+      "feature": "an unsized task (beta Vendor sign-off)",
+      "predicate": "fx18"
+    },
+    {
+      "id": "FX-19",
+      "phase": 4,
+      "feature": "a started work project without tasks and with no remaining work entered (epsilon)",
+      "predicate": "fx19"
+    },
+    {
+      "id": "FX-20",
+      "retired": true,
+      "note": "removed by owner decision OWN-D16 (key dates removed); the id is not reused"
+    },
+    {
+      "id": "FX-21",
+      "phase": 4,
+      "feature": "assignments without an allocation (OWN-D128: an assignment has no period)",
+      "predicate": "fx21"
+    },
+    {
+      "id": "FX-22",
+      "retired": true,
+      "note": "removed by owner decision OWN-D37 (milestones have no owner, so no person clash); the id is not reused"
+    },
+    {
+      "id": "FX-23",
+      "retired": true,
+      "note": "removed by ruling Z7; the id is not reused"
+    },
+    {
+      "id": "FX-24",
+      "phase": 11,
+      "feature": "open proposals (PR1, PR2)",
+      "predicate": "fx24"
+    },
+    {
+      "id": "FX-25",
+      "phase": 10,
+      "feature": "a re-plan change set after the first load (the baseline before it is removed by OWN-D121)",
+      "predicate": "fx25"
+    },
+    {
+      "id": "FX-26",
+      "retired": true,
+      "note": "removed by owner decision OWN-D120 (the briefings are removed); the id is not reused"
+    },
+    {
+      "id": "FX-27",
+      "phase": 4,
+      "feature": "an epic on three projects (OWN-D44); external references with and without url on a milestone and a task",
+      "predicate": "fx27"
+    },
+    {
+      "id": "FX-28",
+      "phase": 2,
+      "feature": "availability history with a mid-window change (Casey), an unset availability (Devon), a late-starting availability (New Hire)",
+      "predicate": "fx28"
+    },
+    {
+      "id": "FX-29",
+      "phase": 5,
+      "feature": "a person over 100 % in a window month (Blake, Dec-Jan)",
+      "predicate": "fx29"
+    },
+    {
+      "id": "FX-30",
+      "phase": 3,
+      "feature": "an unused rank (8; kappa holds 9, supplied by the seeder)",
+      "predicate": "fx30"
+    },
+    {
+      "id": "FX-31",
+      "phase": 5,
+      "feature": "late projects: a deadline before the End date (gamma hard, beta soft)",
+      "predicate": "fx31"
+    },
+    {
+      "id": "FX-32",
+      "phase": 4,
+      "feature": "a dependency on a restricted target (eta -> delta)",
+      "predicate": "fx32"
+    },
+    {
+      "id": "FX-33",
+      "phase": 4,
+      "feature": "a superseded, a resolved and a conflict dependency",
+      "predicate": "fx33"
+    },
+    {
+      "id": "FX-34",
+      "retired": true,
+      "note": "removed by owner decision OWN-D37 (milestones have no owner); the id is not reused"
+    },
+    {
+      "id": "FX-35",
+      "phase": 13,
+      "feature": "saved views and attachments (attachments at P3, saved views at P13)",
+      "predicate": "fx35"
+    },
+    {
+      "id": "FX-36",
+      "phase": 3,
+      "feature": "INTERNAL-MARKER-* in every internal field (P3 to P10)",
+      "predicate": "fx36"
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+{
+  "note": "SEC-502: a high or critical advisory of docs/dependency-audit.json needs a line here: `id` (the advisory), `package`, `reason`, `reviewBy` (YYYY-MM-DD). It waives only until its review date and is shown to the owner. A line for an advisory that is no longer reported fails the test.",
+  "waivers": []
+}

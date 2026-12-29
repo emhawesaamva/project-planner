@@ -1,0 +1,16 @@
+/* R4-PASTE (OWN-D153): the Paste tasks dialog. Tokens only (UI-020). The rows are a list, not a table: every value is on screen at every width. */
+dialog.dialog[data-testid='dialog-paste'] { width: min(720px, calc(100vw - 32px)); max-width: min(720px, calc(100vw - 32px)); }
+.paste-form textarea { font-family: var(--pp-font-mono); tab-size: 4; overflow: auto; }
+.paste-rows { list-style: none; margin: var(--pp-space-2) 0; padding: 0; border: 1px solid var(--pp-border); border-radius: var(--pp-radius-sm); }
+.paste-row { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: var(--pp-space-2); padding: var(--pp-space-2); border-bottom: 1px solid var(--pp-border); font-size: var(--pp-fs-sm); }
+.paste-row:last-child { border-bottom: 0; }
+.paste-row input[type='checkbox'] { margin-top: 3px; }
+.paste-row-body { min-width: 0; overflow-wrap: anywhere; }
+.paste-row-name { font-weight: 600; }
+.paste-row-values, .paste-row-note, .paste-row .field-error { margin: 2px 0 0; }
+.paste-row-pick { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pp-space-1) var(--pp-space-2); margin-top: var(--pp-space-1); }
+.paste-row-pick select { font: inherit; font-size: var(--pp-fs-sm); min-height: 32px; max-width: 100%; }
+.paste-result { font-size: var(--pp-fs-sm); overflow-wrap: anywhere; }
+.paste-result ul { margin: 0; padding-left: var(--pp-space-5); }
+.paste-result p { margin: var(--pp-space-2) 0 0; }
+.project-section-bar .btn + .btn { margin-left: var(--pp-space-2); }

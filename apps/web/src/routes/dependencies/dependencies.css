@@ -1,0 +1,25 @@
+/* P8: Dependencies (UI-520..526). Tokens only (UI-020). */
+.deps-type { display: flex; flex-wrap: wrap; gap: var(--pp-space-2); align-items: center; margin-bottom: var(--pp-space-2); }
+.deps-kpis { margin-bottom: var(--pp-space-4); }
+.deps-kpi { display: block; width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.deps-kpi:hover { background: var(--pp-surface-2); }
+.deps-kpi[aria-pressed='true'] { border-color: var(--pp-accent); border-width: 2px; background: var(--pp-surface-2); }
+/* One column that may be narrower than its tables: without `minmax(0, 1fr)` a section card grows to its table's width and the page scrolls sideways at 390 px (the table has its own scroll region). */
+.deps-sections { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pp-space-4); }
+.deps-section-toggle { display: inline-flex; gap: var(--pp-space-2); align-items: center; font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+.deps-caret { display: inline-block; width: 1em; }
+.deps-hint { margin: 0 0 var(--pp-space-2); font-size: var(--pp-fs-sm); }
+.deps-table th, .deps-table td { white-space: normal; overflow: visible; text-overflow: clip; vertical-align: top; height: auto; max-width: none; }
+.deps-toggle { display: inline-flex; gap: var(--pp-space-1); align-items: baseline; font: inherit; font-weight: 600; color: inherit; background: none; border: 0; padding: 0; margin-right: var(--pp-space-2); cursor: pointer; text-align: left; }
+.deps-from { font-size: var(--pp-fs-xs); }
+.deps-waiting, .deps-notes, .deps-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--pp-space-1); }
+.deps-detail td { background: var(--pp-surface-2); }
+.deps-row { padding: var(--pp-space-1) 0; border-top: 1px solid var(--pp-grid); }
+.deps-row:first-child { border-top: 0; }
+.deps-row-head { display: flex; flex-wrap: wrap; gap: var(--pp-space-2); align-items: center; }
+.deps-row-project { font-weight: 600; }
+.deps-row-facts { margin: var(--pp-space-1) 0 0; display: grid; gap: 2px; font-size: var(--pp-fs-sm); }
+.deps-row-facts div { display: flex; gap: var(--pp-space-2); }
+.deps-row-facts dt { min-width: 7em; color: var(--pp-ink-2); }
+.deps-row-facts dd { margin: 0; overflow-wrap: anywhere; }
+.deps-actions { display: inline-flex; gap: var(--pp-space-1); }

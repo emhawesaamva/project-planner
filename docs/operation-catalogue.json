@@ -1,0 +1,929 @@
+{
+  "note": "The operations and MCP tools that are built, as the registry has them (P14-AC-05). Written by apps/api/test/p14/registry.catalogue.test.ts with PP_UPDATE_CATALOGUE=1; a change here is a change of the API surface and belongs in CHANGELOG-API.md and in Part 5 section 3 / Part 6 Appendix A.",
+  "operations": [
+    {
+      "name": "assignments.create",
+      "method": "POST",
+      "path": "/projects/{projectRef}/assignments",
+      "group": "G09"
+    },
+    {
+      "name": "assignments.delete",
+      "method": "DELETE",
+      "path": "/assignments/{assignmentId}",
+      "group": "G09"
+    },
+    {
+      "name": "assignments.get",
+      "method": "GET",
+      "path": "/assignments/{assignmentId}",
+      "group": "G03"
+    },
+    {
+      "name": "assignments.list",
+      "method": "GET",
+      "path": "/projects/{projectRef}/assignments",
+      "group": "G03"
+    },
+    {
+      "name": "assignments.query",
+      "method": "GET",
+      "path": "/assignments",
+      "group": "G03"
+    },
+    {
+      "name": "assignments.update",
+      "method": "PATCH",
+      "path": "/assignments/{assignmentId}",
+      "group": "G09"
+    },
+    {
+      "name": "assignments.upsert",
+      "method": "PUT",
+      "path": "/projects/{projectRef}/assignments",
+      "group": "G09"
+    },
+    {
+      "name": "attachments.create",
+      "method": "POST",
+      "path": "/projects/{projectRef}/attachments",
+      "group": "G09"
+    },
+    {
+      "name": "attachments.delete",
+      "method": "DELETE",
+      "path": "/attachments/{attachmentId}",
+      "group": "G09"
+    },
+    {
+      "name": "attachments.get",
+      "method": "GET",
+      "path": "/attachments/{attachmentId}",
+      "group": "G03"
+    },
+    {
+      "name": "attachments.list",
+      "method": "GET",
+      "path": "/projects/{projectRef}/attachments",
+      "group": "G03"
+    },
+    {
+      "name": "attachments.update",
+      "method": "PATCH",
+      "path": "/attachments/{attachmentId}",
+      "group": "G09"
+    },
+    {
+      "name": "audit.get",
+      "method": "GET",
+      "path": "/audit/{auditId}",
+      "group": "G03"
+    },
+    {
+      "name": "audit.query",
+      "method": "GET",
+      "path": "/audit",
+      "group": "G03"
+    },
+    {
+      "name": "auth.login",
+      "method": "POST",
+      "path": "/auth/login",
+      "group": "G00"
+    },
+    {
+      "name": "auth.logout",
+      "method": "POST",
+      "path": "/auth/logout",
+      "group": "G01"
+    },
+    {
+      "name": "auth.session",
+      "method": "GET",
+      "path": "/auth/session",
+      "group": "G00"
+    },
+    {
+      "name": "changes.apply",
+      "method": "POST",
+      "path": "/changes",
+      "group": "G09"
+    },
+    {
+      "name": "changes.feed",
+      "method": "GET",
+      "path": "/changes/feed",
+      "group": "G03"
+    },
+    {
+      "name": "changes.get",
+      "method": "GET",
+      "path": "/changes/{changeSetId}",
+      "group": "G03"
+    },
+    {
+      "name": "changes.list",
+      "method": "GET",
+      "path": "/changes",
+      "group": "G03"
+    },
+    {
+      "name": "changes.preview",
+      "method": "POST",
+      "path": "/changes/preview",
+      "group": "G03"
+    },
+    {
+      "name": "changes.redo",
+      "method": "POST",
+      "path": "/changes/{changeSetId}/redo",
+      "group": "G09"
+    },
+    {
+      "name": "changes.undo",
+      "method": "POST",
+      "path": "/changes/{changeSetId}/undo",
+      "group": "G09"
+    },
+    {
+      "name": "dependencies.create",
+      "method": "POST",
+      "path": "/projects/{projectRef}/dependencies",
+      "group": "G09"
+    },
+    {
+      "name": "dependencies.delete",
+      "method": "DELETE",
+      "path": "/dependencies/{dependencyId}",
+      "group": "G09"
+    },
+    {
+      "name": "dependencies.get",
+      "method": "GET",
+      "path": "/dependencies/{dependencyId}",
+      "group": "G03"
+    },
+    {
+      "name": "dependencies.list",
+      "method": "GET",
+      "path": "/projects/{projectRef}/dependencies",
+      "group": "G03"
+    },
+    {
+      "name": "dependencies.query",
+      "method": "GET",
+      "path": "/dependencies",
+      "group": "G03"
+    },
+    {
+      "name": "dependencies.resolve",
+      "method": "POST",
+      "path": "/dependencies/{dependencyId}/resolve",
+      "group": "G09"
+    },
+    {
+      "name": "dependencies.update",
+      "method": "PATCH",
+      "path": "/dependencies/{dependencyId}",
+      "group": "G09"
+    },
+    {
+      "name": "events.create",
+      "method": "POST",
+      "path": "/events",
+      "group": "G09"
+    },
+    {
+      "name": "events.delete",
+      "method": "DELETE",
+      "path": "/events/{eventId}",
+      "group": "G09"
+    },
+    {
+      "name": "events.get",
+      "method": "GET",
+      "path": "/events/{eventId}",
+      "group": "G03"
+    },
+    {
+      "name": "events.list",
+      "method": "GET",
+      "path": "/events",
+      "group": "G03"
+    },
+    {
+      "name": "events.update",
+      "method": "PATCH",
+      "path": "/events/{eventId}",
+      "group": "G09"
+    },
+    {
+      "name": "externalRefs.apply",
+      "method": "POST",
+      "path": "/external-refs",
+      "group": "G06"
+    },
+    {
+      "name": "goals.create",
+      "method": "POST",
+      "path": "/goals",
+      "group": "G09"
+    },
+    {
+      "name": "goals.delete",
+      "method": "DELETE",
+      "path": "/goals/{goalId}",
+      "group": "G09"
+    },
+    {
+      "name": "goals.get",
+      "method": "GET",
+      "path": "/goals/{goalId}",
+      "group": "G03"
+    },
+    {
+      "name": "goals.list",
+      "method": "GET",
+      "path": "/goals",
+      "group": "G03"
+    },
+    {
+      "name": "goals.reorder",
+      "method": "POST",
+      "path": "/goals/reorder",
+      "group": "G09"
+    },
+    {
+      "name": "goals.update",
+      "method": "PATCH",
+      "path": "/goals/{goalId}",
+      "group": "G09"
+    },
+    {
+      "name": "groups.create",
+      "method": "POST",
+      "path": "/groups",
+      "group": "G09"
+    },
+    {
+      "name": "groups.delete",
+      "method": "DELETE",
+      "path": "/groups/{groupId}",
+      "group": "G09"
+    },
+    {
+      "name": "groups.get",
+      "method": "GET",
+      "path": "/groups/{groupId}",
+      "group": "G03"
+    },
+    {
+      "name": "groups.list",
+      "method": "GET",
+      "path": "/groups",
+      "group": "G03"
+    },
+    {
+      "name": "groups.update",
+      "method": "PATCH",
+      "path": "/groups/{groupId}",
+      "group": "G09"
+    },
+    {
+      "name": "guide.get",
+      "method": "GET",
+      "path": "/guide",
+      "group": "G03"
+    },
+    {
+      "name": "lookup.externalRef",
+      "method": "GET",
+      "path": "/lookup/external-ref",
+      "group": "G03"
+    },
+    {
+      "name": "lookup.reference",
+      "method": "GET",
+      "path": "/lookup/reference",
+      "group": "G03"
+    },
+    {
+      "name": "milestones.create",
+      "method": "POST",
+      "path": "/projects/{projectRef}/milestones",
+      "group": "G09"
+    },
+    {
+      "name": "milestones.delete",
+      "method": "DELETE",
+      "path": "/milestones/{milestoneId}",
+      "group": "G09"
+    },
+    {
+      "name": "milestones.get",
+      "method": "GET",
+      "path": "/milestones/{milestoneId}",
+      "group": "G03"
+    },
+    {
+      "name": "milestones.list",
+      "method": "GET",
+      "path": "/projects/{projectRef}/milestones",
+      "group": "G03"
+    },
+    {
+      "name": "milestones.query",
+      "method": "GET",
+      "path": "/milestones",
+      "group": "G03"
+    },
+    {
+      "name": "milestones.setStatus",
+      "method": "POST",
+      "path": "/milestones/{milestoneId}/status",
+      "group": "G06"
+    },
+    {
+      "name": "milestones.update",
+      "method": "PATCH",
+      "path": "/milestones/{milestoneId}",
+      "group": "G06"
+    },
+    {
+      "name": "people.capacity.delete",
+      "method": "DELETE",
+      "path": "/people/{personId}/capacity/{from}",
+      "group": "G09"
+    },
+    {
+      "name": "people.capacity.list",
+      "method": "GET",
+      "path": "/people/{personId}/capacity",
+      "group": "G03"
+    },
+    {
+      "name": "people.capacity.replace",
+      "method": "PUT",
+      "path": "/people/{personId}/capacity",
+      "group": "G09"
+    },
+    {
+      "name": "people.capacity.set",
+      "method": "PUT",
+      "path": "/people/{personId}/capacity/{from}",
+      "group": "G09"
+    },
+    {
+      "name": "people.create",
+      "method": "POST",
+      "path": "/people",
+      "group": "G09"
+    },
+    {
+      "name": "people.delete",
+      "method": "DELETE",
+      "path": "/people/{personId}",
+      "group": "G10"
+    },
+    {
+      "name": "people.get",
+      "method": "GET",
+      "path": "/people/{personId}",
+      "group": "G03"
+    },
+    {
+      "name": "people.list",
+      "method": "GET",
+      "path": "/people",
+      "group": "G03"
+    },
+    {
+      "name": "people.reorder",
+      "method": "POST",
+      "path": "/people/reorder",
+      "group": "G09"
+    },
+    {
+      "name": "people.restore",
+      "method": "POST",
+      "path": "/people/{personId}/restore",
+      "group": "G10"
+    },
+    {
+      "name": "people.update",
+      "method": "PATCH",
+      "path": "/people/{personId}",
+      "group": "G09"
+    },
+    {
+      "name": "plan.dependencyTracker",
+      "method": "GET",
+      "path": "/plan/dependency-tracker",
+      "group": "G03"
+    },
+    {
+      "name": "plan.events",
+      "method": "GET",
+      "path": "/plan/events",
+      "group": "G03"
+    },
+    {
+      "name": "plan.finishBy",
+      "method": "GET",
+      "path": "/plan/projects/{projectRef}/finish-by",
+      "group": "G03"
+    },
+    {
+      "name": "plan.goals",
+      "method": "GET",
+      "path": "/plan/goals",
+      "group": "G03"
+    },
+    {
+      "name": "plan.health",
+      "method": "GET",
+      "path": "/plan/health",
+      "group": "G03"
+    },
+    {
+      "name": "plan.load",
+      "method": "GET",
+      "path": "/plan/load",
+      "group": "G03"
+    },
+    {
+      "name": "plan.person",
+      "method": "GET",
+      "path": "/plan/people/{personId}",
+      "group": "G03"
+    },
+    {
+      "name": "plan.project",
+      "method": "GET",
+      "path": "/plan/projects/{projectRef}",
+      "group": "G03"
+    },
+    {
+      "name": "plan.projects",
+      "method": "GET",
+      "path": "/plan/projects",
+      "group": "G03"
+    },
+    {
+      "name": "plan.quarters",
+      "method": "GET",
+      "path": "/plan/quarters",
+      "group": "G03"
+    },
+    {
+      "name": "plan.roadmap",
+      "method": "GET",
+      "path": "/plan/roadmap",
+      "group": "G03"
+    },
+    {
+      "name": "plan.scheduleNotes",
+      "method": "GET",
+      "path": "/plan/schedule-notes",
+      "group": "G03"
+    },
+    {
+      "name": "plan.sizing",
+      "method": "GET",
+      "path": "/plan/sizing/{projectRef}",
+      "group": "G03"
+    },
+    {
+      "name": "plan.summary",
+      "method": "GET",
+      "path": "/plan/summary",
+      "group": "G03"
+    },
+    {
+      "name": "projects.activate",
+      "method": "POST",
+      "path": "/projects/{projectRef}/activate",
+      "group": "G09"
+    },
+    {
+      "name": "projects.archive",
+      "method": "POST",
+      "path": "/projects/{projectRef}/archive",
+      "group": "G10"
+    },
+    {
+      "name": "projects.cancel",
+      "method": "POST",
+      "path": "/projects/{projectRef}/cancel",
+      "group": "G09"
+    },
+    {
+      "name": "projects.complete",
+      "method": "POST",
+      "path": "/projects/{projectRef}/complete",
+      "group": "G09"
+    },
+    {
+      "name": "projects.create",
+      "method": "POST",
+      "path": "/projects",
+      "group": "G09"
+    },
+    {
+      "name": "projects.defer",
+      "method": "POST",
+      "path": "/projects/{projectRef}/defer",
+      "group": "G09"
+    },
+    {
+      "name": "projects.delete",
+      "method": "DELETE",
+      "path": "/projects/{projectRef}",
+      "group": "G10"
+    },
+    {
+      "name": "projects.get",
+      "method": "GET",
+      "path": "/projects/{projectRef}",
+      "group": "G03"
+    },
+    {
+      "name": "projects.list",
+      "method": "GET",
+      "path": "/projects",
+      "group": "G03"
+    },
+    {
+      "name": "projects.pause",
+      "method": "POST",
+      "path": "/projects/{projectRef}/pause",
+      "group": "G09"
+    },
+    {
+      "name": "projects.renameKey",
+      "method": "POST",
+      "path": "/projects/{projectRef}/rename-key",
+      "group": "G09"
+    },
+    {
+      "name": "projects.reopen",
+      "method": "POST",
+      "path": "/projects/{projectRef}/reopen",
+      "group": "G09"
+    },
+    {
+      "name": "projects.restore",
+      "method": "POST",
+      "path": "/projects/{projectRef}/restore",
+      "group": "G10"
+    },
+    {
+      "name": "projects.resume",
+      "method": "POST",
+      "path": "/projects/{projectRef}/resume",
+      "group": "G09"
+    },
+    {
+      "name": "projects.unarchive",
+      "method": "POST",
+      "path": "/projects/{projectRef}/unarchive",
+      "group": "G10"
+    },
+    {
+      "name": "projects.update",
+      "method": "PATCH",
+      "path": "/projects/{projectRef}",
+      "group": "G09"
+    },
+    {
+      "name": "search.query",
+      "method": "GET",
+      "path": "/search",
+      "group": "G03"
+    },
+    {
+      "name": "settings.get",
+      "method": "GET",
+      "path": "/settings",
+      "group": "G03"
+    },
+    {
+      "name": "settings.update",
+      "method": "PATCH",
+      "path": "/settings",
+      "group": "G09"
+    },
+    {
+      "name": "system.backupStatus",
+      "method": "GET",
+      "path": "/system/backup-status",
+      "group": "G12"
+    },
+    {
+      "name": "system.live",
+      "method": "GET",
+      "path": "/healthz",
+      "group": "G00"
+    },
+    {
+      "name": "system.ready",
+      "method": "GET",
+      "path": "/readyz",
+      "group": "G00"
+    },
+    {
+      "name": "system.status",
+      "method": "GET",
+      "path": "/system/status",
+      "group": "G12"
+    },
+    {
+      "name": "system.version",
+      "method": "GET",
+      "path": "/version",
+      "group": "G03"
+    },
+    {
+      "name": "tasks.create",
+      "method": "POST",
+      "path": "/projects/{projectRef}/tasks",
+      "group": "G09"
+    },
+    {
+      "name": "tasks.delete",
+      "method": "DELETE",
+      "path": "/tasks/{taskId}",
+      "group": "G09"
+    },
+    {
+      "name": "tasks.get",
+      "method": "GET",
+      "path": "/tasks/{taskId}",
+      "group": "G03"
+    },
+    {
+      "name": "tasks.list",
+      "method": "GET",
+      "path": "/projects/{projectRef}/tasks",
+      "group": "G03"
+    },
+    {
+      "name": "tasks.query",
+      "method": "GET",
+      "path": "/tasks",
+      "group": "G03"
+    },
+    {
+      "name": "tasks.reorder",
+      "method": "POST",
+      "path": "/projects/{projectRef}/tasks/reorder",
+      "group": "G09"
+    },
+    {
+      "name": "tasks.setStatus",
+      "method": "POST",
+      "path": "/tasks/{taskId}/status",
+      "group": "G06"
+    },
+    {
+      "name": "tasks.update",
+      "method": "PATCH",
+      "path": "/tasks/{taskId}",
+      "group": "G06"
+    },
+    {
+      "name": "users.preferences.get",
+      "method": "GET",
+      "path": "/users/me/preferences",
+      "group": "G03"
+    },
+    {
+      "name": "users.preferences.update",
+      "method": "PATCH",
+      "path": "/users/me/preferences",
+      "group": "G01"
+    },
+    {
+      "name": "waits.create",
+      "method": "POST",
+      "path": "/projects/{projectRef}/waits",
+      "group": "G09"
+    },
+    {
+      "name": "waits.delete",
+      "method": "DELETE",
+      "path": "/waits/{waitId}",
+      "group": "G09"
+    },
+    {
+      "name": "waits.get",
+      "method": "GET",
+      "path": "/waits/{waitId}",
+      "group": "G03"
+    },
+    {
+      "name": "waits.list",
+      "method": "GET",
+      "path": "/projects/{projectRef}/waits",
+      "group": "G03"
+    },
+    {
+      "name": "waits.query",
+      "method": "GET",
+      "path": "/waits",
+      "group": "G03"
+    },
+    {
+      "name": "waits.update",
+      "method": "PATCH",
+      "path": "/waits/{waitId}",
+      "group": "G09"
+    }
+  ],
+  "tools": [
+    {
+      "tool": "plan_summary",
+      "operation": "plan.summary"
+    },
+    {
+      "tool": "get_guide",
+      "operation": "guide.get"
+    },
+    {
+      "tool": "get_reference_data",
+      "operation": "lookup.reference"
+    },
+    {
+      "tool": "list_projects",
+      "operation": "projects.list"
+    },
+    {
+      "tool": "get_project",
+      "operation": "projects.get"
+    },
+    {
+      "tool": "list_milestones",
+      "operation": "milestones.query"
+    },
+    {
+      "tool": "list_tasks",
+      "operation": "tasks.query"
+    },
+    {
+      "tool": "list_waits",
+      "operation": "waits.query"
+    },
+    {
+      "tool": "search",
+      "operation": "search.query"
+    },
+    {
+      "tool": "list_people",
+      "operation": "people.list"
+    },
+    {
+      "tool": "get_person",
+      "operation": "plan.person"
+    },
+    {
+      "tool": "get_load",
+      "operation": "plan.load"
+    },
+    {
+      "tool": "get_dependency_tracker",
+      "operation": "plan.dependencyTracker"
+    },
+    {
+      "tool": "get_schedule_notes",
+      "operation": "plan.scheduleNotes"
+    },
+    {
+      "tool": "get_plan_health",
+      "operation": "plan.health"
+    },
+    {
+      "tool": "get_roadmap",
+      "operation": "plan.roadmap"
+    },
+    {
+      "tool": "get_quarters",
+      "operation": "plan.quarters"
+    },
+    {
+      "tool": "size_project",
+      "operation": "plan.sizing"
+    },
+    {
+      "tool": "preview_finish_by",
+      "operation": "plan.finishBy"
+    },
+    {
+      "tool": "get_changes",
+      "operation": "changes.feed"
+    },
+    {
+      "tool": "list_changes",
+      "operation": "changes.list"
+    },
+    {
+      "tool": "find_by_external_ref",
+      "operation": "lookup.externalRef"
+    },
+    {
+      "tool": "preview_changes",
+      "operation": "changes.preview"
+    },
+    {
+      "tool": "update_task_status",
+      "operation": "tasks.setStatus"
+    },
+    {
+      "tool": "update_milestone_status",
+      "operation": "milestones.setStatus"
+    },
+    {
+      "tool": "set_external_ref",
+      "operation": "externalRefs.apply"
+    },
+    {
+      "tool": "apply_changes",
+      "operation": "changes.apply"
+    },
+    {
+      "tool": "create_project",
+      "operation": "projects.create"
+    },
+    {
+      "tool": "update_project",
+      "operation": "projects.update"
+    },
+    {
+      "tool": "create_task",
+      "operation": "tasks.create"
+    },
+    {
+      "tool": "update_task",
+      "operation": "tasks.update"
+    },
+    {
+      "tool": "create_wait",
+      "operation": "waits.create"
+    },
+    {
+      "tool": "update_wait",
+      "operation": "waits.update"
+    },
+    {
+      "tool": "create_milestone",
+      "operation": "milestones.create"
+    },
+    {
+      "tool": "update_milestone",
+      "operation": "milestones.update"
+    },
+    {
+      "tool": "set_assignment",
+      "operation": "assignments.upsert"
+    },
+    {
+      "tool": "create_dependency",
+      "operation": "dependencies.create"
+    },
+    {
+      "tool": "update_dependency",
+      "operation": "dependencies.update"
+    },
+    {
+      "tool": "set_capacity",
+      "operation": "people.capacity.set"
+    },
+    {
+      "tool": "undo_change",
+      "operation": "changes.undo"
+    },
+    {
+      "tool": "redo_change",
+      "operation": "changes.redo"
+    },
+    {
+      "tool": "delete_project",
+      "operation": "projects.delete"
+    },
+    {
+      "tool": "restore_project",
+      "operation": "projects.restore"
+    },
+    {
+      "tool": "delete_person",
+      "operation": "people.delete"
+    },
+    {
+      "tool": "restore_person",
+      "operation": "people.restore"
+    },
+    {
+      "tool": "update_settings",
+      "operation": "settings.update"
+    }
+  ]
+}

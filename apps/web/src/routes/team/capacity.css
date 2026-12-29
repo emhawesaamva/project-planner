@@ -1,0 +1,11 @@
+/* OWN-D132: the Capacity dialog. It opens at the top of the window, so the People table can be seen under it. Tokens only (UI-020). */
+dialog.dialog:has(.capacity-form) { width: min(680px, calc(100vw - 32px)); max-width: min(680px, calc(100vw - 32px)); margin-top: var(--pp-space-4); }
+.capacity-rows { display: flex; flex-direction: column; gap: var(--pp-space-2); }
+.capacity-head, .capacity-row { display: grid; grid-template-columns: minmax(0, 11rem) 6rem minmax(0, 1fr) 4.5rem; gap: var(--pp-space-1) var(--pp-space-2); align-items: center; }
+.capacity-head { font-size: var(--pp-fs-sm); color: var(--pp-ink-2); }
+.capacity-row input { min-width: 0; width: 100%; min-height: 32px; padding: var(--pp-space-1) var(--pp-space-2); font: inherit; font-size: var(--pp-fs-sm); color: var(--pp-ink); background: var(--pp-surface); border: 1px solid var(--pp-ink-2); border-radius: var(--pp-radius-md); }
+.capacity-error { grid-column: 1 / -1; margin: 0; }
+@media (max-width: 600px) {
+  .capacity-head { display: none; }
+  .capacity-row { grid-template-columns: minmax(0, 1fr) 5.5rem; padding-bottom: var(--pp-space-2); border-bottom: 1px solid var(--pp-grid); }
+}

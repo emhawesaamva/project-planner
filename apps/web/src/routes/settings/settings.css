@@ -1,0 +1,27 @@
+/* OWN-D111: the Settings screen. Tokens only (UI-020). */
+.settings-nav { display: flex; flex-wrap: wrap; gap: var(--pp-space-1); margin: 0 0 var(--pp-space-4); border-bottom: 1px solid var(--pp-grid); }
+.settings-tab { display: inline-flex; align-items: center; min-height: 32px; padding: var(--pp-space-1) var(--pp-space-3); color: var(--pp-ink-2); text-decoration: none; border-bottom: 3px solid transparent; }
+.settings-tab:hover { background: var(--pp-surface-2); }
+.settings-tab[aria-current='page'] { color: var(--pp-ink); font-weight: 600; border-bottom-color: var(--pp-accent); }
+.settings-block { margin: 0 0 var(--pp-space-4); max-width: 60rem; }
+.settings-list { margin: 0; }
+.settings-row { display: grid; grid-template-columns: minmax(9rem, 14rem) minmax(0, 1fr); gap: var(--pp-space-3); padding: var(--pp-space-2) 0; border-bottom: 1px solid var(--pp-grid); }
+.settings-row dt { color: var(--pp-ink-2); }
+.settings-row dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.settings-swatch { display: inline-block; vertical-align: -2px; }
+.settings-hint { display: block; font-size: var(--pp-fs-sm); }
+.settings-warning { padding: var(--pp-space-2) var(--pp-space-3); background: var(--pp-surface-2); border-left: 4px solid var(--pp-critical); }
+.settings-table { margin: 0 0 var(--pp-space-4); }
+.settings-table .table td { white-space: normal; overflow: visible; overflow-wrap: break-word; vertical-align: top; }
+.settings-table .table td:has(.entry-edit) { min-width: 16rem; }
+.settings-actions, .settings-colour, .settings-custom { display: inline-flex; gap: var(--pp-space-1); align-items: center; white-space: nowrap; }
+.settings-colours { display: grid; grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); }
+.settings-custom input { flex: 0 1 9rem; }
+.settings-holidays { margin: 0; padding: 0; list-style: none; columns: 20rem; }
+.settings-holidays li { break-inside: avoid; padding: 2px 0; }
+.settings-people { margin-top: var(--pp-space-4); }
+@media (max-width: 767px) { .settings-row { grid-template-columns: minmax(0, 1fr); gap: 0; } }
+
+/* OWN-D148: the Show filter of Settings, Projects */
+.settings-projects-show { display: flex; gap: var(--pp-space-2); align-items: center; flex-wrap: wrap; }
+.settings-notices { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--pp-space-2); }

@@ -1,0 +1,57 @@
+name: pp
+# Local development databases (OPS-101, OPS-102). Loopback only, no authentication (risk accepted in OPS-101:
+# synthetic data only, bound to 127.0.0.1). Replica-set mode is mandatory (change sets use transactions).
+#
+# Image pin (SEC-511): tag AND digest. The spec's pin was mongo:8.0.38; Docker Desktop's VM kernel (7.0.12-linuxkit)
+# lies inside the kernel range every mongo 8.0.x and 9.0.x image refuses to start on (SERVER-121912), so P0 pins the
+# newest 7.0 patch instead. See PROGRESS.md "Spec issues" (P0-SI-1) before changing this line.
+services:
+  mongo:
+    image: mongo:7.0.48@sha256:41e8195b2791692695e1dc9bd21cd51d0a3af05fff8ace9304a5c1acf94f1ae1
+    # The test runs create and drop hundreds of databases, about 18,000 indexes in one api run. By default the server keeps the file of a dropped
+    # index for five minutes (the snapshot history window) and until the next checkpoint (one a minute), and its open handle for ten minutes, about
+    # 40 KB of memory each and outside the cache: 3 GB after one run and more with the next, until the server was killed, with thousands of files
+    # left to remove at the next start. So here the history is five seconds (no code reads a snapshot of the past; a transaction keeps its own), a
+    # checkpoint runs every five seconds, unused handles close after ten, and freed memory goes back to the machine sooner. The memory limit keeps
+    # a mistake inside this container. Development only: the server of production is set up on its own.
+    command:
+      - --replSet
+      - rs0
+      - --bind_ip_all
+      - --wiredTigerCacheSizeGB
+      - "0.5"
+      - --syncdelay
+      - "5"
+      - --setParameter
+      - minSnapshotHistoryWindowInSeconds=5
+      - --setParameter
+      - wiredTigerFileHandleCloseScanInterval=2
+      - --setParameter
+      - wiredTigerFileHandleCloseIdleTime=10
+      - --setParameter
+      - wiredTigerFileHandleCloseMinimum=500
+      - --setParameter
+      - tcmallocReleaseRate=10
+    mem_limit: 3g
+    ports: ["127.0.0.1:27017:27017"]
+    volumes: ["pp-dev-mongo:/data/db"]
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet --eval \"try{rs.status().ok}catch(e){rs.initiate({_id:'rs0',members:[{_id:0,host:'localhost:27017'}]}).ok}\""]
+      interval: 5s
+      timeout: 10s
+      retries: 20
+  # Migration scratch server (ruling Q29): started only with `--profile migrate`, never by `pnpm db:up`.
+  mongo-scratch:
+    profiles: ["migrate"]
+    image: mongo:7.0.48@sha256:41e8195b2791692695e1dc9bd21cd51d0a3af05fff8ace9304a5c1acf94f1ae1
+    command: ["--replSet", "rs0", "--bind_ip_all", "--wiredTigerCacheSizeGB", "0.5"]
+    ports: ["127.0.0.1:27018:27017"]
+    volumes: ["pp-migrate-scratch:/data/db"]
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet --eval \"try{rs.status().ok}catch(e){rs.initiate({_id:'rs0',members:[{_id:0,host:'localhost:27017'}]}).ok}\""]
+      interval: 5s
+      timeout: 10s
+      retries: 20
+volumes:
+  pp-dev-mongo:
+  pp-migrate-scratch:

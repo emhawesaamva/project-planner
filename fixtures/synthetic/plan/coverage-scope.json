@@ -1,0 +1,24 @@
+{
+  "note": "Read by the fixture coverage tests (test/p00, test/p13): the phases that are built, and the fixture features that are not loaded, each with its reason.",
+  "phases": [
+    "P00",
+    "P01",
+    "P02",
+    "P03",
+    "P04",
+    "P05",
+    "P06",
+    "P07",
+    "P08",
+    "P09",
+    "P10",
+    "P12",
+    "P13",
+    "P14",
+    "REL"
+  ],
+  "deferredFixtures": {
+    "FX-24": "not built: R4-PROPOSALS is cancelled (OWN-D152); the open proposals PR1 and PR2 are never loaded",
+    "FX-35": "not built: saved views are withdrawn (OWN-D138); the attachments half is loaded since P3"
+  }
+}

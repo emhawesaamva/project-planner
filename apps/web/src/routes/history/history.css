@@ -1,0 +1,10 @@
+/* R3-UNDO: the Undo history. The table scrolls inside its own region; a long name wraps. */
+.history-change { min-width: 16rem; max-width: 48rem; white-space: normal; overflow-wrap: anywhere; }
+.history-line { display: block; font-size: var(--pp-fs-sm); }
+.history-phone { display: none; }
+/* On a phone the first two columns are said in one line of the change, so its Undo is on the screen without scrolling. */
+@media (max-width: 767px) {
+  .history-table :is(th, td):nth-child(-n+2) { display: none; }
+  .history-phone { display: block; }
+  .history-change { min-width: 0; }
+}

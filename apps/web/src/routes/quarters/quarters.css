@@ -1,0 +1,15 @@
+/* P6b: Quarters (UI-540). Tokens only (UI-020). */
+.q-controls { display: flex; flex-wrap: wrap; gap: var(--pp-space-3); align-items: center; margin-bottom: var(--pp-space-2); }
+.q-group { display: inline-flex; gap: var(--pp-space-1); align-items: center; }
+.q-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--pp-space-4); }
+@media (max-width: 1023px) { .q-grid { grid-template-columns: minmax(0, 1fr); } }
+.q-count { margin: 0 0 var(--pp-space-2); color: var(--pp-ink-2); font-size: var(--pp-fs-sm); }
+.q-projects { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--pp-space-3); }
+.q-project { padding-top: var(--pp-space-2); border-top: 1px solid var(--pp-grid); }
+.q-project:first-child { border-top: 0; padding-top: 0; }
+.q-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pp-space-2); }
+.q-dot { display: inline-block; flex: none; width: 10px; height: 10px; border-radius: 50%; border: 1px solid var(--pp-border); background: var(--q-dot, var(--pp-nogoal)); }
+.q-dot-pattern { background-image: repeating-linear-gradient(45deg, var(--pp-ink-2) 0 2px, transparent 2px 5px); }
+.q-title { font-weight: 600; overflow-wrap: anywhere; }
+.q-meta { margin: var(--pp-space-1) 0 0; font-size: var(--pp-fs-sm); color: var(--pp-ink-2); }
+.q-tail { margin-top: var(--pp-space-3); color: var(--pp-ink-2); font-size: var(--pp-fs-sm); }

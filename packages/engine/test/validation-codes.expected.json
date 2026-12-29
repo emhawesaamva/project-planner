@@ -1,0 +1,257 @@
+{
+  "note": "Expected values of the validate tests (p02 and p04): the validation error and warning codes, and for each legacy message the cells of its row (the third names the code it maps to, or none). A deliberate change of a code is made here too.",
+  "errors": [
+    "project.title_required",
+    "project.plan_name_duplicate",
+    "project.key_invalid",
+    "project.key_duplicate",
+    "project.rank_invalid",
+    "project.date_invalid",
+    "project.dates_inverted",
+    "project.finish_not_enterable",
+    "project.event_dates_required",
+    "project.event_has_size",
+    "project.remaining_exceeds_size",
+    "project.size_from_tasks",
+    "project.goal_unknown",
+    "project.group_unknown",
+    "project.restricted_to_invalid",
+    "project.closure_kind_mismatch",
+    "project.closure_date_required",
+    "milestone.name_required",
+    "milestone.date_required",
+    "milestone.date_invalid",
+    "milestone.number_required",
+    "milestone.number_duplicate",
+    "milestone.number_immutable",
+    "milestone.key_date_number_forbidden",
+    "milestone.key_date_not_referenceable",
+    "milestone.deadline_type_on_non_deadline",
+    "milestone.delete_referenced",
+    "task.name_required",
+    "task.effort_invalid",
+    "task.milestone_missing",
+    "task.milestone_wrong_project",
+    "task.actual_finish_requires_done",
+    "task.actual_finish_future",
+    "task.on_event_project",
+    "wait.name_required",
+    "wait.days_invalid",
+    "wait.date_invalid",
+    "wait.end_out_of_range",
+    "wait.on_event_project",
+    "assignment.person_unknown",
+    "assignment.allocation_invalid",
+    "assignment.person_duplicate",
+    "dependency.title_required",
+    "dependency.target_not_found",
+    "dependency.target_self",
+    "dependency.target_type_mismatch",
+    "dependency.milestone_not_in_project",
+    "dependency.window_invalid",
+    "dependency.date_invalid",
+    "capacity.percent_range",
+    "capacity.from_invalid",
+    "capacity.from_duplicate",
+    "event.dates_invalid",
+    "event.scope_projects_required",
+    "goal.name_duplicate",
+    "group.name_duplicate",
+    "person.name_duplicate",
+    "person.stakeholder_capacity",
+    "settings.invalid",
+    "value.precision_exceeded"
+  ],
+  "warnings": [
+    "project.no_start",
+    "project.no_assignments",
+    "project.closed_with_open_work",
+    "project.closure_date_future",
+    "task.name_duplicate",
+    "task.unsized",
+    "dependency.target_unresolved",
+    "dependency.target_not_in_plan",
+    "dependency.target_restricted",
+    "dependency.cycle",
+    "dependency.resolved_without_date",
+    "milestone.deadline_type_missing",
+    "text.placeholder"
+  ],
+  "legacyMessages": [
+    [
+      "`plan_csv.check` E \"project … appears twice\"",
+      "two Project rows with the same `Project` text (folded)",
+      "`project.plan_name_duplicate`"
+    ],
+    [
+      "`check` E \"unknown Type\"",
+      "`Type` not in the six types",
+      "none (typed)"
+    ],
+    [
+      "`check` E \"starts with '=' …, which Excel reads as a formula\"",
+      "for **every** column of every row, `asc(value)[:1] ∈ \"=+-@\"` (a leading `–` folds to `-`)",
+      "none: not an engine rule; the app writes no CSV or workbook (Z10), and any neutralisation in the remaining exports is Part 8's (canon §C14.25); the legacy writer's warning lives in `apps/migrate` (Part 10)"
+    ],
+    [
+      "`check` W \"placeholder to fill in\"",
+      "any column, `asc(value) == \"__________\"`",
+      "`text.placeholder`"
+    ],
+    [
+      "`check` E \"isn't a date (YYYY-MM-DD)\"",
+      "`Start`, `Finish`, `Deadline` non-empty and not `\\d{4}-\\d{2}-\\d{2}`",
+      "`project.date_invalid`, `milestone.date_invalid`, `dependency.date_invalid`; task dates are not imported (Y8) [Superseded by owner decision OWN-D128 (2026-12-26): assignment dates are removed, with their code]"
+    ],
+    [
+      "`check` E \"starts X, after it finishes Y\"",
+      "any row type, `Start` and `Finish` both ISO and `Start > Finish`",
+      "`project.dates_inverted` (events), `dependency.window_invalid`, `event.dates_invalid`; task dates are not imported"
+    ],
+    [
+      "`check` E \"isn't a number\"",
+      "`PCT_COLS` non-empty and not a number ≥ 0",
+      "`task.effort_invalid`, `assignment.allocation_invalid` (after conversion, Y17), `capacity.percent_range`; project effort is not imported (Y4)"
+    ],
+    [
+      "`check` E \"…row for X, which isn't a project in the plan\"",
+      "child row whose `Project` has no Project row",
+      "none (ids)"
+    ],
+    [
+      "`check` W \"no start_date\"",
+      "Project row, `Start` empty",
+      "`project.no_start`"
+    ],
+    [
+      "`check` W size / status / deadline_type \"isn't one of …\"",
+      "`Size` ∉ XS…XL, `\"\"`, `__________`; `Status` ∉ the four; `Deadline type` ∉ Hard/Soft",
+      "none (the size band is derived, Y4; statuses and deadline types are enums)"
+    ],
+    [
+      "`check` W \"deadline and deadline_type go together\"",
+      "`bool(Deadline) != bool(Deadline type)`",
+      "`milestone.deadline_type_missing` (a deadline is a milestone, Y11; a type without a date cannot exist)"
+    ],
+    [
+      "`check` W \"no assignments\"",
+      "Project row and no Assignment row with that `Project` (any basis)",
+      "`project.no_assignments`"
+    ],
+    [
+      "`check` E \"milestone n appears twice\"",
+      "two Milestone rows with the same `(Project, Milestone no)`",
+      "`milestone.number_duplicate`"
+    ],
+    [
+      "`check` W milestone status not Done/Upcoming/Date unconfirmed",
+      "",
+      "none (enum) [Superseded by owner decision OWN-D37 (2026-12-20): the status Date unconfirmed is removed; a milestone is Upcoming or Done]"
+    ],
+    [
+      "`check` E \"has no date; a milestone is one day\" / \"runs X to Y\"",
+      "Milestone `Finish` empty / `Start != Finish`",
+      "`milestone.date_required` (events and deadlines; a work project's milestone may be undated, Y10); the second is unrepresentable (one `date`)"
+    ],
+    [
+      "`check` E \"a task needs a name\" / \"needs an owner\" / \"needs a Start and a Finish date\"",
+      "`Name` empty / `Who` blank / `Start` or `Finish` not ISO",
+      "`task.name_required` / none / none (tasks have no owner and no dates, Y8; the legacy values go to `basis`, Y17) [Superseded by owner decision OWN-D109 (2026-12-26): the task field basis is removed from the product, field and stored text.]"
+    ],
+    [
+      "`check` E \"leads to milestone n, which the page doesn't have\"",
+      "Task `Milestone no` non-empty and no Milestone row `(Project, no)`",
+      "`task.milestone_missing`"
+    ],
+    [
+      "`check` E \"basis isn't one of Set, Even split, No share set\"",
+      "`Allocation basis` ∉ BASES",
+      "none (the basis is derived from `allocationPercent`, BR-GEN-10)"
+    ],
+    [
+      "`check` E \"a 'Set' assignment needs a share\" / \"a 'No share set' assignment takes no share\"",
+      "numeric basis with blank `Allocation low` / non-numeric basis with `Allocation low`",
+      "none (derived)"
+    ],
+    [
+      "`check` E \"an assignment needs a From and a To date\"",
+      "Assignment `Start` or `Finish` not ISO",
+      "none: an undated assignment follows the project's start and schedule (BR-PERIOD-2, -3)"
+    ],
+    [
+      "`check` W \"runs outside the project's dates\"",
+      "`(p.Start and r.Start < p.Start) or (p.Finish and r.Finish > p.Finish)`, only when the row's `Start` and `Finish` are ISO",
+      "none [Superseded by owner decision OWN-D40 (2026-12-20): was assignment.outside_project_dates, withdrawn; an assignment's dates are stored only]"
+    ],
+    [
+      "`check` E \"dependency type isn't one of …\" / W status",
+      "`Dependency type` ∉ the eight / `Status` ∉ the four and ≠ `\"\"`",
+      "none (enums)"
+    ],
+    [
+      "`check` W \"doesn't name a project in the plan\" / \"has no milestone n\"",
+      "Dependency type `Project`, `Name` matches `(.+?)(?: milestone (\\d+))?` and group 1 is not a project / the milestone row is missing",
+      "`dependency.target_unresolved` / `dependency.target_not_found` (an error, because ids make it unrepresentable)"
+    ],
+    [
+      "`check` E \"capacity … must be above 0 and at most 100\"",
+      "Capacity row with `0 < c <= 100` false",
+      "`capacity.percent_range`"
+    ],
+    [
+      "`read_project` E \"rank … isn't a whole number\"",
+      "non-blank `rank` that `int()` rejects (a blank rank means \"not in the plan\")",
+      "`project.rank_invalid`"
+    ],
+    [
+      "`read_project` E \"effort … isn't a number or a range\"",
+      "`parse_amount` fails (`%` refused)",
+      "none (project effort is not imported, Y4; Part 10 reports the page)"
+    ],
+    [
+      "`read_project` E \"start_date / finish / deadline … isn't a date\"",
+      "non-blank value without a leading ISO date",
+      "`project.date_invalid` (start; an event's finish), `milestone.date_invalid` (the deadline milestone, Y17)"
+    ],
+    [
+      "`read_project` W \"no Plan brief section\" / \"Plan brief field … isn't one the plan reads\"",
+      "section missing / unknown field name",
+      "none [Superseded by owner decision OWN-D29 (2026-12-17): the first message mapped to the code project.no_brief, which is removed; it maps to no code]"
+    ],
+    [
+      "`read_project` W \"can't read the milestone date\"",
+      "`parse_when` raises",
+      "none (typed dates; `milestone.date_invalid`)"
+    ],
+    [
+      "`read_project` E task \"effort … isn't a number of person-days\", \"task start/finish … isn't a date\", \"Milestone … isn't a milestone number\"",
+      "parse failures",
+      "`task.effort_invalid`, none (task dates are not imported, Y8), none (ids)"
+    ],
+    [
+      "`read_project` E assignment \"share … isn't a number or a range\", \"an assignment needs a Person\"; dependency \"Milestone … isn't a milestone number\"",
+      "",
+      "`assignment.allocation_invalid` (after conversion), `assignment.person_unknown`, none"
+    ],
+    [
+      "`read_capacity` E \"capacity … isn't a percentage\" / \"From … isn't a date\"; W \"team-capacity.md not found\"",
+      "`parse_share` fails / non-blank `From` without ISO date / page missing",
+      "`capacity.percent_range`, `capacity.from_invalid`, none"
+    ],
+    [
+      "`build_rows` W \"rank r is used by …\"",
+      "two ranked pages with the same rank",
+      "none [Superseded by owner decision OWN-D24 (2026-12-16): was the rank-duplicate error (D-09); the rank is not unique, so there is no code]"
+    ],
+    [
+      "`build_rows` W \"no capacity set for X; counted at 100%\"",
+      "a person with a numeric-basis assignment and no capacity row with a value",
+      "none [Superseded by owner decision OWN-D51 (2026-12-20): was person.capacity_not_set, removed; an unset capacity counts 100 %]"
+    ],
+    [
+      "parser W (`parsePlan`): unknown Type; goal not in the dashboard goals; `no start date`; row for an unknown project; `has no Start or Finish`; `is \"Set\" with no share`; `No capacity set for …`",
+      "",
+      "none; `project.goal_unknown` (error); `project.no_start`; none; none; none; none (OWN-D51: person.capacity_not_set removed)"
+    ]
+  ]
+}
