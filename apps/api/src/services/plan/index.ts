@@ -50,7 +50,7 @@ export interface PlanService {
 /** What other services use of the plan calculation: not entry points of the read models (no `authorize`; the caller's service has authorised). */
 export interface PlanCalculator {
   /** API-141: the engine impact of a dry run, on the documents the open transaction reads and the ones the change set would write. */
-  previewImpact(args: { session: ClientSession; access: AccessContext; today: string; docs: Record<string, ReadonlyMap<string, unknown>> }): Promise<Record<string, unknown>>;
+  previewImpact(args: { session: ClientSession; access: AccessContext; today: string; docs: Record<string, ReadonlyMap<string, unknown>>; loadAfter?: boolean | undefined }): Promise<Record<string, unknown>>;
   /** API-056: the schedules of every non-deleted project (`calc.schedule` of `expand=calc`), on one snapshot that joins the caller's transaction when given. */
   schedules(args: { session?: ClientSession | undefined; access: AccessContext; today: string }): Promise<Record<string, ProjectSchedule>>;
   /** API-183, P07-AC-01: runs `work` (a write in the open transaction) and reports the load cells it changed (at most `LOAD_IMPACT_CELLS`). */
@@ -176,10 +176,10 @@ export function createPlanService(deps: PlanDeps): PlanService & PlanCalculator 
   const input = (access: AccessContext, today: string): ReadInput => ({ access, today, asOf: null, audience: 'internal', generatedAt: deps.clock.now().toISOString() });
 
   return {
-    async previewImpact({ session, access, today, docs }) {
+    async previewImpact({ session, access, today, docs, loadAfter = false }) {
       const before = await loadPlanDocs(access, db, { session, hooks: undefined });
       const after = overlay(before, docs as PendingDocs);
-      return timed('engine', () => computeImpact(buildContext(before, input(access, today)), buildContext(after, input(access, today))));
+      return timed('engine', () => computeImpact(buildContext(before, input(access, today)), buildContext(after, input(access, today)), loadAfter));
     },
     async schedules({ session, access, today }) {
       const docs = await loadPlanDocs(access, db, { session });

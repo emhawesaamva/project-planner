@@ -186,8 +186,27 @@ export class Refresher {
  * screen that was left. Either could have been read before the save, and its old answer took the mark away again. They are dropped first.
  */
 export function readAgain(queryClient: QueryClient, matches: (query: Query) => boolean): Promise<void> {
-  void queryClient.cancelQueries({ predicate: (query) => query.state.fetchStatus !== 'idle' && (query.state.data === undefined || !query.isActive()) && matches(query) });
-  return queryClient.invalidateQueries({ predicate: matches });
+  void queryClient.cancelQueries({ predicate: (query) => query.state.fetchStatus !== 'idle' && (query.state.data === undefined || !query.isActive()) && matches(query) && !isFirstFigures(query) });
+  for (const query of queryClient.getQueryCache().findAll({ predicate: (one) => matches(one) && isFirstFigures(one) })) readOnceIn(queryClient, query);
+  return queryClient.invalidateQueries({ predicate: (query) => matches(query) && !isFirstFigures(query) });
+}
+
+/**
+ * Owner 2026-12-30: the first read of a project's figures (`plan.sizing`) while it is under way. It takes its turn among the heavy calls and may be slower than the
+ * time between two saves; dropped at each save it never came in, and the page showed no figures until the saves stopped.
+ */
+const isFirstFigures = (query: Query): boolean => query.queryKey[0] === 'project-sizing' && query.state.data === undefined && query.state.fetchStatus !== 'idle' && query.isActive();
+const awaited = new WeakSet<Query>();
+/** Lets that read come in and then asks once more, however many saves were made meanwhile: what it showed is marked as old until the new figures are in (`Behind`). */
+function readOnceIn(queryClient: QueryClient, query: Query): void {
+  if (awaited.has(query)) return;
+  awaited.add(query);
+  const stop = queryClient.getQueryCache().subscribe((event) => {
+    if (event.query !== query || (event.type !== 'removed' && query.state.fetchStatus !== 'idle')) return;
+    stop();
+    awaited.delete(query);
+    if (event.type !== 'removed') queueMicrotask(() => { void queryClient.invalidateQueries({ predicate: (one) => one === query }); });
+  });
 }
 
 /** Marks every query stale except the session (it has its own lifetime); the active ones re-fetch, the others on their next use. */

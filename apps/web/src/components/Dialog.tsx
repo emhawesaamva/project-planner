@@ -5,6 +5,8 @@
 // the buttons that open it do nothing afterwards.
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef } from 'react';
 import type { ReactNode, RefObject } from 'react';
+import { useIsFetching } from '@tanstack/react-query';
+import { LIMITED_TEXT, retryWait } from '../api/rate-limit.ts';
 
 export interface DialogProps {
   open: boolean;
@@ -50,6 +52,15 @@ function showAgain(dialog: HTMLDialogElement, had: HTMLElement | null): void {
   }
 }
 
+/**
+ * Owner 2026-12-30: a read that waits for the end of a 429 is said in the dialog that is open. The toast of the page is behind a modal dialog, where nobody can use
+ * it and a screen reader does not say it. Gone as soon as the read is sent again and answered. A dry run and a save have their own line (`usePreview`, `WaitingLine`).
+ */
+function ReadsWaiting() {
+  const waiting = useIsFetching({ predicate: ({ state }) => retryWait(state.fetchFailureReason) !== null }) > 0;
+  return <div role="status" data-testid="dialog-limited">{waiting ? <p>{LIMITED_TEXT}</p> : null}</div>;
+}
+
 export function Dialog({ open, title, children, testId, describedBy, onClose }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -89,6 +100,7 @@ export function Dialog({ open, title, children, testId, describedBy, onClose }: 
       {open ? (
         <DismissContext.Provider value={dismiss}>
           <h2 id={titleId}>{title}</h2>
+          <ReadsWaiting />
           {children}
         </DismissContext.Provider>
       ) : null}

@@ -162,16 +162,31 @@ const BandName = z.enum(['none', 'light', 'under', 'full', 'heavy', 'over', 'cri
 export const LoadModelRow = z.strictObject({
   key: Id, personId: Id, personVersion: z.int(), name: z.string(), kind: z.string(),
   allocated: z.array(num), workDays: z.array(num), availableDays: z.array(num), availability: z.array(NullNum), assigned: z.array(z.boolean()), over: z.array(z.boolean()), band: z.array(BandName), cell: z.array(z.string()),
+  allocatedAll: z.array(num).optional(), // with a project filter: the person's whole load, which `band` and `over` are of; `allocated` counts the kept projects only
   peakAllocated: num, overMonths: z.array(z.string()), qAllocated: z.array(num), qBand: z.array(BandName), qCell: z.array(z.string()), qOver: z.array(z.boolean()),
   // UC-16 (OWN-D63): capacity on today, and per month the capacity rows that start inside it
   availabilityToday: NullNum, availabilityChanges: z.array(z.array(z.strictObject({ from: PlanDate, percent: NullNum }))),
 });
 export const LoadCellContribution = z.strictObject({
   rowKey: Id, ym: z.string(), projectId: Id.nullable(), projectVersion: z.int().nullable(), projectKey: z.string().optional(), label: z.string(), restricted: z.boolean(),
-  assignmentId: Id.nullable(), assignmentVersion: z.int().nullable(), allocationPercent: NullNum, activeDays: NullNum, weekdays: z.int(), allocated: num, workDays: num, from: NullDate, to: NullDate,
+  assignmentId: Id.nullable(), assignmentVersion: z.int().nullable(), allocationPercent: NullNum, activeDays: NullNum, weekdays: z.int(), availableWeekdays: z.int(), allocated: num, workDays: num, from: NullDate, to: NullDate,
+  // owner 2026-12-30: `weekdays` are the month's working days, `availableWeekdays` those with the person's capacity above 0: `allocated` is divided by them
   noSchedule: z.boolean(), // the project has no End date: unscheduled adds no load (zeros, OWN-D97); beyond the horizon is counted with no end
 });
-export const LoadPause = z.strictObject({ rowKey: Id, ym: z.string(), projectId: Id, projectKey: z.string().optional(), label: z.string(), assignmentId: Id.nullable(), pausedDays: z.int() });
+export const LoadPause = z.strictObject({ rowKey: Id, ym: z.string(), projectId: Id, projectKey: z.string().optional(), label: z.string(), assignmentId: Id.nullable(), pausedDays: z.int(), doneDays: z.int().optional(), awayDays: z.int().optional() }); // awayDays: those of `pausedDays` on which the person is not available; doneDays: the others of them after the project's work is done
+/**
+ * Owner 2026-12-30: the difference between `plan.load` now and after a change, over the default window: only the cells whose lines or pauses differ. `lines` are those that are
+ * new or have other figures and `gone` the assignments whose line is no longer there; `pauses` and `pausesGone` say the same of the pauses. Anything else is as in `plan.load`. Each project is named once.
+ */
+export const LoadAfter = z.strictObject({
+  projects: z.array(z.strictObject({ projectId: Id.nullable(), projectKey: z.string().optional(), label: z.string() })), // null: the work of projects the reader may not see
+  cells: z.array(z.strictObject({
+    rowKey: Id, ym: z.string(), weekdays: z.int(), availableWeekdays: z.int(), allocated: num, workDays: num, availableDays: num, assigned: z.boolean(), over: z.boolean(),
+    lines: z.array(z.strictObject({ assignmentId: Id.nullable(), projectId: Id.nullable(), allocationPercent: NullNum, activeDays: NullNum, allocated: num, workDays: num, noSchedule: z.boolean() })),
+    pauses: z.array(z.strictObject({ assignmentId: Id.nullable(), projectId: Id, pausedDays: z.int(), doneDays: z.int().optional(), awayDays: z.int().optional() })),
+    gone: z.array(Id.nullable()), pausesGone: z.array(Id.nullable()),
+  })),
+});
 export const LoadView = z.strictObject({
   months: z.array(MonthInfo), variant: z.enum(['low', 'mid', 'high']), bands: z.array(num), rows: z.array(LoadModelRow), team: z.array(num), teamAvailableDays: z.array(num),
   overAllocated: z.array(Id), contributions: z.array(LoadCellContribution).optional(), pauses: z.array(LoadPause).optional(), quarters: z.array(Quarter), teamQ: z.array(num), unownedProjectIds: z.array(Id),
@@ -287,10 +302,12 @@ export const PlanPersonView = z.strictObject({
 
 /** `meta.loadImpact` and `ChangePreviewImpact.load` (API-141, API-183). */
 export const LoadImpact = z.strictObject({
+  /** The months compared: from the month of today to the last one in which anyone has load, before or after the change; at least the default window (owner 2026-12-30). */
   months: z.array(z.string()),
   /**
    * `over*` (R3-WHATIF): the person is over-allocated in that month (`over[]` of `plan.load`: above 110 %, never a project manager). `availableDaysAfter`
    * (OWN-D150 h): the days the person has for project work in the month after the change, working days x capacity (`availableDays[]` of `plan.load`); 0 reads "not available".
+   * A cell in which the person becomes or stops being over-allocated is listed also when its figure stays (owner 2026-12-30): someone who becomes a project manager.
    */
   changedCells: z.array(z.strictObject({ rowKey: Id, personId: Id, name: z.string(), ym: z.string(), before: num, after: num, delta: num, bandBefore: BandName, bandAfter: BandName, overBefore: z.boolean(), overAfter: z.boolean(), availableDaysAfter: num })),
   overAllocatedBefore: z.array(Id),
@@ -317,6 +334,8 @@ export const ChangePreviewImpact = z.strictObject({
   health: z.strictObject({ before: z.record(z.string(), z.int()), after: z.record(z.string(), z.int()), changed: z.array(z.string()) }),
   dependencyTracker: z.strictObject({ before: TrackerCounts, after: TrackerCounts }),
   load: LoadImpact,
+  /** Owner 2026-12-30: with `expand=load` only: what the change makes of the lines of `plan.load`. */
+  loadAfter: LoadAfter.optional(),
   projectWork: z.array(z.strictObject({ projectId: Id, key: z.string(), before: NullNum, after: NullNum })),
   sizeBandChanges: z.array(z.strictObject({ projectId: Id, projectKey: z.string(), before: Size.nullable(), after: Size.nullable() })),
   /**

@@ -2,43 +2,10 @@
 
 Open items only, one line each. Remove a line when it is done.
 
-## Waiting for the owner
-
-- Sign off Release 4.
-- Decide whether changing a person to stakeholder should still warn that it removes capacity.
-- Accept or replace the MPL-2.0 and Python-2.0 build and test tools; their waivers end 2027-03-28.
-- Decide what happens when the last task is marked done early with no finish day (the End date can move later).
-- Decide whether completing a project proposes its End date, not today, as the closing date.
-- Decide whether the Add buttons are hidden on a closed project.
-- Decide whether Dated items show real days instead of months.
-- Decide how double-booking is measured and shown (one person over 100% across projects).
-- Decide what project rank is for: keep it, or remove the field and the `#` column.
-
 ## To build or fix
 
-- Some dialogs say nothing while the server answers "too many requests" (they recover).
-- A project that gains a schedule on the stand-in day still reads "No End date moves".
-- The move strip still offers Move before the preview has answered.
-- An older change cannot be undone while a newer one on the same record stands, even in other fields.
-- Adding a project or person cannot be redone, because the key or name stays taken.
-- The Roadmap answer is 761 KB at 120 projects (the budget is set for 50).
-- Undo history lists changes with the same timestamp in id order.
-- A first sizing read can wait while someone saves every second.
-- Goal colours can stay default until the next page.
-- Below 600 px the installation name is not shown.
-- Edit wait shows two End dates (the wait's and the project's).
-- A copy made by Duplicate or Split drops refused characters without a message.
-- The accessibility scan does not run on Firefox (it crashes the test browser).
-- After "Keep editing", a typed filter waits in the box until the field is left again.
-- In a month with some work, the days after the work is done still read "paused N days".
-- Clear the leftover test databases and old API processes on the development Mac.
-
-## Not verified
-
-- Safari and Firefox by hand, and a real screen reader.
-- Archive on real data.
-- The connector guide rules for split and hand-over through `apply_changes` (proved as text only).
-- A filter drag released outside the window with a real mouse, and the filter by touch.
+- A tab pasted inside an address field (a Jira address, for example) is removed without a message.
+- A quick status click skips the End date check when the page's own figures say nothing moves; on a page that has not re-read the plan it can move an End date unseen.
 
 ## Ideas
 
@@ -58,3 +25,16 @@ Open items only, one line each. Remove a line when it is done.
 - Earlier start in Finish by says when an incoming dependency cannot be ready.
 - Titles instead of keys in previews.
 - Overdue dependencies on Home.
+- Give a pinned milestone that sits before its tasks end a one-click "Move to planned date" (now: Unpin, then Pin).
+- In the load drawer, say when a project's last working day is used in part ("50% allocated · 18 of 20 working days" now hides it).
+- Hide the Add buttons on a closed project.
+- Show real days, not months, on Dated items.
+- The Roadmap answer is 761 KB at 120 projects (the budget is set for 50).
+- Try Archive on real data.
+- Two-step sign-in with authenticator codes and recovery codes (needs accounts first).
+- Proposals and an Inbox: suggest a change, the owner accepts or declines it.
+- Quarter columns on People, with a month/quarter switch.
+- A one-page printable roadmap.
+- Copy a table as Markdown, text or HTML.
+- Exports: Markdown of one project or all, calendar (ICS), plan text and JSON, full JSON backup.
+- A dark theme.

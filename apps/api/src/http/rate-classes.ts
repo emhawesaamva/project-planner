@@ -7,11 +7,13 @@
 // is in its body, so the MCP adapter counts it (a tool call in the class of its operation, a dry run as heavy, anything
 // else as a read, and in a list every message by itself) and an over-limit tool call is answered as a tool error, not as an HTTP 429 (MCP section 2.3).
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import type { RateClass, RateKind } from '../config/limits.ts';
+import type { RateClass, RateKind, TimeLimits } from '../config/limits.ts';
+import { hasTimeLimit, tookTooLong, withinTime } from '../db/time-limit.ts';
 import { DomainError } from '../problem/problem.ts';
 import type { OperationDef } from '../registry/types.ts';
 import type { Principal } from '../services/context.ts';
 import type { Services } from '../services/services.ts';
+import { describeError } from './security-log.ts';
 
 /** The class an operation is counted in; null for the registry's `auth` class (sign-in is throttled by itself, and a sign-out is never refused). */
 export function rateClassOf(operation: Pick<OperationDef, 'rateLimit'>): RateClass | null {
@@ -41,9 +43,9 @@ const gates = new WeakMap<FastifyRequest, RateGate>();
  * true: no handler of the request runs, and its response is closed. Either alone is not the end of the work: a handler goes
  * on after its client left, and a stream goes on after its handler returned.
  *
- * A handler that never ends therefore keeps its slot, by decision: the limit is one of work, and that work was never seen to
- * end. The other slots are not touched; with all of them held so the token is answered 429 (each refusal leaves a
- * `rate.limited` line with the limit `concurrency`) until the process is restarted, and the browser session is not concerned.
+ * A handler that does not end keeps its slot for as long as its work can go on: until the time of the request is over (after
+ * which it can begin no database call, `db/time-limit.ts`) and the last call it had begun has run out of time as well. Then it
+ * is given up and its slot goes back (owner 2026-12-30); the log says so.
  */
 interface Slot {
   readonly key: string;
@@ -123,17 +125,59 @@ export function openRateGate(request: FastifyRequest, reply: FastifyReply, princ
   return gate;
 }
 
+const isThenable = (value: unknown): value is PromiseLike<unknown> => typeof (value as PromiseLike<unknown> | null | undefined)?.then === 'function';
+
 /**
- * Sees every handler begin and end, so that a slot is held for as long as its work goes on. Installed before the first route:
+ * What the handler answers, or 504 when it has not by `answerMs`. A response that is under way (a stream) is left alone. The
+ * handler is not stopped by it: `giveUp` is called when it has still not ended although nothing of it can be running.
+ */
+function answerInTime(result: PromiseLike<unknown>, request: FastifyRequest, reply: FastifyReply, limits: TimeLimits, giveUp?: () => void): Promise<unknown> {
+  return new Promise((resolve, reject) => {
+    let answered = false;
+    const late = (message: string): void => {
+      request.log.error({ operation: (request.routeOptions.config as { operation?: string }).operation ?? null }, message);
+      request.server.eventCounters?.record('error'); // OPS-410
+    };
+    const answer = setTimeout(() => {
+      if (reply.sent || reply.raw.headersSent || reply.raw.destroyed) return;
+      answered = true;
+      late('a request took too long and was answered 504');
+      reject(tookTooLong());
+    }, limits.answerMs);
+    const last = setTimeout(() => {
+      // a stream that is still open is no fault; from here on its slot waits for its end alone
+      if (!reply.raw.headersSent || reply.raw.writableEnded || reply.raw.destroyed) late('a handler never ended and was given up');
+      giveUp?.();
+    }, limits.workMs + limits.graceMs);
+    last.unref();
+    const ended = (): void => {
+      clearTimeout(answer);
+      clearTimeout(last);
+    };
+    result.then((value) => { ended(); resolve(value); }, (error: unknown) => {
+      ended();
+      if (answered && !(error instanceof DomainError)) request.log.error({ error: describeError(error) }, 'a handler failed after its request was answered 504');
+      reject(error as Error);
+    });
+  });
+}
+
+/**
+ * Sees every handler begin and end, and gives every one of them, a browser's too, its time (owner 2026-12-30), so that a slot is held for as long as its work goes on. Installed before the first route:
  * it wraps the handler of each route registered after it. (An unknown path has no route: its slot ends with its response.)
  */
-export function installRateRelease(app: FastifyInstance, services: Services): void {
+export function installRateRelease(app: FastifyInstance, services: Services, limits: TimeLimits): void {
   app.addHook('onRoute', (route) => {
     const handler = route.handler;
     // not async: what the handler returns, and whether it returns anything, stays its own affair
     route.handler = function (this: FastifyInstance, request, reply) {
       const slot = slots.get(request);
-      if (!slot) return handler.call(this, request, reply);
+      const timed = !hasTimeLimit(); // a HEAD route may wrap the handler of its GET a second time: one time for both
+      const run = (): unknown => (timed ? withinTime(limits, () => handler.call(this, request, reply)) : handler.call(this, request, reply));
+      if (!slot) {
+        const result = run();
+        return timed && isThenable(result) ? answerInTime(result, request, reply, limits) : result;
+      }
       if (!slot.held) {
         // the client left before the handler began and the slot went back: work without a slot is not begun
         if (!services.access.rate.enter(slot.key)) throw tooManyAtOnce();
@@ -149,14 +193,17 @@ export function installRateRelease(app: FastifyInstance, services: Services): vo
       };
       let result: unknown;
       try {
-        result = handler.call(this, request, reply);
+        result = run();
       } catch (error) {
         end();
         throw error;
       }
-      if (typeof (result as PromiseLike<unknown> | null | undefined)?.then === 'function') void (result as PromiseLike<unknown>).then(end, end);
-      else end();
-      return result;
+      if (!isThenable(result)) {
+        end();
+        return result;
+      }
+      void result.then(end, end);
+      return timed ? answerInTime(result, request, reply, limits, end) : result;
     };
   });
 }

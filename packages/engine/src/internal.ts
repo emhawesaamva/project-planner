@@ -12,7 +12,8 @@ export { headingDue } from './window.ts';
 export { isRealDay } from './dates-check.ts';
 export * from './labels.ts';
 export { isLive, byOrderThenId, compareText, countsForNothing, isStakeholder } from './calc-types.ts';
-export { isOverAllocated } from './load.ts';
+export { OVER_LIMIT, isOverAllocated, loadWindow, longerWindow } from './load.ts'; // the months the checks and the impact of a preview read (owner 2026-12-30)
+export { loadPair, loadShares, loadText } from './rounding.ts'; // owner 2026-12-30: how a load figure is written (not part of the BR-API-1 surface)
 /** The semantic version of the engine, reported in `meta.engineVersion` (API-094). */
 export const ENGINE_VERSION = '1.0.0';
 export * from './positions.ts';

@@ -4,8 +4,8 @@
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
-import { RATE_DEFAULTS, RATE_TOKEN_VARS } from './limits.ts';
-import type { RateLimits } from './limits.ts';
+import { RATE_DEFAULTS, RATE_TOKEN_VARS, TIME_VARS, timeLimitsOf } from './limits.ts';
+import type { RateLimits, TimeLimits } from './limits.ts';
 
 export interface EnvVarSpec {
   name: string;
@@ -42,6 +42,8 @@ export const ENV_VARS: readonly EnvVarSpec[] = [
   { name: 'PP_RATE_TOKEN_WRITE_PER_MIN', required: 'no', fileable: false, example: '60', comment: 'Lowers the writes per minute of the API token (SEC-210), an integer from 1 to 60; it cannot raise them (default 60)', introducedBy: 'R4-SECURITY', exampleIsValue: true },
   { name: 'PP_RATE_TOKEN_HEAVY_PER_MIN', required: 'no', fileable: false, example: '20', comment: 'Lowers the heavy calls per minute of the API token (SEC-210), an integer from 1 to 20; it cannot raise them (default 20)', introducedBy: 'R4-SECURITY', exampleIsValue: true },
   { name: 'PP_RATE_TOKEN_CONCURRENCY', required: 'no', fileable: false, example: '8', comment: 'Lowers the requests of the API token in flight at one time (SEC-210), an integer from 1 to 8; it cannot raise them (default 8)', introducedBy: 'R4-SECURITY', exampleIsValue: true },
+  { name: 'PP_REQUEST_TIMEOUT_SECONDS', required: 'no', fileable: false, example: '25', comment: 'Seconds after which a request may begin no more database work and save nothing, an integer from 1 to 25 (default 25); it is answered 504 after 9 seconds at the latest', introducedBy: 'OWNER-2026-12-30', exampleIsValue: true },
+  { name: 'PP_DB_TIMEOUT_SECONDS', required: 'no', fileable: false, example: '10', comment: 'Seconds one database call may wait for a connection, and for its answer, an integer from 1 to 25 (default 10)', introducedBy: 'OWNER-2026-12-30', exampleIsValue: true },
   { name: 'PP_MCP_ENABLED', required: 'no', fileable: false, example: 'true', comment: 'false makes every /mcp request 503 mcp_disabled (SEC-213); default true', introducedBy: 'P12b', exampleIsValue: true },
   { name: 'PP_MCP_READONLY', required: 'no', fileable: false, example: 'false', comment: 'true hides and refuses mutating MCP tools with read_only_mode (SEC-213); default false', introducedBy: 'P12b', exampleIsValue: true },
   { name: 'PP_MCP_ALLOWED_ORIGINS', required: 'no', fileable: false, example: 'https://pp.example.org', comment: 'Comma list of allowed Origin values for /mcp (SEC-342); default empty', introducedBy: 'P12b' },
@@ -94,6 +96,8 @@ export interface Env {
   rateGlobalPerMin: number;
   /** SEC-210 (OWN-D158): the per-class limits of the session and of the token. */
   rateLimits: RateLimits;
+  /** Owner 2026-12-30: how long a request and a database call may take. */
+  timeLimits: TimeLimits;
   logLevel: string;
   /** OPS-350, OWN-D133: where the backup job writes `last-run.json`; null: no backups here. */
   statusDir: string | null;
@@ -218,6 +222,16 @@ export function loadEnv(
   }
   const rateLimits: RateLimits = { enabled: rateEnabledRaw !== 'false', session: { ...RATE_DEFAULTS.session }, token: tokenLimits };
 
+  const seconds = (spec: (typeof TIME_VARS)[keyof typeof TIME_VARS]): number => {
+    const raw = values.get(spec.name);
+    if (raw === undefined) return spec.default;
+    const parsed = Number(raw);
+    if (/^\d+$/.test(raw) && parsed >= spec.min && parsed <= spec.max) return parsed;
+    problems.push({ name: spec.name, message: `must be an integer from ${spec.min} to ${spec.max}` });
+    return spec.default;
+  };
+  const timeLimits = timeLimitsOf({ request: seconds(TIME_VARS.request), database: seconds(TIME_VARS.database) });
+
   const logLevel = values.get('PP_LOG_LEVEL') ?? 'info';
   if (!LOG_LEVELS.includes(logLevel)) {
     problems.push({ name: 'PP_LOG_LEVEL', message: `must be one of ${LOG_LEVELS.join(', ')}` });
@@ -290,6 +304,7 @@ export function loadEnv(
     trustedProxy: values.get('PP_TRUSTED_PROXY') ?? null,
     rateGlobalPerMin,
     rateLimits,
+    timeLimits,
     logLevel,
     statusDir,
     testNow,

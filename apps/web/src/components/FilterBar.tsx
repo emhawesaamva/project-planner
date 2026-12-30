@@ -83,7 +83,7 @@ export function FilterBar({ kinds = ['goal', 'person', 'group', 'lifecycle', 'q'
   // Never while the pointer is down: the chips would move the page under it and the click would be lost. It follows the click, unless that left the page.
   const pressed = useRef(false);
   const waiting = useRef(false);
-  const refused = useRef<string | null>(null); // the text of a move that an unsaved edit holds: it is asked about once, and counts when the field is left after that edit is finished
+  const refused = useRef<string | null>(null); // the text of a move that an unsaved edit holds: it is asked about once, and counts as soon as that edit is finished (owner 2026-12-30)
   const push = () => {
     const next = typed.current.trim();
     if (next === pushed.current) return;
@@ -95,6 +95,20 @@ export function FilterBar({ kinds = ['goal', 'person', 'group', 'lifecycle', 'q'
   };
   useEffect(() => {
     let after: ReturnType<typeof setTimeout> | undefined;
+    let finished: ReturnType<typeof setTimeout> | undefined;
+    // Owner 2026-12-30: the text an edit held counts once the edit is saved or dropped, with no need to leave the box again. After what finished it (a link may
+    // leave the page), and never under a field that is being typed in: a value that is for a moment what it was before is no finished edit.
+    const free = () => {
+      clearTimeout(finished);
+      if (refused.current === null || dirtyEdits.any()) return;
+      finished = setTimeout(() => {
+        const at = document.activeElement;
+        if (dirtyEdits.any() || window.location.pathname !== pathname || (at?.id !== 'filter-q' && at?.matches('input, select, textarea'))) return;
+        push();
+      }, 0);
+    };
+    const unsubscribe = dirtyEdits.subscribe(free);
+    window.addEventListener('focusout', free);
     const down = (event: PointerEvent) => { if (event.button === 0) pressed.current = true; };
     const follows = () => {
       clearTimeout(after);
@@ -120,6 +134,9 @@ export function FilterBar({ kinds = ['goal', 'person', 'group', 'lifecycle', 'q'
     window.addEventListener('blur', up); // not on the way down: that is every field that is left
     return () => {
       clearTimeout(after);
+      clearTimeout(finished);
+      unsubscribe();
+      window.removeEventListener('focusout', free);
       window.removeEventListener('pointerdown', down, true);
       for (const end of ends) window.removeEventListener(end, up, true);
       window.removeEventListener('pointermove', moved, true);

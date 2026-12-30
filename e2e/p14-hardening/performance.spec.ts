@@ -43,17 +43,22 @@ test.describe('page budgets on the scale fixture', () => {
     const record = (what: string, value: number, unit: string, budget: number): void => { table.push(`${what.padEnd(52)} ${String(Math.round(value)).padStart(6)} ${unit}  budget ${budget} ${unit}  ${value <= budget ? 'ok' : 'MISS'}`); };
 
     // the first page: its script, compressed as the server sends it
-    const scripts: { url: string; bytes: number }[] = [];
+    const scripts = new Map<string, Promise<number>>();
     const origin = new URL(scaleSite.api.baseUrl).origin;
     const foreign: string[] = [];
     page.on('response', (response) => {
       const url = new URL(response.url());
       if (url.origin !== origin && !['data:', 'blob:', 'about:'].includes(url.protocol)) foreign.push(response.url());
-      if (/\.m?js$/.test(url.pathname)) void response.body().then((body) => scripts.push({ url: url.pathname, bytes: gzipSync(body).length })).catch(() => undefined);
+      if (/\.m?js$/.test(url.pathname)) scripts.set(url.pathname, response.body().then((body) => gzipSync(body).length));
     });
     await visit(page, scaleSite, '/', 'projects-ready');
-    await expect.poll(() => scripts.length).toBeGreaterThan(0);
-    const script = scripts.reduce((sum, one) => sum + one.bytes, 0) / 1024;
+    // owner 2026-12-30: the pages are files of their own. What counts is the entry and all it imports at once: every one of them is named in index.html, and
+    // every one is read to its end before the sum. A page's file that Home asked for besides would be counted too.
+    const html = await (await page.request.get(`${scaleSite.api.baseUrl}/`)).text();
+    const named = [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+\.js)"/g)].map((match) => match[1] as string);
+    expect(named.length).toBeGreaterThan(0);
+    expect([...scripts.keys()]).toEqual(expect.arrayContaining(named));
+    const script = (await Promise.all(scripts.values())).reduce((sum, bytes) => sum + bytes, 0) / 1024;
     record('initial JavaScript for / (gzip)', script, 'KB', 350);
     expect(foreign).toEqual([]);
 

@@ -1,6 +1,8 @@
 // OWN-D130 (app problem P17, 2026-12-26): the Jira keys of a task are links beside its name, built from `settings.jiraBaseUrl`, and are entered in the
 // Add and Edit task dialog. On a database of its own; the external address is never opened, only the link's attributes are read. Synthetic values only.
+import { MongoClient } from 'mongodb';
 import type { APIRequestContext, Page } from '@playwright/test';
+import { MONGO_URI } from '../support/api-process.ts';
 import { entryTest, expect, read, write, visit, writesOf, asRole, expectNoSeriousViolations, discardEdit } from '../support/entry.ts';
 import type { Site } from '../support/entry.ts';
 
@@ -132,5 +134,27 @@ test.describe('Jira keys on tasks (OWN-D130)', () => {
     const chip = page.getByTestId(`project-task-${now.id}-ref-SYN-104`);
     await expect(chip).toHaveText('SYN-104');
     await expect(chip.getByRole('link')).toHaveCount(0);
+  });
+
+  test('owner 2026-12-30 [e2e] a note from before the text rule: the form says, once the keys differ, that it loses its hidden characters with the save, and it does', async ({ page, request, entrySite, bearer }) => {
+    const task = await write<Row>(request, entrySite, bearer, 'post', `/projects/${KEY}/tasks`, { name: 'Old note', externalRefs: [{ ...jira('SYN-201'), note: 'Agreed' }] });
+    const client = await new MongoClient(MONGO_URI, { serverSelectionTimeoutMS: 5_000 }).connect(); // no request can store such a text any more
+    try {
+      await client.db(entrySite.api.dbName).collection('tasks').updateOne({ _id: task.id as never }, { $set: { 'externalRefs.0.note': 'Agr\u0085eed' } });
+    } finally { await client.close(); }
+    await visit(page, entrySite, `/projects/${KEY}`, 'project-ready');
+    await page.getByRole('button', { name: 'Edit task Old note' }).click();
+    const cut = page.getByTestId('project-taskform-cut');
+    await expect(field(page)).toHaveValue('SYN-201');
+    await expect(cut).toHaveCount(0);
+    await field(page).fill('SYN-201, SYN-202');
+    await expect(cut).toHaveText('Hidden characters that cannot be saved are left out of the note on SYN-201. Every character you can see stays.');
+    await expectNoSeriousViolations(page, 'the task form with the line about hidden characters');
+    await field(page).fill('SYN-201');
+    await expect(cut).toHaveCount(0);
+    await field(page).fill('SYN-201, SYN-202');
+    await save(page).click();
+    await expect(dlg(page)).toBeHidden();
+    expect((await row(request, entrySite, bearer, 'Old note')).externalRefs).toEqual([{ ...jira('SYN-201'), note: 'Agreed' }, jira('SYN-202')]);
   });
 });

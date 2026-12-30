@@ -6,6 +6,7 @@ import type { McpServerFactory } from '@modelcontextprotocol/server';
 import { buildApp } from '../../src/app.ts';
 import { loadEnv } from '../../src/config/env.ts';
 import type { Env } from '../../src/config/env.ts';
+import type { TimeLimits } from '../../src/config/limits.ts';
 import { PRODUCTION_OPERATIONS } from '../../src/registry/index.ts';
 import type { OperationDef } from '../../src/registry/types.ts';
 import type { PrincipalResolver } from '../../src/http/routes.ts';
@@ -70,6 +71,8 @@ export interface TestAppOptions {
   /** Use the real principal resolver (session cookie and token) instead of the test header resolver. */
   realAccess?: boolean;
   logStream?: NodeJS.WritableStream;
+  /** Shorter time limits than a deployment can set (owner 2026-12-30). */
+  timeLimits?: Partial<TimeLimits>;
   /** A directory standing in for the built SPA (SEC-345). */
   webRoot?: string;
   /** Runs between two collection reads of a plan read model (P05-AC-27). */
@@ -84,7 +87,8 @@ export interface TestAppOptions {
 
 export async function buildTestApp(options: TestAppOptions = {}): Promise<TestApp> {
   const db = options.db ?? (await createTestDb('app'));
-  const env = testEnv(options.env);
+  const base = testEnv(options.env);
+  const env: Env = { ...base, timeLimits: { ...base.timeLimits, ...options.timeLimits } };
   const services = createServices({ db, clock: options.clock ?? fixedClock(new Date('2026-12-04T15:04:05.123Z')), config: { ...serviceConfigFromEnv(env), nodeEnv: 'test' }, auth: { ...authConfigFromEnv(env), ...(options.compare ? { compare: options.compare } : {}) }, ...(options.entities ? { entities: options.entities } : {}), ...(options.planHooks ? { planHooks: options.planHooks } : {}) });
   const app = await buildApp({
     env,

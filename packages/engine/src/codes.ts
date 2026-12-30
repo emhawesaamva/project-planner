@@ -86,7 +86,7 @@ export const WRITE_WARNING_CODES = [
   'deadline.before_start', 'wait.before_start', 'wait.in_past', 'wait.covers_start',
   // lane J3: what a change leaves behind (UC-19, UC-20, UC-25)
   'project.has_dependents', 'milestone.all_tasks_done', 'milestone.done_with_open_tasks', 'assignment.person_inactive', 'person.inactive_assigned',
-  'person.stakeholder_assigned', 'person.capacity_removed', // OWN-D122
+  'person.stakeholder_assigned', // OWN-D122; owner 2026-12-30 withdrew `person.capacity_removed`
 ] as const;
 /** UC-21 (OWN-D63): refused by the write path (it reads the stored project). */
 export const WRITE_ERROR_CODES = ['project.closure_before_start'] as const;

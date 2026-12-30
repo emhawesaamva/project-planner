@@ -461,6 +461,17 @@ describe('edits that are not saved (OWN-D67, UI-173)', () => {
     first();
     expect(registry.any()).toBe(true); // the edit with nothing to call is still open
   });
+  it('owner 2026-12-30 [unit] the listeners are told when the last edit goes away, not while another is left: a filter that was held then counts', () => {
+    const registry = createDirtyRegistry();
+    let told = 0;
+    registry.subscribe(() => { told += 1; });
+    const [first, second] = [registry.add({}), registry.add({})];
+    first();
+    expect([told, registry.any()]).toEqual([0, true]);
+    second();
+    expect([told, registry.any()]).toEqual([1, false]);
+  });
+
   it('OWN-D71 [unit] asking about one edit names it, tells the listeners, holds its waiting save and drops nothing; answering it, or the edit going away, ends the question', () => {
     const registry = createDirtyRegistry();
     const log: string[] = [];

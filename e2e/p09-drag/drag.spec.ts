@@ -234,7 +234,7 @@ test.describe('Moving a project bar (P9b)', () => {
     expect(sent).toEqual([]);
   });
 
-  test('P09-AC-17 [e2e] the server is asked nothing while a bar moves and once on release; when that fails the strip says so and still offers Move', async ({ page, request, entrySite, bearer }) => {
+  test('P09-AC-17 [e2e] the server is asked nothing while a bar moves and once on release; when that fails the strip says so, and nothing can be moved until it is answered (owner 2026-12-30)', async ({ page, request, entrySite, bearer }) => {
     await visit(page, entrySite, PATH, 'roadmap-ready');
     const asked = previewsOf(page);
     await pull(page, WORK, 5);
@@ -253,8 +253,20 @@ test.describe('Moving a project bar (P9b)', () => {
 
     await page.route('**/api/v1/changes/preview', (route) => route.abort());
     await drag(page, WORK, 3);
-    await expect(effect(page)).toHaveText('What this changes could not be worked out. You can still move it.');
-    await save(page).click();
+    await expect(effect(page)).toHaveText('What this changes could not be worked out. Nothing can be moved until it is. Try again');
+    const writes = writesOf(page);
+    await expect(save(page)).toHaveAttribute('aria-disabled', 'true');
+    await expect(save(page)).toBeFocused();
+    await page.keyboard.press('Enter');
+    await save(page).click({ force: true });
+    await expect(bar(page, WORK)).toHaveAttribute('data-moved-to', '2026-12-21');
+    expect(writes).toEqual([]);
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+    await page.getByTestId('roadmap-move-retry').click();
+    await expect(save(page)).toBeFocused();
+    await expect(effect(page)).toHaveAttribute('data-state', 'ready');
+    await expect(save(page)).not.toHaveAttribute('aria-disabled', 'true');
+    await page.keyboard.press('Enter');
     await expect(bar(page, WORK)).toHaveAttribute('data-start', '2026-12-21');
     await undo(page);
     await expect(bar(page, WORK)).toHaveAttribute('data-start', '2026-12-18');
@@ -279,6 +291,7 @@ test.describe('Moving a project bar (P9b)', () => {
 
     await drag(page, WORK, 5); // Monday 12/28
     await expect(title(page)).toContainText('Mon 12/28/26');
+    await expect(effect(page)).toHaveAttribute('data-state', 'ready');
     await theirs('2026-12-21');
     await save(page).click();
     await expect(error).toBeVisible();
@@ -288,6 +301,7 @@ test.describe('Moving a project bar (P9b)', () => {
 
     // they moved it to the very same day: nothing is left to move
     await drag(page, WORK, 1);
+    await expect(effect(page)).toHaveAttribute('data-state', 'ready');
     await theirs('2026-12-22');
     await save(page).click();
     await expect(error).toHaveText('Someone has moved it to this day already. Nothing is left to move.');
@@ -295,6 +309,29 @@ test.describe('Moving a project bar (P9b)', () => {
     await expect(cancel(page)).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(strip(page)).toHaveCount(0);
+    await theirs('2026-12-18');
+  });
+
+  test('owner 2026-12-30 [e2e] a project someone changed before the dry run was asked: the strip says so, reads it again by itself, and Move comes on for the project as it is now; when they moved it to the same day nothing is left to move', async ({ page, request, entrySite, bearer }) => {
+    const theirs = async (startDate: string) => { const now = await project(request, entrySite, bearer, WORK); await write(request, entrySite, bearer, 'patch', `/projects/${WORK}`, { startDate }, now.version); };
+    for (const [day, text] of [['2026-12-21', 'This is for the project as it is now.'], ['2026-12-23', 'Nothing is left to move.']] as const) {
+      await theirs('2026-12-18');
+      await visit(page, entrySite, PATH, 'roadmap-ready');
+      await pull(page, WORK, 5); // Wednesday 12/23
+      await theirs(day);
+      await page.mouse.up();
+      await expect(effect(page)).toContainText(text);
+      if (day === '2026-12-21') {
+        await expect(save(page)).toBeEnabled();
+        await expect(effect(page)).toHaveAttribute('data-state', 'ready');
+        await save(page).click();
+        await expect(strip(page)).toHaveCount(0);
+        expect((await project(request, entrySite, bearer, WORK)).startDate).toBe('2026-12-23');
+      } else {
+        await expect(save(page)).toBeDisabled();
+        await page.keyboard.press('Escape');
+      }
+    }
     await theirs('2026-12-18');
   });
 });

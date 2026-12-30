@@ -40,24 +40,24 @@ test.describe('Date moves seen across the screens (R2-JOURNEYS)', () => {
     await write(request, entrySite, bearer, 'post', '/projects', { key: MOVES, title: 'Close Moves', startDate: '2026-12-07', lifecycle: 'active' });
     await write(request, entrySite, bearer, 'post', `/projects/${MOVES}/assignments`, { personId: person.id, allocationPercent: 100 });
     const kickoff = await write<Milestone>(request, entrySite, bearer, 'post', `/projects/${MOVES}/milestones`, { name: 'Kickoff held', date: '2026-12-08' });
-    const design = await write<Milestone>(request, entrySite, bearer, 'post', `/projects/${MOVES}/milestones`, { name: 'Design agreed', date: '2026-12-09' });
-    const build = await write<Milestone>(request, entrySite, bearer, 'post', `/projects/${MOVES}/milestones`, { name: 'Build done', date: '2026-12-15' });
+    const design = await write<Milestone>(request, entrySite, bearer, 'post', `/projects/${MOVES}/milestones`, { name: 'Design agreed' });
+    const build = await write<Milestone>(request, entrySite, bearer, 'post', `/projects/${MOVES}/milestones`, { name: 'Build done' });
     await write(request, entrySite, bearer, 'post', `/projects/${MOVES}/milestones`, { kind: 'deadline', name: 'Audit window', date: '2026-12-10', deadlineType: 'soft' });
     await write(request, entrySite, bearer, 'post', `/projects/${MOVES}/tasks`, { name: 'Send the invitations', milestoneId: kickoff.id, effortDays: 1 });
     await write(request, entrySite, bearer, 'post', `/projects/${MOVES}/tasks`, { name: 'Draft the design', milestoneId: design.id, effortDays: 5 });
     await write(request, entrySite, bearer, 'post', `/projects/${MOVES}/tasks`, { name: 'Build it', milestoneId: build.id, effortDays: 8 });
     await write(request, entrySite, bearer, 'post', `/milestones/${kickoff.id}/status`, { status: 'done' }, kickoff.version); // done, with a task still open: its planned date differs too
 
-    // what the server says each milestone's task end date is: the two open ones are dated before theirs, the done one differs as well
+    // what the server says each milestone's task end date is: the two open ones have no entered date and a planned one, the done one is pinned on another day than its planned one
+    // (owner 2026-12-29: a pin is offered only to a milestone with no entered date)
     const before = await planOf(api, MOVES);
     const stored = await milestonesOf(api, MOVES);
     const open = before.milestones.filter((m) => m.kind === 'milestone' && m.status !== 'done');
     const done = before.milestones.find((m) => m.status === 'done') as Milestone;
     const deadline = stored.find((m) => m.kind === 'deadline') as Milestone;
     expect(open.map((m) => m.name)).toEqual(['Design agreed', 'Build done']);
-    for (const m of open) expect((m.plannedDate ?? '') > (m.date ?? ''), `${m.name} is dated before its planned date`).toBe(true);
+    for (const m of open) expect([m.date, typeof m.plannedDate], `${m.name} has no entered date and a planned date`).toEqual([null, 'string']);
     expect(done.plannedDate, 'the done milestone has a planned date that is not its date').not.toBe(done.date);
-    expect(before.scheduleNotes.filter((note) => note.code === 'milestone.before_task_end')).toHaveLength(2);
 
     await visit(page, entrySite, `/projects/${MOVES}`, 'project-ready');
     const sent = writesOf(page);
@@ -69,11 +69,10 @@ test.describe('Date moves seen across the screens (R2-JOURNEYS)', () => {
       const button = page.getByTestId(`project-milestone-${m.number}-move`);
       await expect(button).toHaveAccessibleDescription(`Pin to ${mdy(m.plannedDate as string)}`);
       await expect(button).toHaveAccessibleName(`Pin to ${mdy(m.plannedDate as string)}: milestone ${m.name}, its planned date`);
-      await expect(dateCell(page, m.number)).toContainText(mdy(m.date as string));
+      await expect(page.getByTestId(`project-milestone-${m.number}-calculated`)).toContainText(mdy(m.plannedDate as string));
     }
     await expect(page.getByTestId(`project-milestone-${done.number}-move`)).toHaveCount(0);
     await expect(page.getByTestId('project-deadlines-table').getByRole('button', { name: /^Move/ })).toHaveCount(0);
-    await expect(page.getByTestId('project-schedule-notes-table')).toContainText('but its tasks finish on');
     const endText = async (): Promise<string> => (await page.getByTestId('project-header-end').innerText()).replace(/\s+/g, ' ').trim();
     const endBefore = await endText();
     expect(endBefore).toContain(mdy(before.schedule.finish as string));

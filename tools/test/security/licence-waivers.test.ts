@@ -43,7 +43,9 @@ describe('licence waivers', () => {
       expect(waiverProblem(entry), entry.name).toBeNull();
       expect(entry.reviewedOn, entry.name).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       expect(daysBetween(String(entry.reviewedOn), String(entry.reviewBy)), entry.name).toBeGreaterThan(0);
-      expect(daysBetween(String(entry.reviewedOn), String(entry.reviewBy)), `${entry.name}: at most a quarter between reviews`).toBeLessThanOrEqual(92);
+      // Owner 2026-12-30: a waiver the owner extended themselves (`ownerExtendedOn`, a real date) may run up to a year and a week; every other one at most a quarter.
+      if (entry.ownerExtendedOn !== undefined) expect(entry.ownerExtendedOn, entry.name).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(daysBetween(String(entry.reviewedOn), String(entry.reviewBy)), `${entry.name}: at most a quarter between reviews, a year when the owner extended it`).toBeLessThanOrEqual(entry.ownerExtendedOn === undefined ? 92 : 373);
       expect(String(entry.review).length, entry.name).toBeGreaterThan(40);
     }
     // what `pnpm why --prod` shows is said, not hidden: the packages the production install holds are marked for the owner

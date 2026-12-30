@@ -34,6 +34,14 @@ describe('the change set of a hand-over on one project', () => {
   it('OWN-D176-AC-08 [unit] a role that the receiver takes over is sent without the characters that nobody sees and the server refuses', () => {
     const source: HandoverSource = { assignments: [row('asg_a', 'per_a', 50, 'Lead\u0085', 4), row('asg_b', 'per_b', 30, null, 7)], dependencies: [] };
     expect(handoverPlan(source, 'per_a', 'per_b')?.operations[1]).toMatchObject({ data: { allocationPercent: 80, role: 'Lead' } });
+    // owner 2026-12-30: and the dialog says so, only when the role is sent
+    const cut = 'Hidden characters that cannot be saved are left out of the role. Every character you can see stays.';
+    expect(handoverPlan(source, 'per_a', 'per_b')?.cut).toBe(cut);
+    const role = (text: string, theirs: string | null = null): HandoverSource => ({ assignments: [row('asg_a', 'per_a', 50, text), row('asg_b', 'per_b', 30, theirs)], dependencies: [] });
+    expect(handoverPlan(role('\u202eLead\u202c'), 'per_a', 'per_b')?.cut).toBe(cut); // the server takes an override out of a single line
+    expect(handoverPlan(role('Lead'), 'per_a', 'per_b')?.cut).toBeNull();
+    expect(handoverPlan(role('Lead\u0085', 'Tester'), 'per_a', 'per_b')?.cut).toBeNull(); // the receiver keeps their own
+    expect(handoverPlan(source, 'per_a', 'per_c')?.cut).toBeNull(); // the row goes over as it is
   });
 
   it('OWN-D156-AC-01 [unit] the sum is capped at 100%, and the receiver keeps a role of their own', () => {

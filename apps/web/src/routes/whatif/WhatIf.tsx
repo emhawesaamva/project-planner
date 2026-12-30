@@ -22,19 +22,21 @@ import { endText, fromPlanRow } from '../projects/projects.ts';
 import type { ProjectRow } from '../projects/projects.ts';
 import { usePlanProjects } from '../projects/queries.ts';
 import { canPlan } from '../settings/settings.ts';
+import type { CellChange } from '../team/capacityForm.ts';
 import { LoadCompare } from './LoadCompare.tsx';
 import { StartField } from './StartField.tsx';
 import { useDraft, whatIfDraft } from './draft.ts';
 import type { Draft } from './draft.ts';
 import { useClosedProjects, useWhatIfAnswer } from './queries.ts';
 import type { WhatIfAnswer } from './queries.ts';
-import { allInPlan, appliedText, compareLoad, effectLines, endOf, leftOutText, movesOf, operationsOf, overLines, tooMany, WAITING_HEAD, waitingLines, warningLines, workLines } from './whatif.ts';
+import { allInPlan, appliedText, compareLoad, effectLines, endOf, leftOutText, movesOf, operationsOf, overLines, tooMany, WAITING_HEAD, waitingLines, warningLines, withStarts, workLines } from './whatif.ts';
 import './whatif.css';
 
 const KINDS = ['group', 'q'] as const;
 const NO_FILTERS = parseFilters(new URLSearchParams());
 const NO_UNITS = { units: 'days', hoursPerDay: 7.5 } as const; // the start field reads no Scope
 const NAMED = 5;
+const NO_CELLS: readonly CellChange[] = [];
 
 function failedText(error: unknown): string {
   if (error instanceof ApiError && error.status === 429) return 'Too many requests, so the effect was not worked out. Wait a moment, then try again.';
@@ -150,6 +152,7 @@ function WhatIfScreen() {
   const hidden = moves.rows.filter((row) => shownIds !== null && !shownIds.has(row.id)).length;
   const ends = useMemo(() => new Map(impact ? rows.map((row) => [row.id, endOf(row, draft[row.id]?.start ?? null, impact)] as const) : []), [rows, draft, impact]);
   const compare = useMemo(() => (load.data ? compareLoad(load.data.data, impact) : null), [load.data, impact]);
+  const after = useMemo(() => (load.data && impact?.loadAfter ? withStarts(load.data.data, impact.loadAfter) : null), [load.data, impact]);
   const titles = useMemo(() => new Map(rows.map((row) => [row.id, row.title] as const)), [rows]);
 
   const endCell = (row: ProjectRow) => {
@@ -229,7 +232,7 @@ function WhatIfScreen() {
           <div id="filters" tabIndex={-1}><FilterBar kinds={KINDS} result={{ shown: shown.length, total: rows.length, noun: 'projects' }} /></div>
           {closed.data && closed.data.titles.length > 0 ? <p className="muted" data-testid="whatif-left-out">{leftOutText(closed.data)}</p> : null}
           {table}
-          {compare && load.data ? <LoadCompare compare={compare} bands={load.data.data.bands} today={load.data.today} moved={held > 0} known={impact !== null} /> : <LoadingState area="whatif-load" label="Loading the load" />}
+          {compare && load.data ? <LoadCompare compare={compare} data={load.data.data} after={after} changes={impact?.load.changedCells ?? NO_CELLS} today={load.data.today} moved={held > 0} known={impact !== null} /> : <LoadingState area="whatif-load" label="Loading the load" />}
           {settled ? <span className="sr-only" data-testid="whatif-ready" /> : null}
         </>
       )}

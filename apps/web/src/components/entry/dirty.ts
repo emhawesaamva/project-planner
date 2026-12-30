@@ -31,7 +31,7 @@ export interface DirtyRegistry {
   /** OWN-D173: a move away from the edit is held and asked about; true until the answer. Known at once, before the question is drawn. */
   moveHeld: () => boolean;
   setMoveHeld: (held: boolean) => void;
-  /** Told when `asked` changes. */
+  /** Told when `asked` changes, and when the last edit is saved, dropped or as it was (a filter it held then counts). */
   subscribe: (listener: () => void) => () => void;
 }
 
@@ -40,10 +40,11 @@ export function createDirtyRegistry(): DirtyRegistry {
   const listeners = new Set<() => void>();
   let asked: DirtyEdit | null = null;
   let moveHeld = false;
+  const tell = () => { for (const listener of [...listeners]) listener(); };
   const setAsked = (edit: DirtyEdit | null) => {
     if (asked === edit) return;
     asked = edit;
-    for (const listener of [...listeners]) listener();
+    tell();
   };
   return {
     add(edit) {
@@ -51,6 +52,7 @@ export function createDirtyRegistry(): DirtyRegistry {
       return () => {
         edits.delete(edit);
         if (asked === edit) setAsked(null);
+        else if (edits.size === 0) tell();
       };
     },
     any: () => edits.size > 0,

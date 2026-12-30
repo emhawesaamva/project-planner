@@ -1,10 +1,11 @@
 // R3-WHATIF (OWN-D138, OWN-D144): the draft and the words of the What if screen. 1/18/27 and 2/15/27 (Mondays) are holidays. Synthetic values only.
 import { describe, expect, it } from 'vitest';
-import type { LoadRow } from '../people/load.ts';
+import { shareTexts } from '../people/load.ts';
+import type { LoadContribution, LoadData, LoadRow } from '../people/load.ts';
 import type { ProjectRow, Schedule } from '../projects/projects.ts';
 import { DRAFT_KEY, createDraftStore, readDraft } from './draft.ts';
 import type { Answer, Impact } from './whatif.ts';
-import { appliedText, compareLabel, compareLoad, differenceText, effectLines, endOf, leftOutText, movesOf, operationsOf, overLines, tooMany, warningLines, workLines } from './whatif.ts';
+import { appliedText, compareLabel, compareLoad, differenceText, effectLines, endOf, leftOutText, movesOf, operationsOf, overLines, tooMany, warningLines, whatIfMonth, withStarts, workLines } from './whatif.ts';
 
 const schedule = (patch: Partial<Schedule> = {}): Schedule => ({
   anchor: null, doneDays: null, driver: 'effort', durationWorkingDays: 10, effortFinish: null, finish: '2027-02-24', finishSource: 'calculated', governingDeadline: null, lastMilestoneDate: null, lastMilestoneId: null,
@@ -107,20 +108,72 @@ describe('what the screen says (OWN-D144)', () => {
   const load = { months, rows: [person('Avery', [70, 0], [false, false]), person('Blake', [120, 50], [true, false]), person('Casey', [45, 45], [false, false])] };
   const impact = { load: { months: [], overAllocatedBefore: [], overAllocatedAfter: [], changedCells: [cell('Avery', '2027-02', 70, 140, false, true), cell('Avery', '2027-03', 0, 115, false, true), cell('Blake', '2027-02', 120, 60, true, false), cell('Casey', '2027-02', 45.1, 45.3)] } };
 
-  it('OWN-D144-AC-01 [unit] the load now and with the what-if starts, in whole percentages as on the Load screen; a figure that reads the same is no change; the over-allocation is the server\'s flag', () => {
+  it('OWN-D144-AC-01 [unit] the load now and with the what-if starts, in whole percentages as on the Load screen, with one decimal where the whole numbers would read the same (owner 2026-12-30); the over-allocation is the server\'s flag', () => {
     const compare = compareLoad(load, impact);
-    expect(compare.rows.map((row) => [row.id, row.changed])).toEqual([['Avery', true], ['Blake', true], ['Casey', false]]);
+    expect(compare.rows.map((row) => [row.id, row.changed])).toEqual([['Avery', true], ['Blake', true], ['Casey', true]]);
     expect(compare.rows[0]?.cells.map((one) => [one.before, one.after])).toEqual([['70%', '140%'], ['—', '115%']]);
     expect(compare.over).toEqual([{ ym: '2027-02', before: 1, after: 1 }, { ym: '2027-03', before: 0, after: 1 }]);
     expect(overLines(compare)).toEqual(['1 person would be over 110% in Feb 2027.', '1 person would be over 110% in Mar 2027.', '1 person would no longer be over 110% in Feb 2027.']);
     expect(compareLabel('Avery', 'Mar 27', compare.rows[0]?.cells[1] as never)).toBe('Avery, Mar 27: no assignment now, 115% with the what-if starts, becomes over-allocated');
-    expect(compareLabel('Casey', 'Feb 27', compare.rows[2]?.cells[0] as never)).toBe('Casey, Feb 27: 45%');
+    expect(compareLabel('Casey', 'Feb 27', compare.rows[2]?.cells[0] as never)).toBe('Casey, Feb 27: 45.1% now, 45.3% with the what-if starts');
+    // owner 2026-12-30: a change of less than a tenth, and a new assignment of less than half a percent, are changes that can be read
+    const small = compareLoad(load, { load: { ...impact.load, changedCells: [cell('Casey', '2027-02', 45.06, 45.12), cell('Avery', '2027-03', 0, 0.3)] } });
+    expect(compareLabel('Casey', 'Feb 27', small.rows[2]?.cells[0] as never)).toBe('Casey, Feb 27: 45.06% now, 45.12% with the what-if starts');
+    expect(small.rows[0]?.cells[1]).toMatchObject({ before: '—', after: '0.3%', changed: true });
     const two = compareLoad({ months, rows: [person('Avery', [120, 0], [true, false]), person('Blake', [70, 0], [false, false])] }, { load: { ...impact.load, changedCells: [cell('Blake', '2027-02', 70, 140, false, true)] } });
     expect(two.over[0]).toEqual({ ym: '2027-02', before: 1, after: 2 });
     expect(overLines(two)).toEqual(['2 people would be over 110% in Feb 2027, 1 of them newly.']); // the figure of the table
     const plain = compareLoad(load, null);
     expect(plain.rows.some((row) => row.changed)).toBe(false);
     expect(overLines(plain)).toEqual(['No one becomes over-allocated, and no over-allocation goes away.']);
+  });
+
+  it('owner 2026-12-30: an over-allocation that starts or ends after the months of the table is said too, and "No one" is not', () => {
+    const far = (ym: string, becomes: boolean, id = 'Avery') => cell(id, ym, becomes ? 70 : 140, becomes ? 140 : 70, !becomes, becomes);
+    const lines = (...changedCells: ReturnType<typeof cell>[]) => overLines(compareLoad(load, { load: { ...impact.load, changedCells } }));
+    expect(lines(far('2028-01', true), far('2028-02', true, 'Blake'), far('2028-03', false))).toEqual(['2 people would become over-allocated after the months shown: Jan 2028, Feb 2028.', '1 person would no longer be over-allocated after the months shown: Mar 2028.']);
+    expect(lines(...['2028-01', '2028-02', '2028-03', '2028-05'].map((ym) => far(ym, true)))).toEqual(['1 person would become over-allocated after the months shown: 4 months from Jan 2028 to May 2028.']);
+  });
+
+  it('owner 2026-12-30: the drawer lists the month with the what-if starts: the shares add up to its figure, and each line that is new or changed, and each project that is gone, says so', () => {
+    const line = (id: string, allocated: number, activeDays = 20, over: Partial<LoadContribution> = {}) => ({ assignmentId: id, rowKey: 'Avery', ym: '2027-02', label: `Project ${id}`, projectKey: id, allocated, activeDays, weekdays: 20, availableWeekdays: 20, noSchedule: false, workDays: 1, allocationPercent: 70, ...over }) as LoadContribution;
+    const plan = (total: number, contributions: LoadContribution[], pauses: { assignmentId: string }[] = []) => ({ months, rows: [person('Avery', [total, 0], [false, false])], contributions, pauses: pauses.map((one) => ({ ...one, rowKey: 'Avery', ym: '2027-02' })) }) as unknown as LoadData;
+    const read = (now: LoadData, then: LoadData, change = cell('Avery', '2027-02', now.rows[0]?.allocated[0] ?? 0, then.rows[0]?.allocated[0] ?? 0) as Parameters<typeof whatIfMonth>[4] | null) => whatIfMonth(now, then, now.rows[0] as LoadRow, '2027-02', change ?? undefined)?.month;
+    const now = plan(90, [line('a', 50), line('b', 40)]);
+    const then = plan(145.6, [line('a', 50), line('b', 25.3, 12), line('c', 70.3)]);
+    const month = read(now, then);
+    expect(month).toMatchObject({ now: '90%', assignedNow: true, differs: true, left: [] });
+    expect([...(month?.changes ?? [])]).toEqual([['b', 'Changed by the what-if starts: 40%, 20 working days now'], ['c', 'New this month with the what-if starts']]);
+    expect(shareTexts(then.contributions ?? [], 145.6, '146%').reduce((sum, share) => sum + Number.parseInt(share ?? '0', 10), 0)).toBe(146);
+    expect(read(plan(45.06, [line('a', 45.06)]), plan(45.12, [line('a', 45.12)]))?.changes.get('a')).toBe('Changed by the what-if starts: 45.06%, 20 working days now, 45.12% with them');
+    // the same figure, of another project
+    expect(read(plan(50, [line('a', 50)]), plan(50, [line('b', 50)]), null)).toMatchObject({ now: '50%', differs: true, left: [{ id: 'a', label: 'Project a', projectKey: 'a', now: '50%, 20 working days now' }] });
+    // the first project of a month, and the last one gone
+    expect(read(plan(0, []), plan(70, [line('a', 70)]))).toMatchObject({ now: '0%', assignedNow: false, differs: true });
+    expect(read(plan(70, [line('a', 70)]), plan(0, []))).toMatchObject({ now: '70%', assignedNow: true, left: [{ id: 'a' }] });
+    // paused for the whole month then: changed and not gone; a project with no schedule adds nothing, so its first start makes it new
+    const paused = read(plan(70, [line('a', 70)]), plan(0, [], [{ assignmentId: 'a' }]));
+    expect(paused?.left).toEqual([]);
+    expect(paused?.changes.get('a')).toBe('Changed by the what-if starts: 70%, 20 working days now');
+    expect(read(plan(0, [line('a', 0, 0, { noSchedule: true })]), plan(70, [line('a', 70)]))?.changes.get('a')).toBe('New this month with the what-if starts');
+    expect(read(now, now, null)).toMatchObject({ differs: false, left: [] });
+  });
+
+  it('owner 2026-12-30: the load with the what-if starts is the load of now with the cells the server names: new, changed and gone lines, their pauses and their figures; every other line stays', () => {
+    const line = (assignmentId: string, ym: string, allocated: number) => ({ assignmentId, rowKey: 'Avery', ym, label: assignmentId, projectId: `prj_${assignmentId}`, projectKey: assignmentId, allocated, activeDays: 20, weekdays: 20, availableWeekdays: 20, noSchedule: false, workDays: 1, allocationPercent: 70, assignmentVersion: 4, restricted: false }) as unknown as LoadContribution;
+    const row = { ...person('Avery', [90, 30], [false, false]), workDays: [18, 6] };
+    const now = { months, rows: [row], contributions: [line('a', '2027-02', 50), line('b', '2027-02', 40), line('a', '2027-03', 30)], pauses: [{ assignmentId: 'b', rowKey: 'Avery', ym: '2027-02', projectId: 'prj_b', label: 'b', pausedDays: 3 }] } as unknown as LoadData;
+    const figures = { noSchedule: false, allocationPercent: 70, activeDays: 12, workDays: 2 };
+    const then = withStarts(now, {
+      projects: [{ projectId: 'prj_c', projectKey: 'c', label: 'Project c' }],
+      cells: [{ rowKey: 'Avery', ym: '2027-02', weekdays: 20, availableWeekdays: 20, allocated: 120, workDays: 24, availableDays: 20, assigned: true, over: true, lines: [{ ...figures, assignmentId: 'c', projectId: 'prj_c', allocated: 70 }], pauses: [], gone: ['b'], pausesGone: ['b'] }],
+    });
+    expect(then.rows[0]).toMatchObject({ allocated: [120, 30], workDays: [24, 6], over: [true, false], assigned: [true, true] });
+    expect(then.contributions?.map((one) => [one.ym, one.assignmentId, one.label, one.allocated])).toEqual([['2027-02', 'a', 'a', 50], ['2027-03', 'a', 'a', 30], ['2027-02', 'c', 'Project c', 70]]);
+    expect(then.contributions?.at(-1)).toMatchObject({ projectKey: 'c', assignmentVersion: null, restricted: false });
+    expect(then.pauses).toEqual([]);
+    expect(now.contributions).toHaveLength(3);
+    expect(whatIfMonth(now, then, now.rows[0] as LoadRow, '2027-02', cell('Avery', '2027-02', 90, 120, false, true))?.month).toMatchObject({ now: '90%', left: [{ id: 'b' }] });
   });
 
   it('OWN-D163-AC-11 [unit] a project whose work ends later while its End date stays is said once, by title, straight after the End dates', () => {

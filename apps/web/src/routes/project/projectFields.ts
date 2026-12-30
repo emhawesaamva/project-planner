@@ -92,6 +92,8 @@ export interface FieldSpec {
   field: ProjectField;
   label: string;
   editor: 'text' | 'textarea' | 'markdown' | 'select' | 'checks';
+  /** One line in a large editor (the server's type of the field, not the editor's). */
+  holds?: 'line';
   options: { value: string; label: string }[];
   width: 'short' | 'normal' | 'wide';
   /** The text the editor opens with. */
@@ -115,7 +117,7 @@ export function fieldSpec(field: ProjectField, project: ProjectValues, context: 
     case 'title':
       return { ...base, label: 'Title', editor: 'text', width: 'wide', initial: project.title, parse: parseTitle, same: (value) => value === project.title, text: (p) => p.title };
     case 'summary':
-      return { ...base, label: 'Summary', editor: 'textarea', width: 'wide', initial: plain(project.summary), parse: optionalText, same: (value) => value === project.summary, text: (p) => plain(p.summary) };
+      return { ...base, label: 'Summary', editor: 'textarea', holds: 'line', width: 'wide', initial: plain(project.summary), parse: optionalText, same: (value) => value === project.summary, text: (p) => plain(p.summary) };
     case 'startDate':
       return {
         ...base, label: 'Start date', editor: 'text', width: 'short', initial: dateFieldText(project.startDate),
@@ -167,7 +169,7 @@ export function fieldSpec(field: ProjectField, project: ProjectValues, context: 
         text: (p) => labelOf('health', p.health),
       };
     case 'healthNote':
-      return { ...base, label: 'Health note', editor: 'markdown', width: 'wide', initial: plain(project.healthNote), parse: optionalText, same: (value) => value === project.healthNote, text: (p) => plain(p.healthNote) };
+      return { ...base, label: 'Health note', editor: 'markdown', holds: 'line', width: 'wide', initial: plain(project.healthNote), parse: optionalText, same: (value) => value === project.healthNote, text: (p) => plain(p.healthNote) };
     case 'tags':
       return { ...base, label: 'Tags', editor: 'text', initial: project.tags.join(', '), parse: parseTags, same: (value) => sameList(value as string[], project.tags), text: (p) => (p.tags.length === 0 ? 'no tags' : p.tags.join(', ')) };
     default:

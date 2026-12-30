@@ -20,6 +20,9 @@ import { Chip } from '../Chip.tsx';
 import { useUndo } from '../undo/UndoProvider.tsx';
 import { changedText } from '../undo/undoText.ts';
 import { NOT_A_CREDENTIAL } from '../notACredential.ts';
+import { CutLine } from './CutLine.tsx';
+import { holdsOf, typedCut } from './cutLine.ts';
+import type { TextHolds } from './cutLine.ts';
 import { DatePicker } from './DatePicker.tsx';
 import { EditableText } from './EditableText.tsx';
 import { TextButton } from './TextButton.tsx';
@@ -85,6 +88,8 @@ export interface InlineEditProps<T> {
   /** The text the editor opens with. */
   initial: string;
   editor?: 'text' | 'textarea' | 'markdown' | 'select' | 'checks';
+  /** What the text may hold, when its editor does not say it: a name, or one line in a large editor. */
+  holds?: TextHolds;
   options?: readonly EditOption[];
   hint?: string;
   placeholder?: string;
@@ -113,7 +118,7 @@ export interface InlineEditProps<T> {
 }
 
 export function InlineEdit<T>(props: InlineEditProps<T>) {
-  const { name, label, testId, display, affordance = 'value', keepDisplay = false, inCell = false, initial, editor = 'text', options = [], hint, placeholder, width = 'normal', parse, same, save, failure, currentText, pendingText, saidAs = label, preview, onPreview, keepMine = false, choice, calendar } = props;
+  const { name, label, testId, display, affordance = 'value', keepDisplay = false, inCell = false, initial, editor = 'text', holds = holdsOf('', editor), options = [], hint, placeholder, width = 'normal', parse, same, save, failure, currentText, pendingText, saidAs = label, preview, onPreview, keepMine = false, choice, calendar } = props;
   const [state, dispatch] = useReducer(editReducer, VIEW);
   const tid = (suffix: string): string => `${testId}-${suffix}`; // the caller's `testId` follows the pattern (UI-062)
   const group = useContext(GroupContext);
@@ -351,6 +356,7 @@ export function InlineEdit<T>(props: InlineEditProps<T>) {
         ) : null}
         {calendar ? <span role="status" className="sr-only" data-testid={tid(`status`)}>{warningSpoken(parsed)}</span> : null}
         {liveError ? <p id={`${id}-error`} role="alert" className="field-error" data-testid={tid(`error`)}>{liveError}</p> : null}
+        <CutLine text={parsed?.ok && editor !== 'select' && editor !== 'checks' ? typedCut([{ label, text: draft, opened: opened.current, holds }]) : null} testId={tid('typedcut')} />
         {waiting !== null ? <WaitingLine seconds={waiting} testId={tid(`retrying`)} /> : null}
         {choice ? <p id={`${id}-choice`} role="status" className="entry-line entry-notice" data-testid={tid(`${choice.name}-notice`)}>{notice}</p> : null}
         {previewLine ? <p role="status" className="muted entry-line entry-preview" data-testid={tid(`preview`)}>{previewLine}</p> : null}

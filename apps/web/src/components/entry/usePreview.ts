@@ -6,27 +6,28 @@ import { useEffect, useState } from 'react';
 import { api, unwrap } from '../../api/client';
 import { ApiError } from '../../api/errors.ts';
 import { heavyTurn } from '../../api/heavy-calls.ts';
-import { MAX_RETRIES, retryWait } from '../../api/rate-limit.ts';
+import { LIMITED_TEXT, MAX_RETRIES, retryWait } from '../../api/rate-limit.ts';
+import { staleAfterRefusal } from './failure.ts';
 import { previewText } from './preview.ts';
 import type { PreviewData, PreviewOp } from './preview.ts';
 
 export const PREVIEW_DELAY_MS = 300;
 
-/** What every screen says while a dry run waits for the end of a 429; a dialog adds what cannot be done until then. */
-export const LIMITED_TEXT = 'Too many requests in the last minute. This is asked again by itself, within a minute.';
+export { LIMITED_TEXT };
 
 /**
  * P5 (OWN-D76): the server's answer about the operations. `none`: nothing to ask; `waiting`: no answer yet; `failed`: it could not be asked. OWN-D161: failed
  * with `limited` is asked again by itself when the wait of the 429 is over; a screen that does not look at it says what it says of any failure until then.
  */
-export type PreviewAnswer = { state: 'none' | 'waiting' } | { state: 'failed'; limited: boolean } | { state: 'ready'; data: PreviewData };
+/** `behind`: a record of the operations was changed or is gone, so the same can never be answered: the page has to be read again. */
+export type PreviewAnswer = { state: 'none' | 'waiting' } | { state: 'failed'; limited: boolean; behind: boolean } | { state: 'ready'; data: PreviewData };
 
 /** `attempt` (R3-FLUENT): a new number asks the same again, for a dialog that needs the answer before it can save. */
 export function usePreviewAnswer(operations: readonly PreviewOp[] | null, attempt = 0): PreviewAnswer {
   const answer = useAnswer(operations, attempt, false);
   if (answer.state === 'ready') return answer;
   if (answer.state === 'none' || answer.state === 'waiting') return { state: answer.state };
-  return { state: 'failed', limited: answer.state === 'limited' };
+  return { state: 'failed', limited: answer.state === 'limited', behind: answer.state === 'refused' && staleAfterRefusal(answer.error) };
 }
 
 /** The preview line of the operations (null: nothing to preview). Empty until an answer is in. `say` adds what only the form can name, before the dates. */

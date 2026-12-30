@@ -41,7 +41,7 @@ export function GroupsSection() {
     {
       key: 'name', header: 'Name',
       render: (group) => <>{writer ? (
-        <InlineEdit<string> name={`name-${group.id}`} label={`name of ${group.name}`} testId={`settings-group-${group.id}-name`} display={group.name} initial={group.name} parse={parseName} same={(value) => value === group.name} save={(value) => thenReread(updateGroup(group, { name: value }), 'filter-options')} failure={failure} currentText={(current) => String(current.name ?? '')} keepMine />
+        <InlineEdit<string> name={`name-${group.id}`} holds="name" label={`name of ${group.name}`} testId={`settings-group-${group.id}-name`} display={group.name} initial={group.name} parse={parseName} same={(value) => value === group.name} save={(value) => thenReread(updateGroup(group, { name: value }), 'filter-options')} failure={failure} currentText={(current) => String(current.name ?? '')} keepMine />
       ) : <span data-testid={`settings-group-${group.id}-name`}>{group.name}</span>}{group.archived ? <> <Chip>Archived</Chip></> : null}</>,
     },
     {

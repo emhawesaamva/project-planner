@@ -88,10 +88,10 @@ describe('undo and redo (R1-UNDO)', () => {
       expect(await doc(r, 'milestones', msId)).toMatchObject({ name: 'Three', version: 9 });
       const stillBlocked = await r.call('POST', `/changes/${first.body.changeSetId}/undo`, { body: {} });
       expect(stillBlocked.body.blockers).toEqual([{ entityType: 'milestones', entityId: msId, producedVersion: 6, currentVersion: 9 }]);
-      // a redo is refused when the document moved after the undo
+      // a redo is refused when the same field was changed after the undo (another field does not matter, owner 2026-12-30: undo-other-fields.test.ts)
       const third = await r.call('PATCH', `/milestones/${msId}`, { ifMatch: 9, body: { name: 'Four' } });
       expect((await r.call('POST', `/changes/${third.body.changeSetId}/undo`, { body: {} })).status).toBe(201); // version 11
-      expect((await r.call('PATCH', `/milestones/${msId}`, { ifMatch: 11, body: { doneWhen: 'Touched.' } })).status).toBe(200);
+      expect((await r.call('PATCH', `/milestones/${msId}`, { ifMatch: 11, body: { name: 'Five' } })).status).toBe(200);
       const staleRedo = await r.call('POST', `/changes/${third.body.changeSetId}/redo`, { body: {} });
       expect(staleRedo.status).toBe(409);
       expect(staleRedo.body.code).toBe('redo_blocked');
@@ -170,11 +170,13 @@ describe('undo and redo (R1-UNDO)', () => {
       expect(replay.status).toBe(201);
       expect(replay.headers['idempotent-replayed']).toBe('true');
       expect(await counts(r)).toEqual(afterWipe);
-      // the keys of the created projects stay reserved, so repeating the creation is redo_blocked, with the cause attached
+      // the created projects come out of the trash with their ids and keys, their children are made anew (owner 2026-12-30)
       const redoChain = await r.call('POST', `/changes/${chain.body.changeSetId}/redo`, { token: true, body: { reason: 'Chain again.' } });
-      expect(redoChain.status).toBe(409);
-      expect(redoChain.body).toMatchObject({ code: 'redo_blocked', reason: 'duplicate' });
-      expect(await counts(r)).toEqual(afterWipe);
+      expect(redoChain.status, JSON.stringify(redoChain.body)).toBe(201);
+      for (const id of [ids.p, ids.q]) expect(await doc(r, 'projects', id as string)).toMatchObject({ deletedAt: null, version: 3 });
+      expect(await doc(r, 'projects', ids.p as string)).toMatchObject({ key: 'chain-one', rank: 1, nextMilestoneNumber: 2 });
+      expect(await r.db.collection('dependencies').countDocuments({ projectId: ids.p as string, 'target.projectId': ids.q as string })).toBe(1);
+      expect(await r.db.collection('projects').countDocuments({ key: { $in: ['chain-one', 'chain-two'] } })).toBe(2);
 
       // --- a migration-channel change set is refused by the public undo
       const migration = { access: { ...(await import('../../src/services/system-context.ts')).systemPrincipal('migration').access }, actor: (await import('../../src/services/system-context.ts')).systemPrincipal('migration').actor, channel: 'migration' as const, requestId: 'req_p9_migration' };

@@ -68,6 +68,9 @@ export async function retryRateLimited<T>(work: () => Promise<T>, { onWait, sign
   }
 }
 
+/** What every screen says while something it asked waits for the end of a 429; a dialog adds what cannot be done until then. */
+export const LIMITED_TEXT = 'Too many requests in the last minute. This is asked again by itself, within a minute.';
+
 export const waitingText = (seconds: number): string => `Too many requests. Trying again in ${seconds} s.`;
 
 /** Runs the pieces of work given to it one after the other, whatever each one ends with: two writes of one record never carry the same version. */

@@ -82,7 +82,7 @@ describe('OWN-D122 the person kinds consultant and stakeholder', () => {
       expect(to.preview.impact.finishChanges.map((c: Json) => c.projectKey).sort()).toEqual([alone.key, both.key].sort());
       expect(to.preview.impact.finishChanges.find((c: Json) => c.projectKey === both.key).before).toBe(before.both.finish);
       expect(to.preview.impact.load.changedCells.some((cell: Json) => cell.personId === casey.id && cell.after === 0)).toBe(true);
-      expect(codes(to.preview.warnings)).toEqual(expect.arrayContaining(['person.capacity_removed', 'person.stakeholder_assigned']));
+      expect(codes(to.preview.warnings)).toEqual(['person.stakeholder_assigned']); // owner 2026-12-30: nothing warns that the capacity goes; the End dates that move are listed above
       expect(await stored(r, casey.id)).toMatchObject({ kind: 'consultant', capacity: ROWS });
 
       const applied = await ok(r.call('POST', '/changes', { body: { ...to.body, previewHash: to.preview.previewHash } }));

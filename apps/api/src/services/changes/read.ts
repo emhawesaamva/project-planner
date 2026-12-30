@@ -105,16 +105,16 @@ export function createChangesReadService(deps: { db: Db; entities: EntityRegistr
   };
 
   /**
-   * API-052 (OWN-D162): change sets of one instant are listed in the order they were committed (`seq`), in the direction of the sort; by id, two of the
-   * same millisecond came out in any order. `seq` is not on the wire (API-142), so the cursor still holds the time and the id, and the place of that
-   * change set is looked up again.
+   * API-052 (OWN-D162): change sets are listed in the order they were committed (`seq`), in the direction of the sort. Owner 2026-12-30: by `seq` alone. `at` is
+   * the start of a write, so of two that overlap the one that began first may be committed last, and by time it came out on the wrong side of the change it was
+   * made on top of. `seq` is not on the wire (API-142), so the cursor still holds the time and the id, and the place of that change set is looked up again.
    */
   async function inCommitOrder(_ctx: ChangesReadContext, list: ParsedList): Promise<ParsedList> {
-    const sort: ParsedList['sort'] = [...list.sort.slice(0, -1), { field: 'seq', direction: list.sort[0]?.direction ?? -1 }];
+    const sort: ParsedList['sort'] = [{ field: 'seq', direction: list.sort[0]?.direction ?? -1 }];
     if (list.after === null) return { ...list, sort };
     const last = await sets.findOne({ _id: list.after.at(-1) as never }, { projection: { seq: 1 } });
     if (!last) throw new DomainError('invalid_cursor', { detail: 'The cursor names a change set that does not exist.', errors: [{ source: 'query', path: 'cursor', code: 'invalid_cursor', message: 'The cursor is not valid for this request.' }] });
-    return { ...list, sort, after: [...list.after.slice(0, -1), last.seq] };
+    return { ...list, sort, after: [last.seq] };
   }
 
   /**

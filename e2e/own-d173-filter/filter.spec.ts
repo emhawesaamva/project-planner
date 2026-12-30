@@ -154,7 +154,7 @@ test('OWN-D173-AC-15 [e2e] a pointer whose release was never told (outside the w
   await expect(page).toHaveURL(/[?&]q=be(&|$)/);
 });
 
-test('OWN-D173-AC-16 [e2e] a filter held by an edit that is not saved, then Keep editing: it counts when its field is left after the edit is finished', async ({ page, entrySite }) => {
+test('OWN-D173-AC-16 [e2e] a filter held by an edit that is not saved, then Keep editing: it counts by itself as soon as the edit is saved (owner 2026-12-30)', async ({ page, entrySite }) => {
   await visit(page, entrySite, TABLE, 'projects-ready');
   const day = await change(page);
   const box = page.getByTestId('filter-input-q');
@@ -164,11 +164,29 @@ test('OWN-D173-AC-16 [e2e] a filter held by an edit that is not saved, then Keep
   await expect(page).not.toHaveURL(/[?&]q=/);
   await edit(page, 'alpha', 'start', 'save').click();
   await expect(edit(page, 'alpha', 'start', 'input')).toHaveCount(0);
+  await expect(page).toHaveURL(/[?&]q=al(&|$)/); // the field of the filter is not touched
   await expect(box).toHaveValue('al');
-  await box.focus();
-  await page.keyboard.press('Tab');
-  await expect(page).toHaveURL(/[?&]q=al(&|$)/);
   await expect(page.getByRole('link', { name: 'Gym', exact: true })).toHaveCount(0);
+});
+
+test('owner 2026-12-30 [e2e] the same when the edit is dropped after Keep editing; an edit that only reads as before for a moment is not taken away by the filter', async ({ page, entrySite }) => {
+  await visit(page, entrySite, TABLE, 'projects-ready');
+  await edit(page, 'alpha', 'start').click();
+  const input = edit(page, 'alpha', 'start', 'input');
+  const before = await input.inputValue();
+  await input.fill('12/15/26');
+  await page.getByTestId('filter-input-q').fill('gym'); // Alpha is not in that list
+  await keepEditing(page);
+  await input.fill(before);
+  await expect(input).toHaveValue(before);
+  await input.pressSequentially('0'); // typed on, some turns of the page later: the field is still there
+  await expect(input).toHaveValue(`${before}0`);
+  await expect(page).not.toHaveURL(/[?&]q=/);
+  await input.fill('12/16/26');
+  await page.keyboard.press('Escape');
+  await page.getByTestId('dialog-unsaved-leave').click();
+  await expect(page).toHaveURL(/[?&]q=gym(&|$)/);
+  await expect(page.getByRole('link', { name: 'Alpha', exact: true })).toHaveCount(0);
 });
 
 test('OWN-D173-AC-16 [e2e] the same on Load, with an allocation that is not saved in the drawer', async ({ page, entrySite }) => {
@@ -183,8 +201,6 @@ test('OWN-D173-AC-16 [e2e] the same on Load, with an allocation that is not save
   await expect(allocation).toHaveValue('40');
   await page.getByTestId(`load-allocation-${ids.work}-save`).click();
   await expect(allocation).toHaveCount(0);
-  await box.focus();
-  await page.keyboard.press('Tab');
   await expect(page).toHaveURL(/[?&]q=al(&|$)/);
 });
 
@@ -197,4 +213,65 @@ test('OWN-D173-AC-17 [e2e] a link pressed right after a filter was typed beside 
   await expect(page).toHaveURL(/\/projects\/beta$/);
   await expect(page.getByTestId('project-ready')).toBeAttached();
   await expect(page).toHaveURL(/\/projects\/beta$/);
+});
+
+// Owner 2026-12-30: input made by the browser's own input pipeline (Playwright's mouse; touch points over the debugging protocol), not by `dispatchEvent`.
+// It is simulated all the same: no hand on a mouse and no finger on a screen has tried it.
+test('owner 2026-12-30 [e2e] text of the filter dragged with the mouse and released outside the window, right after it was typed: the filter counts', async ({ page, entrySite }) => {
+  await visit(page, entrySite, TABLE, 'projects-ready');
+  const box = page.getByTestId('filter-input-q');
+  await page.evaluate("window.ups = []; window.addEventListener('pointerup', (event) => window.ups.push([event.clientX, event.clientY]), true)");
+  const at = await box.boundingBox();
+  const size = page.viewportSize();
+  if (!at || !size) throw new Error('no filter box');
+  const outside = [[-60, at.y + 5], [size.width + 80, at.y + 5], [at.x + 20, -50], [at.x + 20, size.height + 90]] as const;
+  for (const [index, [x, y]] of outside.entries()) {
+    const text = ['al', 'be', 'gy', 'al'][index] as string;
+    await box.fill(text);
+    await page.mouse.move(at.x + 30, at.y + at.height / 2);
+    await page.mouse.down(); // a selection begins in the text
+    await page.mouse.move(at.x + 12, at.y + at.height / 2, { steps: 3 });
+    await page.mouse.move(x, y, { steps: 8 });
+    await page.mouse.up();
+    await expect(page, `released at ${x}, ${y}`).toHaveURL(new RegExp(`[?&]q=${text}(&|$)`));
+    await expect(box).toHaveValue(text);
+  }
+  test.info().annotations.push({ type: 'pointerup told to the page', description: JSON.stringify(await page.evaluate('window.ups')) });
+});
+
+test.describe('by touch', () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 800 } });
+  test('owner 2026-12-30 [e2e] the filter by touch: typed and left alone, typed and a button tapped, a menu option tapped, and typed while a finger scrolls the page', async ({ page, entrySite, browserName }) => {
+    await visit(page, entrySite, '/projects?view=cards', 'projects-ready');
+    const box = page.getByTestId('filter-input-q');
+    const seen = () => page.evaluate('window.touches');
+    await page.evaluate("window.touches = []; for (const type of ['pointerdown', 'pointerup', 'pointercancel']) window.addEventListener(type, (event) => window.touches.push(`${type} ${event.pointerType}`), true)");
+    await box.tap();
+    await page.keyboard.type('al');
+    await expect(page).toHaveURL(/[?&]q=al(&|$)/);
+    expect(await seen()).toEqual(['pointerdown touch', 'pointerup touch']);
+
+    await box.fill('be');
+    await page.getByTestId('filter-button-goal').tap();
+    await expect(page.getByTestId('filter-menu-goal')).toBeVisible();
+    await expect(page).toHaveURL(/[?&]q=be(&|$)/);
+    await page.getByTestId(`filter-option-goal-${ids.goal}`).tap();
+    await expect(page).toHaveURL(new RegExp(`goal=${ids.goal}`));
+    await expect(page).toHaveURL(/[?&]q=be(&|$)/);
+    await page.keyboard.press('Escape');
+    await page.getByTestId('filter-button-clear').tap();
+    await expect(page).not.toHaveURL(/[?&](q|goal)=/);
+    await expect(box).toHaveValue('');
+
+    if (browserName !== 'chromium') return; // a finger that moves can be made in Chromium only
+    const finger = await page.context().newCDPSession(page);
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', y?: number) => finger.send('Input.dispatchTouchEvent', { type, touchPoints: y === undefined ? [] : [{ x: 200, y }] });
+    await page.evaluate('window.touches = []');
+    await box.fill('gy');
+    await touch('touchStart', 600);
+    for (let y = 580; y >= 300; y -= 20) await touch('touchMove', y);
+    await touch('touchEnd');
+    await expect(page).toHaveURL(/[?&]q=gy(&|$)/);
+    expect(await seen()).toContain('pointercancel touch'); // the browser took the finger over to scroll
+  });
 });

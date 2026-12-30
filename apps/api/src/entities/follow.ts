@@ -3,19 +3,24 @@
 // Both are cascade records of the same change set (one undo puts them back; a dry run lists them in `sideEffects`). A dependency the
 // change set itself names is left alone, and so is everything during an undo or the migration.
 import type { StoredDoc, WorkingSet } from '../services/changes/entity-def.ts';
+import { groupBy } from '../services/changes/stored.ts';
 
 type Loose = Record<string, unknown>;
 
 /** Run after every hook that can move a milestone's date (the milestone's own write, and a project start move). Safe to run twice. */
 export async function followMilestoneDates(ws: WorkingSet): Promise<void> {
   if (ws.channel === 'migration' || ws.reversal) return;
-  for (const slot of ws.slotsOf('milestones')) {
-    const before = slot.before as Loose | null;
-    const after = slot.after as Loose | null;
-    if (!before || !after || typeof before.date !== 'string' || typeof after.date !== 'string' || before.date === after.date) continue;
-    const held = new Set(ws.slotsOf('dependencies').filter((other) => !other.state.cascadeOnly).map((other) => other.id));
-    const rows = await ws.db.collection('dependencies').find({ milestoneId: slot.id, needBy: before.date }, { session: ws.session, projection: { _id: 1 } }).toArray();
-    for (const row of rows) {
+  const moved = ws.slotsOf('milestones').filter(({ before, after }) => typeof before?.date === 'string' && typeof after?.date === 'string' && before.date !== after.date);
+  if (moved.length === 0) return;
+  const held = new Set(ws.slotsOf('dependencies').filter((other) => !other.state.cascadeOnly).map((other) => other.id));
+  // owner 2026-12-30: the dependencies on all of them in one read
+  const rows = await ws.db.collection('dependencies').find({ milestoneId: { $in: moved.map((slot) => slot.id) } }, { session: ws.session, projection: { milestoneId: 1, needBy: 1 } }).toArray();
+  const following = groupBy(rows, (row) => `${String(row.milestoneId)} ${String(row.needBy)}`);
+  await ws.prefetch('dependencies', moved.flatMap((slot) => (following.get(`${slot.id} ${String(slot.before?.date)}`) ?? []).map((row) => String(row._id))));
+  for (const slot of moved) {
+    const before = slot.before as Loose;
+    const after = slot.after as Loose;
+    for (const row of following.get(`${slot.id} ${String(before.date)}`) ?? []) {
       const id = String(row._id);
       if (held.has(id)) continue;
       const target = await ws.load('dependencies', id);

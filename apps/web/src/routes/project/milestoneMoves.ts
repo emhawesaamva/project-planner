@@ -1,7 +1,8 @@
-// OWN-D62, OWN-D80: "move a milestone to its planned date". The server works the date out (`plan.project` gives every milestone its
+// OWN-D62, OWN-D80: "pin a milestone to its planned date". The server works the date out (`plan.project` gives every milestone its
 // `plannedDate`, the forecast of OWN-D95: the working day its tasks that are not done end, counted as the End date is, from the later of the
-// project's start and today); the page offers it where it differs from the milestone's date and writes the chosen ones in ONE change
-// set (`changes.apply`), so "Move all" is one step to undo. A move pins the milestone; "Back to calculated" is the reverse.
+// project's start and today); the page offers it for a milestone with no entered date and writes the chosen ones in ONE change
+// set (`changes.apply`), so "Pin all" is one step to undo. A milestone with an entered date is pinned already and is offered nothing
+// (owner 2026-12-29): Unpin gives it its calculated date again.
 import { api, unwrap } from '../../api/client';
 import { ApiError } from '../../api/errors';
 import type { Written } from '../../api/writes.ts';
@@ -9,22 +10,22 @@ import { once } from '../../components/entry/attempt.ts';
 import { unknownText } from '../../components/entry/failure.ts';
 import { formatDate } from '../../dates.ts';
 
-export interface PlannedMove { id: string; version: number; name: string; from: string | null; to: string }
+export interface PlannedMove { id: string; version: number; name: string; to: string }
 
 interface DatedMilestone { id: string; kind: string; name: string; date: string | null; status: string }
 export interface PlannedMilestone { id: string; version: number; taskIds: readonly string[]; plannedDate: string | null }
 
 /**
- * The milestones a move is offered for: not done, with a planned date that differs from the date they hold (or with no date entered). In the order given.
- * One that no task leads to is left out: its planned date is only the date of the milestone before it, so a move would pull a dated gate onto that one.
+ * The milestones a pin is offered for: not done, with no date entered (one with a date is pinned already) and with a planned date. In the order given.
+ * One that no task leads to is left out: its planned date is only the date of the milestone before it.
  */
 export function plannedMoves(milestones: readonly DatedMilestone[], planned: readonly PlannedMilestone[] | undefined): PlannedMove[] {
   const byId = new Map((planned ?? []).map((m) => [m.id, m] as const));
   const out: PlannedMove[] = [];
   for (const m of milestones) {
     const plan = byId.get(m.id);
-    if (m.kind !== 'milestone' || m.status === 'done' || !plan || plan.taskIds.length === 0 || plan.plannedDate === null || plan.plannedDate === m.date) continue;
-    out.push({ id: m.id, version: plan.version, name: m.name, from: m.date, to: plan.plannedDate });
+    if (m.kind !== 'milestone' || m.status === 'done' || !plan || plan.taskIds.length === 0 || plan.plannedDate === null || m.date !== null) continue;
+    out.push({ id: m.id, version: plan.version, name: m.name, to: plan.plannedDate });
   }
   return out;
 }

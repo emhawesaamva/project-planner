@@ -71,7 +71,7 @@ describe('the People control and its panel', () => {
     const cells = [{ personId: 'p', name: 'Avery', ym: '2026-12', before: 50, after: 100 }];
     expect(sayLoad({ impact: { load: { changedCells: cells } } } as never)).toEqual(['Load changes: Avery, Dec 2026: 50% → 100%']);
     const said = (...of: [string, string, number, number][]) => sayLoad({ impact: { load: { changedCells: of.map(([name, ym, before, after]) => ({ personId: name, name, ym, before, after })) } } } as never);
-    expect(said(['Avery', '2027-01', 52.63, 30], ['Avery', '2027-02', 0, 15])).toEqual(['Load changes: Avery, Jan to Feb 2027, most in Jan: 52.6% → 30%']); // OWN-D165: a shared year is said once
+    expect(said(['Avery', '2027-01', 52.63, 30], ['Avery', '2027-02', 0, 15])).toEqual(['Load changes: Avery, Jan to Feb 2027, most in Jan: 53% → 30%']); // OWN-D165: a shared year is said once
     expect(said(['Avery', '2026-12', 50, 100], ['Avery', '2027-01', 6, 0], ['Blake', '2026-12', 0, 50])).toEqual(['Load changes: Avery, Dec 2026 to Jan 2027, most in Dec 2026: 50% → 100%; Blake, Dec 2026: 0% → 50%']);
     expect(said(...Array.from({ length: 7 }, (_, i): [string, string, number, number] => [`P${i}`, '2026-12', 0, 10]))[0]).toMatch(/and 2 more$/);
     expect(said()).toEqual(['No load changes']);

@@ -47,8 +47,8 @@ test.describe('Review pass: narrow widths, a session that ends mid-edit (R2-JOUR
     await write(request, entrySite, bearer, 'post', '/projects', { key: KEY, title: 'Close Review of a project with a fairly long title', startDate: '2026-12-07', lifecycle: 'active', summary: 'A summary line.' });
     await write(request, entrySite, bearer, 'post', `/projects/${KEY}/assignments`, { personId: ada.id, allocationPercent: 100 });
     await write(request, entrySite, bearer, 'post', `/projects/${KEY}/assignments`, { personId: ben.id, allocationPercent: 50 });
-    const design = await write<Row>(request, entrySite, bearer, 'post', `/projects/${KEY}/milestones`, { name: 'Design agreed with every stakeholder group', date: '2026-12-09' });
-    const build = await write<Row>(request, entrySite, bearer, 'post', `/projects/${KEY}/milestones`, { name: 'Build done', date: '2026-12-15' });
+    const design = await write<Row>(request, entrySite, bearer, 'post', `/projects/${KEY}/milestones`, { name: 'Design agreed with every stakeholder group' });
+    const build = await write<Row>(request, entrySite, bearer, 'post', `/projects/${KEY}/milestones`, { name: 'Build done' });
     await write(request, entrySite, bearer, 'post', `/projects/${KEY}/milestones`, { kind: 'deadline', name: 'Audit window', date: '2027-01-29', deadlineType: 'hard' });
     await write(request, entrySite, bearer, 'post', `/projects/${KEY}/tasks`, { name: 'Draft the design', milestoneId: design.id, effortDays: 7 });
     await write(request, entrySite, bearer, 'post', `/projects/${KEY}/tasks`, { name: 'Build it', milestoneId: build.id, effortDays: 14 });

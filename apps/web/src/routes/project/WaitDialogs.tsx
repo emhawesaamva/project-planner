@@ -181,7 +181,7 @@ function WaitForm({ initial, dates, projectId, operations, pending, failure, onC
         {message('days')}
       </div>
       <p className="wait-end" data-testid="project-waitform-endrow">
-        <span id={ids.end}>End date</span>{': '}
+        <span id={ids.end}>Wait ends</span>{': '}{/* owner 2026-12-30: "End date" is the project's, in the preview line */}
         <output htmlFor={`${ids.startDate} ${ids.days}`} aria-labelledby={ids.end} data-testid="project-waitform-end">
           {span ? formatDate(span.endDate) : 'Enter a start date and working days'}
         </output>

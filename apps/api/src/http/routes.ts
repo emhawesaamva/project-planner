@@ -114,6 +114,7 @@ async function handle(operation: OperationDef, deps: RouteDeps, request: Fastify
     idempotencyKey: request.headers['idempotency-key'],
     url: request.url,
   });
+  if (reply.sent) return reply; // answered already, as it took too long
   for (const [name, value] of Object.entries(response.headers)) void reply.header(name, value);
   if (response.replayed) void reply.header('idempotent-replayed', 'true');
   if (operation.outputKind === 'none' || response.status === 308) return reply.code(response.status).send(); // a 308 carries `Location` only

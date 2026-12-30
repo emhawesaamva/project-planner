@@ -43,12 +43,12 @@ test('P09-AC-07 [e2e] a save shows a toast with Undo; Undo puts the value back a
   expect(reversals(sent)).toEqual(['undo', 'redo']);
   expect(sent.filter((one) => /undo|redo/.test(one.path)).map((one) => one.body)).toEqual([{}, {}]); // no reason is asked or sent
 
-  // someone else changes the same milestone; the page has not been read again
-  await write(request, planSite, bearer, 'patch', `/milestones/${target.id}`, { doneWhen: 'Checked by somebody else.' }, (await stored()).version);
+  // someone else changes the same date; the page has not been read again (another field of it would not be in the way, owner 2026-12-30)
+  await write(request, planSite, bearer, 'patch', `/milestones/${target.id}`, { date: '2027-03-08' }, (await stored()).version);
   await undoButton(page).click();
   await expect(page.getByTestId('toast-undo-blocked')).toContainText(`Can't undo: milestone "${target.name}" was changed after this.`);
   await expect(page.getByTestId('toast-undo-blocked').getByRole('button')).toHaveCount(1); // Dismiss: nothing forces it
-  expect((await stored()).date).toBe('2027-02-22');
+  expect((await stored()).date).toBe('2027-03-08');
 
   // the history: a change through the connector beside the ones of the page
   const task = (await read<{ id: string; version: number; name: string; status: string }[]>(request, planSite, bearer, '/projects/beta-migration/tasks')).find((one) => one.status === 'not-started');

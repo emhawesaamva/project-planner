@@ -8,7 +8,7 @@ import type { ChangeContext, ChangePreviewOutcome, ChangeService, ChangeSetResul
 
 export interface PublicChangesService {
   /** API-140: validation results only until P5 (`impact` is null); a safeguarded operation may be previewed. */
-  preview(ctx: ChangeContext, input: Record<string, unknown>): Promise<ChangePreviewOutcome>;
+  preview(ctx: ChangeContext, input: Record<string, unknown>, options?: { loadAfter?: boolean }): Promise<ChangePreviewOutcome>;
   /** API-142: atomic apply; a `previewHash` that no longer matches is 409 `preview_changed` and nothing is written. */
   apply(ctx: ChangeContext, input: Record<string, unknown>): Promise<ChangeSetResult>;
 }
@@ -36,9 +36,9 @@ export function createPublicChangesService(deps: { changes: ChangeService }): Pu
     return { request, previewHash: typeof previewHash === 'string' ? previewHash : undefined };
   };
   return {
-    async preview(ctx, input) {
+    async preview(ctx, input, options) {
       authorize(ctx.actor, 'changes.preview');
-      return changes.preview(ctx, split(input).request);
+      return changes.preview(ctx, split(input).request, options);
     },
     async apply(ctx, input) {
       authorize(ctx.actor, 'changes.apply');

@@ -29,7 +29,7 @@ test('P09-AC-09 [e2e] in a date cell and in an allocation cell of the project pa
   await visit(page, planSite, '/projects/alpha-upgrade', 'project-ready');
   const sent = writesOf(page);
   let asked = 0;
-  page.on('request', (one) => { if (one.url().endsWith('/changes/preview')) asked += 1; });
+  page.on('request', (one) => { if (new URL(one.url()).pathname.endsWith('/changes/preview')) asked += 1; });
 
   const cells = [
     { name: 'start date', testId: 'project-edit-startdate', texts: ['2/2/27', '2/4/27', '2/9/27'] },

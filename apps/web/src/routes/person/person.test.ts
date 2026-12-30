@@ -9,7 +9,7 @@ import { OWNED_NAMED, inactiveNote, withPlaces } from './owned.ts';
 import type { OwnedRow } from './owned.ts';
 
 const contribution = (over: Partial<PersonLoad['contributions'][number]>): PersonLoad['contributions'][number] => ({
-  activeDays: 10, allocated: 25, allocationPercent: 50, assignmentId: 'a1', assignmentVersion: 3, from: null, label: 'Alpha', projectId: 'p1', projectKey: 'alpha', projectVersion: 1,
+  activeDays: 10, availableWeekdays: 20, allocated: 25, allocationPercent: 50, assignmentId: 'a1', assignmentVersion: 3, from: null, label: 'Alpha', projectId: 'p1', projectKey: 'alpha', projectVersion: 1,
   restricted: false, noSchedule: false, rowKey: 'one', to: null, weekdays: 20, workDays: 5, ym: '2026-12', ...over,
 });
 const load = (over: Partial<PersonLoad> = {}): PersonLoad => ({
@@ -57,7 +57,9 @@ describe('the Person page (OWN-D141)', () => {
     expect(monthLines(later, '2026-12', units, 0).map((line) => line.detail)).toEqual(['not available this month', 'not available this month']); // away the whole month, with work after it: nothing waits
     // OWN-D173-AC-18: away on some days of the month: those days are among the paused ones, so nothing shows that the project waits
     expect(monthLines(later, '2026-12', units, 5, true).map((line) => line.detail)).toEqual(['no work planned this month', 'no work planned this month']);
-    expect(monthLines(one, '2026-12', units, 5, true)[0]?.detail).toBe('50% allocated · 10 of 20 working days · 5 days of work · no work on 2 days');
+    // owner 2026-12-30: the days of leave are left out of the days the person is available, and are not counted a second time
+    const leave = { ...one, contributions: one.contributions.map((c) => ({ ...c, availableWeekdays: 12 })), pauses: (one.pauses ?? []).map((p) => ({ ...p, awayDays: p.pausedDays })) };
+    expect(monthLines(leave, '2026-12', units, 5, true)[0]?.detail).toBe('50% allocated · 10 of the 12 working days they are available (20 in the month) · 5 days of work');
   });
 });
 
@@ -75,6 +77,12 @@ describe('what a changed allocation says (OWN-D141, OWN-D123)', () => {
     expect(ownLoadSentences(impact({ overAllocatedBefore: ['one', 'two'], overAllocatedAfter: ['two'] }), avery)).toContain('Avery is no longer over-allocated');
     expect(ownLoadSentences(impact({ overAllocatedAfter: ['one'] }), avery)).toContain('Avery becomes over-allocated');
     expect(ownLoadSentences(impact({ overAllocatedBefore: ['one'], overAllocatedAfter: ['one'] }), avery)).toEqual(['No load changes for Avery']);
+    // owner 2026-12-30: over-allocated in a far month before and after; a month gained or lost is still said
+    const both = { overAllocatedBefore: ['one'], overAllocatedAfter: ['one'] };
+    const month = (ym: string, overBefore: boolean, overAfter: boolean) => ({ ...cell('one', 'Avery', ym, 100, 120), overBefore, overAfter });
+    expect(ownLoadSentences(impact({ ...both, changedCells: [month('2027-01', false, true)] }), avery)).toContain('Avery becomes over-allocated in more months');
+    expect(ownLoadSentences(impact({ ...both, changedCells: [month('2027-01', true, false)] }), avery)).toContain('Avery is over-allocated in fewer months');
+    expect(ownLoadSentences(impact({ ...both, changedCells: [month('2027-01', true, false), month('2027-02', false, true)] }), avery)).toContain('Avery is over-allocated in other months');
   });
 
   it('OWN-D141-AC-01 adds why the table does not show the figures, and nothing without an answer', () => {

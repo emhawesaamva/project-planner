@@ -79,7 +79,7 @@ export function HistoryPage() {
   return (
     <section data-testid="history-page">
       <PageTitle>Undo history</PageTitle>
-      <p className="muted">Changes made on screen and through the connector, newest first. Undo puts back what a change replaced. It is refused when something the change touched has been changed since.</p>
+      <p className="muted">Changes made on screen and through the connector, newest first. Undo puts back what a change replaced. It is refused when something the change replaced has been changed since, or when the record is gone.</p>
       {history.isPending ? <LoadingState area="history" label="Loading the history" /> : !history.data ? <ErrorState area="history" error={history.error} onRetry={() => void history.refetch()} /> : (
         <>
           {rows.length === 0 ? <EmptyState area="history" title="No changes yet" /> : (

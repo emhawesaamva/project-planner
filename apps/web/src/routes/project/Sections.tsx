@@ -12,14 +12,14 @@ import { Button, Chip, DataTable, EmptyState, ErrorState, LoadingState, Markdown
 import type { Column } from '../../components/index.ts';
 import { formatDate, serverText, sourcedDate, weekdayDate } from '../../dates.ts';
 import { useSession, useSettings, useToday } from '../../api/queries.ts';
-import { retryRateLimited, waitingText } from '../../api/rate-limit.ts';
+import { LIMITED_TEXT, retryRateLimited, waitingText } from '../../api/rate-limit.ts';
 import { refreshAfterWrite } from '../../api/writes.ts';
 import { lateMilestoneIds, lateStatus, upperFirst } from '../late.ts';
 import { applyPlannedMoves, moveFailure, plannedMoves } from './milestoneMoves.ts';
 import type { PlannedMilestone, PlannedMove } from './milestoneMoves.ts';
 import { useTargetProjects } from './queries.ts';
 import { EditGroup, InlineEdit, StatusMenu, entryFailure, failureLine, useOpenerFocus, useQuickWrite } from '../../components/entry/index.ts';
-import { setDependencyStatus, setMilestoneStatus, setTaskStatus, updateAssignment } from './entryWrites.ts';
+import { setDependencyStatus, setMilestoneStatus, setTaskStatus, taskStatusUnsettled, updateAssignment } from './entryWrites.ts';
 import { AllocationEdit } from './AllocationEdit.tsx';
 import { cellFailure, currentCellText, parseRole } from './assignmentForm.ts';
 import { DependencyDialogs } from './DependencyDialogs.tsx';
@@ -31,6 +31,8 @@ import type { PeopleDialogState } from './PeopleDialogs.tsx';
 import { TaskDialogs } from './TaskDialogs.tsx';
 import type { TaskDialogState } from './TaskDialogs.tsx';
 import { TASK_STATUS } from './taskForm.ts';
+import { TaskStatusDialog, taskStatusSaid } from './TaskStatusDialog.tsx';
+import { useTaskStatusAsk } from './useTaskStatusAsk.ts';
 import { TaskRefs } from './TaskRefs.tsx';
 import { MilestoneDialogs } from './MilestoneDialogs.tsx';
 import type { MilestoneDialogState } from './MilestoneDialogs.tsx';
@@ -157,7 +159,7 @@ export function MilestonesSection({ bundle, sizing, plan, jira }: { bundle: Proj
   const lateIds = lateMilestoneIds(plan.data?.scheduleNotes);
   const deadlines = milestoneOrder(all.filter((m) => m.kind === 'deadline'));
 
-  // OWN-D62, OWN-D80: a milestone whose date is not its planned date is offered that day; one change set per click
+  // OWN-D62, OWN-D80: a milestone with no entered date is offered a pin at its planned date (owner 2026-12-29: never one that is pinned already); one change set per click
   const session = useSession();
   const queryClient = useQueryClient();
   const undo = useUndo();
@@ -433,6 +435,8 @@ export function TasksSection({ bundle, sizing, units, jira, event }: { bundle: P
   const remember = useOpenerFocus(dialog !== null, addButton);
   const open = (state: TaskDialogState, trigger: HTMLElement) => { remember(trigger); setDialog(state); };
   const status = useQuickWrite(quickFailure('task'));
+  const asks = useTaskStatusAsk(bundle, sizing);
+  const rememberPill = useOpenerFocus(asks.ask !== null, addButton);
   const dates = useEntryDates();
   // R4-PASTE (OWN-D153): several tasks from text, on a project that is still planned (not closed)
   const canPaste = canWrite && (PLAN_LIFECYCLES as readonly string[]).includes(bundle.project.lifecycle);
@@ -461,7 +465,15 @@ export function TasksSection({ bundle, sizing, units, jira, event }: { bundle: P
               options={TASK_STATUS}
               busy={status.isBusy(task.id)}
               testId={`project-task-status-${task.id}`}
-              onChange={(next) => void status.run(task.id, () => setTaskStatus(task, next), `Task "${task.name}" is now ${labelOf('task.status', next)}.`)}
+              onChange={(next) => {
+                const pill = document.activeElement; // the menu has put the focus back on its pill
+                void status.run(task.id, async () => {
+                  if (!taskStatusUnsettled(task, next) && !await asks.clear(task, next, () => { if (pill instanceof HTMLElement) rememberPill(pill); })) return null;
+                  const written = await setTaskStatus(task, next);
+                  asks.saved(task, next);
+                  return written;
+                }, taskStatusSaid(task, next));
+              }}
             >
               <StatusPill kind={task.status} />
             </StatusMenu>
@@ -493,6 +505,7 @@ export function TasksSection({ bundle, sizing, units, jira, event }: { bundle: P
     <Section id="project-section-tasks" title="Plan tasks" testId="project-section-tasks" aside={add}>
       {status.error ? <p role="alert" className="field-error" data-testid="project-tasks-status-error">{status.error}</p> : null}
       {canWrite ? <TaskDialogs state={dialog} projectId={bundle.project.id} rows={bundle.tasks} milestones={bundle.milestones} units={units} dates={dates} onClose={() => setDialog(null)} /> : null}
+      {asks.ask ? <TaskStatusDialog ask={asks.ask} projectId={bundle.project.id} rows={bundle.tasks} onSaved={asks.saved} onClose={asks.close} /> : null}
       {canPaste && pasting ? <PasteDialog bundle={bundle} units={units} today={dates.today} onClose={() => setPasting(false)} /> : null}
       {event ? (
         <EmptyState area="project-tasks" title="An event has no tasks" />
@@ -520,6 +533,7 @@ export function TasksSection({ bundle, sizing, units, jira, event }: { bundle: P
                     <input type="checkbox" data-testid="project-tasks-group" checked={grouped} onChange={(event) => setGrouped(event.target.checked)} />
                     <span>Group by milestone</span>
                   </label>
+                  {canWrite ? <span role="status" className="muted project-tasks-asking" data-testid="project-tasks-asking">{asks.slow === null ? '' : asks.slow === 'limited' ? LIMITED_TEXT : 'Working out whether an End date moves…'}</span> : null}
                 </div>
                 <DataTable
                   columns={columns}

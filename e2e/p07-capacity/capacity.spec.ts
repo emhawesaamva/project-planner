@@ -1,6 +1,8 @@
 // OWN-D132 (R2-PEOPLE): a person's capacity is edited from their row on People, with the server's preview while the dialog is open (OWN-D123, OWN-D124).
 // The plan fixture on a database of its own. Today of the site is Friday 2026-12-04. The figures are those of apps/api/test/p07/availability-impact.test.ts.
+import { MongoClient } from 'mongodb';
 import type { Page } from '@playwright/test';
+import { MONGO_URI } from '../support/api-process.ts';
 import { asRole, discardEdit, expect, expectNoSeriousViolations, read, visit, writesOf } from '../support/entry.ts';
 import { personNamed, planTest, setCapacity } from './plan-site.ts';
 import type { Person, Row } from './plan-site.ts';
@@ -38,6 +40,25 @@ test.beforeAll(async ({ request, planSite, bearer }) => {
 test.beforeEach(async ({ request, planSite, bearer }) => { await setCapacity(request, planSite, bearer, avery.id, start); });
 
 test.describe('Capacity on People (OWN-D132)', () => {
+  test('owner 2026-12-30 [e2e] a note from before the text rule: the dialog says, once a row differs, that it loses its hidden characters with the save, and it does', async ({ page, request, planSite, bearer }) => {
+    await setCapacity(request, planSite, bearer, avery.id, [{ from: null, percent: 80, note: 'Agreed' }]);
+    const client = await new MongoClient(MONGO_URI, { serverSelectionTimeoutMS: 5_000 }).connect(); // no request can store such a text any more
+    try {
+      await client.db(planSite.api.dbName).collection('people').updateOne({ _id: avery.id as never }, { $set: { 'capacity.0.note': 'Agr\u0085eed' } });
+    } finally { await client.close(); }
+    await visit(page, planSite, '/people', 'load-ready');
+    await openFor(page, avery);
+    const cut = page.getByTestId('person-capacityform-cut');
+    await expect(page.getByTestId('person-capacityform-percent-0')).toHaveValue('80');
+    await expect(cut).toHaveCount(0);
+    await addRow(page);
+    await expect(cut).toHaveText('Hidden characters that cannot be saved are left out of the note of the row from the start. Every character you can see stays.');
+    await expectNoSeriousViolations(page, 'the capacity dialog with the line about hidden characters');
+    await page.getByTestId('person-capacityform-save').click();
+    await expect(page.getByTestId('toast-capacity')).toBeVisible();
+    expect((await personNamed(request, planSite, bearer, 'Avery')).capacity.map((row) => [row.from, row.percent, row.note])).toEqual([[null, 80, 'Agreed'], ['2027-01-15', 60, null]]);
+  });
+
   test('P07-AC-06 [e2e] "Capacity…" on the row header: 60 from 2027-01-15 for Avery shows within 1 s the End date and the load that move, and the new figures in the cells, before anything is saved; the saved figures equal the preview', async ({ page, request, planSite, bearer }) => {
     await visit(page, planSite, '/people', 'load-ready');
     const sent = writesOf(page);

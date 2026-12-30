@@ -174,7 +174,7 @@ describe('two saves at once', () => {
     const tries = server('lost', saved());
     const rest = net.answer;
     net.answer = (request) => (request.url.endsWith('/changes') ? slow : rest(request));
-    const pin = applyPlannedMoves([{ id: 'mil_a', version: 2, name: 'Built', from: null, to: '2027-02-01' }]);
+    const pin = applyPlannedMoves([{ id: 'mil_a', version: 2, name: 'Built', to: '2027-02-01' }]);
     await failed(createTask('prj_a', { name: 'One' }));
     answer(saved());
     await pin;

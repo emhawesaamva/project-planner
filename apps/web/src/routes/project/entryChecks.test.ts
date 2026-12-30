@@ -61,7 +61,7 @@ describe('cross-checks of the project page data entry (R2-PAGE step 7)', () => {
     ]);
     const moves = pageCode.find((source) => source.file === 'milestoneMoves.ts')?.text ?? '';
     expect(moves).toContain("api.POST('/changes'");
-    expect(moveReason([{ id: 'a', version: 1, name: 'A', from: null, to: '2027-01-08' }, { id: 'b', version: 1, name: 'B', from: null, to: '2027-01-15' }])).toBe('2 milestones pinned to their planned dates.');
+    expect(moveReason([{ id: 'a', version: 1, name: 'A', to: '2027-01-08' }, { id: 'b', version: 1, name: 'B', to: '2027-01-15' }])).toBe('2 milestones pinned to their planned dates.');
   });
   it('the page offers no delete-project, rename-key, rank or capacity write, and no assignment from or to (OWN-D57, OWN-D128, OWN-D54); the status is changed only through the dialogs of the Projects screen, and the explanation before them has no write in it (OWN-D84, OWN-D115)', () => {
     const writes = pageCode.find((source) => source.file === 'entryWrites.ts')?.text ?? '';

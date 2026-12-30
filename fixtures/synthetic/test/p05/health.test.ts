@@ -60,7 +60,7 @@ describe('P5b plan health', () => {
       const load = check(planHealth(snapshot, today), 'load');
       expect(load.status).toBe('fail');
       expect(load.findings).toHaveLength(1);
-      expect(load.findings[0]).toMatchObject({ code: 'person.over_allocated', projectId: null, entityId: 'per_avery', message: 'Avery is allocated over 110% in Feb 27 (peak 115.4%)', params: { months: 'Feb 27', peak: '115.4%' } });
+      expect(load.findings[0]).toMatchObject({ code: 'person.over_allocated', projectId: null, entityId: 'per_avery', message: 'Avery is allocated over 110% in Feb 27 (peak 115%)', params: { months: 'Feb 27', peak: '115%' } });
       // a person-level finding names no project, so a project filter keeps it (BR-HEALTH-4)
       expect(check(planHealth(snapshot, today, { view: { projectIds: ['prj_alpha'] } }), 'load').status).toBe('fail');
     }

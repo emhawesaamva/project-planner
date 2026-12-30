@@ -234,7 +234,7 @@ describe('the token\'s requests in flight, over real connections', () => {
     expect(await version()).toBe(200);
   }, 60_000);
 
-  it('OWN-D167-AC-06 [api] a handler that never ends keeps its slot, and only its own: the other seven still answer', async () => {
+  it('OWN-D167-AC-06 [api] a handler that does not end keeps its slot while its time runs (time-limit.test.ts: and not longer), and only its own: the other seven still answer', async () => {
     send(head('GET', '/api/v1/test/slow')).on('connect', function (this: Socket) { setTimeout(() => this.destroy(), 30); });
     await until('it runs', () => running.length === 1);
     await pause(100);

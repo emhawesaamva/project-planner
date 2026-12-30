@@ -26,7 +26,7 @@ async function choose(page: Page, key: string, text: string): Promise<void> {
 /** The last answer of the server's preview, as the page received it. */
 function previews(page: Page): Preview[] {
   const seen: Preview[] = [];
-  page.on('response', (response) => { if (response.url().endsWith('/api/v1/changes/preview') && response.ok()) void response.json().then((body: { data: Preview }) => seen.push(body.data)).catch(() => undefined); });
+  page.on('response', (response) => { if (new URL(response.url()).pathname === '/api/v1/changes/preview' && response.ok()) void response.json().then((body: { data: Preview }) => seen.push(body.data)).catch(() => undefined); });
   return seen;
 }
 
@@ -62,7 +62,12 @@ test.describe('What if', () => {
     await expect(page.getByTestId('whatif-left-out')).toHaveText('Not listed, because a closed project does not move: Zeta Closed.');
     await expect(page.getByTestId('whatif-row-zeta-closed')).toHaveCount(0);
     await expect(page.getByTestId('whatif-banner')).toHaveCount(0);
+    // owner 2026-12-29: everyone is listed from the start; with the box cleared only the people whose load changes are
+    await expect(page.getByTestId('whatif-input-everyone')).toBeChecked();
+    await expect(page.getByTestId(`whatif-load-row-${blake.id}`)).toBeVisible();
+    await page.getByTestId('whatif-input-everyone').uncheck();
     await expect(page.getByTestId('whatif-load-none')).toHaveText('Change a start date to compare the load.');
+    await page.getByTestId('whatif-input-everyone').check();
 
     await field(page, 'alpha-move').fill('1/16/27'); // a Saturday, read back as on the project page
     await expect(page.getByTestId('whatif-note-alpha-move')).toContainText('Sat 1/16/27');
@@ -101,9 +106,47 @@ test.describe('What if', () => {
     await expect(page.getByTestId(`whatif-cell-${morgan.id}-2027-01`)).toContainText('→');
     await expect(page.getByTestId(`whatif-cell-${morgan.id}-2027-01`)).not.toContainText('over');
     await expect(page.getByTestId('whatif-over-2027-01')).toHaveText('0 → 1');
-    await expect(page.getByTestId(`whatif-load-row-${blake.id}`)).toHaveCount(0); // his load does not change
-    await page.getByTestId('whatif-input-everyone').check();
     await expect(page.getByTestId(`whatif-load-row-${blake.id}`)).toBeVisible();
+    await page.getByTestId('whatif-input-everyone').uncheck();
+    await expect(page.getByTestId(`whatif-load-row-${blake.id}`)).toHaveCount(0); // his load does not change
+    await expect(page.getByTestId(`whatif-load-row-${avery.id}`)).toBeVisible();
+    await page.getByTestId('whatif-input-everyone').check();
+
+    // owner 2026-12-29: a cell opens the drawer of the People screen: the month's figure now and with the what-if starts, and the projects behind it; nothing can be changed there
+    const cell = page.getByTestId(`whatif-cell-${avery.id}-2027-01`);
+    await cell.click();
+    const drawer = page.getByTestId('load-popover');
+    await expect(drawer).toHaveAttribute('data-person', avery.id);
+    await expect(drawer).toHaveAttribute('data-month', '2027-01');
+    await expect(cell).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.getByTestId('load-popover-after')).toHaveText(`→ ${Math.round(january?.after ?? 0)}% with the what-if starts`);
+    // owner 2026-12-30: the list is the month with the what-if starts, so it adds up to the what-if figure; what the starts change on a line is said there
+    await expect(page.getByTestId('load-popover-note')).toHaveCount(0);
+    await expect(page.getByTestId('load-popover-whatif')).toHaveText('The work and the projects below are with the what-if starts.');
+    await expect(drawer.getByRole('list', { name: 'Contributions' }).getByRole('listitem')).toHaveCount(2);
+    await expect(page.getByTestId('load-popover-changed-beta-move')).toHaveText('New this month with the what-if starts');
+    await expect(page.getByTestId('load-popover-changed-alpha-move')).toHaveText(/^Changed by the what-if starts: \d+%, \d+ working days now$/);
+    const parts = await drawer.locator('[data-testid^="load-popover-share-"]').allTextContents();
+    expect(parts).toHaveLength(2);
+    expect(parts.reduce((sum, text) => sum + Number.parseInt(text, 10), 0)).toBe(Math.round(january?.after ?? 0));
+    await expect(drawer.getByRole('textbox')).toHaveCount(0);
+    await expect(drawer.getByRole('button')).toHaveCount(1); // Close: no allocation is edited here
+    await page.keyboard.press('Escape');
+    await expect(drawer).toHaveCount(0);
+    await expect(cell).toBeFocused();
+    // a month that Beta leaves: it is said apart and is no part of the sum
+    await page.getByTestId(`whatif-cell-${avery.id}-2027-05`).click();
+    await expect(page.getByTestId('load-popover-after')).toHaveText('→ 0% with the what-if starts');
+    await expect(page.getByTestId('load-popover-left-beta-move')).toContainText('Beta Move');
+    await expect(page.getByTestId('load-popover-whatif')).toHaveText('No projects this month with the what-if starts.');
+    await page.keyboard.press('Escape');
+    await cell.focus();
+    await page.keyboard.press('ArrowDown'); // the grid of the People screen: arrows move, Enter opens
+    await page.keyboard.press('Enter');
+    await expect(drawer).toBeVisible();
+    await expect(drawer).not.toHaveAttribute('data-person', avery.id);
+    await page.getByTestId('load-popover-close').click();
+    await expect(drawer).toHaveCount(0);
 
     expect(sent).toEqual([]);
     expect(await starts(request, entrySite, bearer)).toMatchObject({ 'alpha-move': '2027-01-04', 'beta-move': '2027-05-03' });
@@ -139,7 +182,7 @@ test.describe('What if', () => {
     const after = await page.getByTestId('whatif-newend-beta-move').textContent();
     await expect(page.getByTestId('whatif-newend-epsilon-event')).toHaveText('3/10/27');
     let asked = 0;
-    page.on('request', (one) => { if (one.url().endsWith('/changes/preview')) asked += 1; });
+    page.on('request', (one) => { if (new URL(one.url()).pathname === '/api/v1/changes/preview') asked += 1; });
     await page.getByTestId('whatif-button-apply').click();
     await expect(page.getByTestId('toast-whatif')).toContainText('Start date of 3 projects changed.');
     await expect(page.getByTestId('whatif-banner')).toHaveCount(0);
@@ -224,7 +267,7 @@ test.describe('What if', () => {
     const first = await page.getByTestId('whatif-newend-alpha-move').textContent();
     let go: () => void = () => undefined;
     const held = new Promise<void>((resolve) => { go = resolve; });
-    await page.route('**/api/v1/changes/preview', async (route) => { await held; await route.continue(); });
+    await page.route('**/api/v1/changes/preview*', async (route) => { await held; await route.continue(); });
     await choose(page, 'alpha-move', '2/1/27');
     await expect(page.getByTestId('whatif-calculating')).toHaveText('Calculating…');
     await expect(page.getByTestId('whatif-newend-alpha-move')).toHaveText(first ?? '');
@@ -232,26 +275,26 @@ test.describe('What if', () => {
     go();
     await settled(page);
     await expect(page.getByTestId('whatif-newend-alpha-move')).not.toHaveText(first ?? '');
-    await page.unroute('**/api/v1/changes/preview');
+    await page.unroute('**/api/v1/changes/preview*');
 
-    await page.route('**/api/v1/changes/preview', (route) => route.abort());
+    await page.route('**/api/v1/changes/preview*', (route) => route.abort());
     await choose(page, 'alpha-move', '2/8/27');
     await expect(page.getByTestId('whatif-failed')).toContainText('could not be worked out');
     await expect(page.getByTestId('whatif-newend-alpha-move')).toHaveText('—'); // never an End date of another start
     await expect(page.getByTestId('whatif-button-apply')).toHaveAttribute('aria-disabled', 'true');
-    await page.unroute('**/api/v1/changes/preview');
+    await page.unroute('**/api/v1/changes/preview*');
     await page.getByTestId('whatif-button-retry').click();
     await settled(page);
 
-    await page.route('**/api/v1/changes/preview', (route) => route.fulfill({ ...problem(429, 'rate_limited'), headers: { 'retry-after': '1' } }));
+    await page.route('**/api/v1/changes/preview*', (route) => route.fulfill({ ...problem(429, 'rate_limited'), headers: { 'retry-after': '1' } }));
     await choose(page, 'alpha-move', '2/16/27');
     await expect(page.getByTestId('whatif-limited')).toHaveText('Too many requests in the last minute. This is asked again by itself, within a minute. Nothing can be applied until it is answered.');
     await expect(page.getByTestId('whatif-button-apply')).toHaveAttribute('aria-disabled', 'true');
-    await page.unroute('**/api/v1/changes/preview');
+    await page.unroute('**/api/v1/changes/preview*');
     await settled(page); // OWN-D161: by itself, without a press
 
     // OWN-D163: work that ends later under an End date that stays is one more line of the result (the server's rule is proved in apps/api; here its answer is given)
-    await page.route('**/api/v1/changes/preview', async (route) => {
+    await page.route('**/api/v1/changes/preview*', async (route) => {
       const answer = await route.fetch();
       const body = (await answer.json()) as { data: { impact: { workEndChanges: object[]; waitingChanges: object[] } } };
       body.data.impact.waitingChanges = ['One', 'Two', 'Three', 'Four'].map((name) => ({ dependencyId: `dep_${name}`, projectId: `prj_${name}`, projectKey: name, projectName: `Waits ${name}`, waitsOn: 'Alpha Move', dateBefore: '2027-02-12', dateAfter: '2027-02-19', needBy: null }));
@@ -266,7 +309,7 @@ test.describe('What if', () => {
     await expect(waiting).not.toContainText('Waits Four');
     await waiting.getByRole('button', { name: 'Show 1 more' }).click();
     await expect(waiting).toContainText('"Waits Four" waits on Alpha Move');
-    await page.unroute('**/api/v1/changes/preview');
+    await page.unroute('**/api/v1/changes/preview*');
 
     await choose(page, 'alpha-move', 'soon');
     await expect(page.getByTestId('whatif-error-alpha-move')).toContainText('Not a date');
@@ -347,7 +390,7 @@ test.describe('What if', () => {
     await choose(page, 'beta-move', '5/10/27');
     await settled(page);
     let asked = 0;
-    page.on('request', (one) => { if (one.url().endsWith('/changes/preview')) asked += 1; });
+    page.on('request', (one) => { if (new URL(one.url()).pathname === '/api/v1/changes/preview') asked += 1; });
     const tries: { key: string | undefined; body: string | null; status: number }[] = [];
     await page.route((url) => url.pathname === '/api/v1/changes', async (route) => {
       if (route.request().method() !== 'POST') { await route.fallback(); return; }
@@ -394,7 +437,7 @@ test.describe('What if', () => {
     await page.unrouteAll({ behavior: 'ignoreErrors' });
     const now = await read<Doc>(request, entrySite, bearer, '/projects/alpha-move');
     await write(request, entrySite, bearer, 'patch', '/projects/alpha-move', { summary: 'Changed elsewhere.' }, now.version);
-    const again = page.waitForRequest('**/api/v1/changes/preview');
+    const again = page.waitForRequest('**/api/v1/changes/preview*');
     await apply.click();
     await again;
     await expect(page.getByTestId('whatif-apply-error')).toContainText('Nothing was saved.');
@@ -405,7 +448,7 @@ test.describe('What if', () => {
     await unreachable();
     await apply.click();
     await expect(unknown).toBeVisible();
-    const other = page.waitForRequest('**/api/v1/changes/preview');
+    const other = page.waitForRequest('**/api/v1/changes/preview*');
     await choose(page, 'alpha-move', '1/12/27');
     await other;
     await expect(page.getByTestId('whatif-banner-count')).toHaveText('1 what-if change not saved.');

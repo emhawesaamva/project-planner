@@ -3,6 +3,8 @@
 // is scrolled away: a question that waits is never out of sight. It is drawn beside the chart, whose keys must not see it.
 import { useEffect, useId, useRef, useState } from 'react';
 import type { RefObject } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { refreshAfterWrite } from '../../api/writes.ts';
 import { Button } from '../../components/index.ts';
 import { isShortcut } from '../../components/shortcuts.ts';
 import { useFloating } from '../../components/useFloating.ts';
@@ -10,7 +12,7 @@ import { WaitingLine, failureLine, useEntryWrite } from '../../components/entry/
 import { waitingText } from '../../components/entry/preview.ts';
 import { LIMITED_TEXT, usePreviewAnswer } from '../../components/entry/usePreview.ts';
 import { applyOperations } from '../fluent/changes.ts';
-import { readShiftItems, useShiftItems } from '../fluent/reads.ts';
+import { useShiftItems } from '../fluent/reads.ts';
 import { moveFailure, moveLines, moveOperations, moveQuestion, movedText, refusedText } from './barMove.ts';
 import type { BarMove } from './barMove.ts';
 import { HEADER_HEIGHT, LABEL_WIDTH } from './gantt.ts';
@@ -33,16 +35,21 @@ export function MoveStrip({ move, now, scrollerRef, onState, onClose }: Props) {
   const cancelButton = useRef<HTMLButtonElement>(null);
   const titleId = useId();
   const [saved] = useState({ done: false });
+  const queryClient = useQueryClient();
   const write = useEntryWrite(moveFailure, () => onClose(saved.done));
-  const project = write.latest(move.project, now ? [now] : []); // the one picked up; the one just read once a conflict was said
+  const [behind, setBehind] = useState(false); // someone changed the project before the dry run was answered (owner 2026-12-30: without this Move would stay off for good)
+  const project = behind && now ? now : write.latest(move.project, now ? [now] : []); // the one picked up; the one just read once a conflict was said
   const event = project.type === 'event';
   const items = useShiftItems(event ? [project.id] : []); // a work project's milestones are carried by the server
   const operations = event && items.data === undefined ? null : moveOperations(project, move.to, items.data ?? null);
-  const answer = usePreviewAnswer(operations);
+  const [attempt, setAttempt] = useState(0);
+  const answer = usePreviewAnswer(operations, attempt);
   const state = event && items.isError && items.data === undefined ? 'failed' : operations === null ? 'waiting' : answer.state;
   const limited = answer.state === 'failed' && answer.limited;
   const refused = answer.state === 'ready' && !answer.data.valid;
   const dependents = answer.state === 'ready' ? waitingText(answer.data.impact?.waitingChanges) : ''; // OWN-D150 (b)
+  const overtaken = answer.state === 'failed' && answer.behind;
+  const unanswered = answer.state !== 'ready'; // owner 2026-12-30: nothing is moved before the planner can read what it does, as in Shift dates
   const waiting = write.failure?.waiting;
   const failed = write.failure !== null && waiting === undefined;
   const there = project !== move.project && project.schedule.start === move.to; // someone else has moved it to the same day
@@ -60,6 +67,8 @@ export function MoveStrip({ move, now, scrollerRef, onState, onClose }: Props) {
   useEffect(() => { onState({ pending: write.pending && !failed, refused: failed }); }, [write.pending, failed]);
   // a button that goes off under the keyboard would leave it nowhere
   const off = refused || there;
+  const readAnew = () => { setBehind(true); void refreshAfterWrite(queryClient).catch(() => undefined); }; // the page says itself when it cannot be read
+  useEffect(() => { if (overtaken) readAnew(); }, [overtaken]);
   // Safari does not put the keyboard on a button that is clicked: it goes to the nearest thing around the button that can hold it, which is the strip, the
   // main region of the page (tabindex -1) or the body. None of them is a control: the keyboard is then on no control (P14-AC-03).
   const adrift = (): boolean => { const at = document.activeElement; return at === null || at.contains(panel.current); };
@@ -82,15 +91,21 @@ export function MoveStrip({ move, now, scrollerRef, onState, onClose }: Props) {
   }, []);
 
   const save = () => {
-    let sent = operations;
+    if (unanswered || operations === null) return;
     let effects: Parameters<typeof movedText>[3] = [];
     void write.run('save', async () => {
-      sent ??= moveOperations(project, move.to, await readShiftItems([project.id])); // the milestones of an event could not be read before
-      const written = await applyOperations(sent);
+      const written = await applyOperations(operations);
       saved.done = true;
       effects = written.sideEffects;
       return written;
-    }, () => movedText(project, move.to, sent ?? [], effects), 'toast-startdate');
+    }, () => movedText(project, move.to, operations, effects), 'toast-startdate');
+  };
+
+  const retry = () => {
+    moveButton.current?.focus({ preventScroll: true }); // Try again goes away
+    if (overtaken) readAnew();
+    else if (operations === null) void items.refetch();
+    else setAttempt((now) => now + 1);
   };
 
   return (
@@ -106,9 +121,10 @@ export function MoveStrip({ move, now, scrollerRef, onState, onClose }: Props) {
     >
       <p id={titleId} className="gantt-move-title" data-testid="roadmap-move-title">{moveQuestion(project, move.to)}</p>
       <div role="status" className="gantt-move-effect" data-testid="roadmap-move-effect" data-state={refused ? 'refused' : limited ? 'limited' : state}>
+        {behind && !failed ? <p>{there ? 'Someone has moved it to this day already. Nothing is left to move.' : 'Someone changed this since you opened it. This is for the project as it is now.'}</p> : null}
         {state === 'waiting' ? <p className="muted">Working out what this changes…</p> : null}
-        {limited ? <p>{LIMITED_TEXT} You can still move it.</p> : null}
-        {state === 'failed' && !limited ? <p>What this changes could not be worked out. You can still move it.</p> : null}
+        {limited ? <p>{LIMITED_TEXT} Nothing can be moved until it is answered.</p> : null}
+        {state === 'failed' && !limited ? <p><span className="field-error">What this changes could not be worked out. Nothing can be moved until it is.</span> <Button size="sm" testId="roadmap-move-retry" onClick={retry}>Try again</Button></p> : null}
         {answer.state === 'ready' && !refused ? <ul>{moveLines(answer.data, project.id, operations ?? []).map((line) => <li key={line}>{line}</li>)}</ul> : null}
         {answer.state === 'ready' && !refused && dependents ? <p className="entry-dependents" data-testid="roadmap-move-dependents">{dependents}</p> : null}
         {answer.state === 'ready' && refused ? <p className="field-error">{refusedText(answer.data)}</p> : null}
@@ -116,7 +132,7 @@ export function MoveStrip({ move, now, scrollerRef, onState, onClose }: Props) {
       {failed && write.failure ? <p role="alert" className="field-error" data-testid="roadmap-move-error">{there ? 'Someone has moved it to this day already. Nothing is left to move.' : failureLine(write.failure)}</p> : null}
       {waiting ? <WaitingLine seconds={waiting.seconds} testId="roadmap-move-waiting" /> : null}
       <div className="gantt-move-actions">
-        <Button ref={moveButton} variant="primary" testId="roadmap-move-save" disabled={off || write.pending} onClick={save}>{write.pending && !failed && !waiting ? 'Moving…' : 'Move'}</Button>
+        <Button ref={moveButton} variant="primary" testId="roadmap-move-save" disabled={off || write.pending} aria-disabled={unanswered || undefined /* not `disabled`: the keyboard waits on it for the answer */} onClick={save}>{write.pending && !failed && !waiting ? 'Moving…' : 'Move'}</Button>
         <Button ref={cancelButton} testId="roadmap-move-cancel" onClick={write.close}>Cancel</Button>
       </div>
     </div>

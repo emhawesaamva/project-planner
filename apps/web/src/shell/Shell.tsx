@@ -15,6 +15,7 @@ import { SearchBox, goToSearch } from './SearchBox.tsx';
 import { QuickAdd } from './QuickAdd.tsx';
 import { canPlan } from '../routes/settings/settings.ts';
 import { ErrorBoundary } from './ErrorBoundary.tsx';
+import { usePageArrivals } from './lazyPage.tsx';
 import { weekdayDate } from '../dates.ts';
 import { setLastRoute } from './prefs.ts';
 import { matchesKnownRoute } from './known-route.ts';
@@ -50,6 +51,9 @@ export function Shell() {
   // UI-051, OWN-D134: focus goes to the heading once per route change, never on the first load, so the first Tab of a loaded page reaches the skip link
   // (WCAG 2.4.1). `due` stays true until the heading of the new page has appeared.
   const focusHeading = useRef({ path: location.pathname, loaded: false, due: false });
+  // owner 2026-12-30: a page that takes the place of its "could not be loaded" message is announced and titled as a page that is opened
+  const arrivals = usePageArrivals();
+  const arrivalsSeen = useRef(arrivals);
 
   useEffect(() => {
     const down = () => setOffline(true);
@@ -69,6 +73,11 @@ export function Shell() {
     if (focus.path !== location.pathname) {
       focus.path = location.pathname;
       focus.due = focus.loaded || navigation !== 'REPLACE'; // a redirect before the first page has shown (`/`) is still the first load
+    }
+    if (arrivalsSeen.current !== arrivals) {
+      arrivalsSeen.current = arrivals;
+      const at = document.activeElement; // the keyboard is taken to the heading from the message, never from a dialog or the search box
+      focus.due = at === null || at === document.body || mainRef.current?.contains(at) === true;
     }
     let stopWaiting: () => void = () => undefined;
     const timer = setTimeout(() => {
@@ -95,7 +104,7 @@ export function Shell() {
       });
     }, 0);
     return () => { clearTimeout(timer); stopWaiting(); };
-  }, [location.pathname, navigation, settings.data?.installationName]);
+  }, [location.pathname, navigation, settings.data?.installationName, arrivals]);
 
   const name = session.data?.user?.name ?? 'Owner';
   const installationName = settings.data?.installationName?.trim() || null;
@@ -113,7 +122,7 @@ export function Shell() {
       <header className={location.pathname === '/search' ? 'app-header app-header-search' : 'app-header'} data-testid="shell-header">
         <div className="app-title" data-testid="shell-title">
           {APP_NAME}
-          {installationName ? <span className="app-installation" data-testid="shell-installation"> {'\u00b7'} {installationName}</span> : null}
+          {installationName ? <span className="app-installation" data-testid="shell-installation"><span className="app-installation-dot"> {'\u00b7'} </span>{installationName}</span> : null}
         </div>
         <SearchBox />
         {writer ? (

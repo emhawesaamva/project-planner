@@ -72,7 +72,7 @@ test.describe('The pace of heavy calls (OWN-D161)', () => {
     await visit(page, entrySite, '/what-if', 'whatif-ready');
     const sent = heavyOf(page);
     const bodies: string[] = [];
-    page.on('request', (one) => { if (one.url().endsWith('/changes/preview')) bodies.push(one.postData() ?? ''); });
+    page.on('request', (one) => { if (new URL(one.url()).pathname.endsWith('/changes/preview')) bodies.push(one.postData() ?? ''); });
     const field = page.getByTestId(`whatif-start-${KEY}`);
     const result = page.getByTestId('whatif-result');
     const apply = page.getByTestId('whatif-button-apply');
@@ -83,7 +83,7 @@ test.describe('The pace of heavy calls (OWN-D161)', () => {
     expect(bodies.at(-1)).toContain('"startDate":"2027-02-17"');
     await expect(apply).not.toHaveAttribute('aria-disabled', 'true');
 
-    await refuse(page, '**/api/v1/changes/preview', 1, 3);
+    await refuse(page, '**/api/v1/changes/preview*', 1, 3);
     await field.fill('3/1/27');
     await field.press('Enter');
     await expect(result).toHaveAttribute('data-state', 'limited');
@@ -107,7 +107,7 @@ test.describe('The pace of heavy calls (OWN-D161)', () => {
     await expect(save).toBeDisabled();
     paced('Shift dates', sent, took);
     await expect(result).toHaveAttribute('data-state', 'ready');
-    await refuse(page, '**/api/v1/changes/preview', 1, 3);
+    await refuse(page, '**/api/v1/changes/preview*', 1, 3);
     await days.fill('3');
     await expect(result).toHaveAttribute('data-state', 'limited');
     await expect(result).toContainText(`${LIMITED} Nothing can be moved until it is answered.`);
@@ -124,7 +124,7 @@ test.describe('The pace of heavy calls (OWN-D161)', () => {
     const line = page.getByTestId('project-edit-startdate-preview');
     paced('Start editor', sent, await atPace(STEPS, EVERY, async (at) => { await input.fill(day(at)); }));
     await expect(line).toContainText('End date');
-    await refuse(page, '**/api/v1/changes/preview', 1, 2);
+    await refuse(page, '**/api/v1/changes/preview*', 1, 2);
     const before = sent.length;
     await input.fill('3/2/27');
     await expect(line).toHaveText(LIMITED);
@@ -138,7 +138,7 @@ test.describe('The pace of heavy calls (OWN-D161)', () => {
     const [task] = await read<Task[]>(request, entrySite, bearer, `/projects/${KEY}/tasks`);
     await visit(page, entrySite, `/projects/${KEY}`, 'project-ready');
     await page.getByTestId(`project-task-edit-${task?.id ?? ''}`).click();
-    await refuse(page, '**/api/v1/changes/preview', 1, 2);
+    await refuse(page, '**/api/v1/changes/preview*', 1, 2);
     await page.getByTestId('project-taskform-days').fill('9');
     const line = page.getByTestId('project-taskform-preview');
     await expect(line).toHaveText(LIMITED);
@@ -158,7 +158,7 @@ test.describe('The pace of heavy calls (OWN-D161)', () => {
     await expect(page.getByTestId('project-finishby-question')).toContainText('3/3/27');
     await expect(page.getByTestId('project-finishby-limited')).toHaveCount(0);
 
-    await refuse(page, '**/api/v1/changes/preview', 1, 3);
+    await refuse(page, '**/api/v1/changes/preview*', 1, 3);
     await page.getByTestId('project-finishby-start-apply').click();
     const step = page.getByTestId('project-finishby-step-start-preview');
     await expect(step).toHaveAttribute('data-state', 'limited');
@@ -167,17 +167,47 @@ test.describe('The pace of heavy calls (OWN-D161)', () => {
     await expect(step).toHaveAttribute('data-state', 'ready');
   });
 
-  test('OWN-D161-AC-05 [e2e] the Roadmap move strip: a dry run answered 429 is said and asked again by itself, and the bar can still be moved', async ({ page, entrySite }) => {
+  test('OWN-D161-AC-05 [e2e] the Roadmap move strip: a dry run answered 429 is said and asked again by itself, and the bar cannot be moved until it is answered (owner 2026-12-30)', async ({ page, entrySite }) => {
     await visit(page, entrySite, `/roadmap?zoom=week&open=${KEY}`, 'roadmap-ready');
-    await refuse(page, '**/api/v1/changes/preview', 1, 3);
+    await refuse(page, '**/api/v1/changes/preview*', 1, 3);
     await page.getByTestId(`roadmap-bar-${KEY}`).focus();
     for (const key of ['m', 'ArrowRight', 'Enter']) await page.keyboard.press(key);
     const effect = page.getByTestId('roadmap-move-effect');
     await expect(effect).toHaveAttribute('data-state', 'limited');
-    await expect(effect).toHaveText(`${LIMITED} You can still move it.`);
-    await expect(page.getByTestId('roadmap-move-save')).toBeEnabled();
+    await expect(effect).toHaveText(`${LIMITED} Nothing can be moved until it is answered.`);
+    const move = page.getByTestId('roadmap-move-save');
+    await expect(move).toBeDisabled();
+    await expect(move).toBeFocused();
+    const writes = writesOf(page);
+    await page.keyboard.press('Enter');
     await expect(effect).toHaveAttribute('data-state', 'ready');
+    await expect(move).toBeEnabled();
+    expect(writes).toEqual([]);
     await page.keyboard.press('Escape');
+  });
+
+  test('owner 2026-12-30 [e2e] a dialog whose own read is answered 429 says so while it waits, and is there by itself once it is answered', async ({ page, entrySite }) => {
+    await visit(page, entrySite, '/projects?view=table', 'projects-ready');
+    await page.getByTestId('projects-select-all').check();
+    await refuse(page, '**/api/v1/waits?**', 1, 3);
+    await page.getByTestId('projects-bulkbar-shift').click();
+    const said = page.getByTestId('dialog-shift').getByTestId('dialog-limited');
+    await expect(said).toHaveText(LIMITED);
+    await expect(said).toHaveAttribute('role', 'status'); // a screen reader says it
+    await expect(page.getByTestId('project-shiftform-days')).toBeVisible();
+    await expect(page.getByTestId('dialog-limited')).toHaveText('');
+  });
+
+  test('owner 2026-12-30 [e2e] the Project status dialog tells a screen reader once that its dry runs wait, however many wait', async ({ page, request, entrySite, bearer }) => {
+    await write(request, entrySite, bearer, 'post', '/projects', { key: 'pace-heard', title: 'Pace Heard', startDate: '2027-01-04', sizeDays: 5, lifecycle: 'active' });
+    await refuse(page, '**/api/v1/changes/preview*', 20, 2);
+    await visit(page, entrySite, '/projects/pace-heard', 'project-ready');
+    await page.getByTestId('project-header-lifecycle-pill').click();
+    const heard = page.getByTestId('project-status-limited');
+    await expect(heard).toHaveText(LIMITED);
+    await expect(heard).toHaveAttribute('role', 'status');
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+    await expect(heard).toHaveText('');
   });
 
   /** The form asks once it has a title. */
@@ -205,7 +235,7 @@ test.describe('The pace of heavy calls (OWN-D161)', () => {
       await write(request, entrySite, bearer, 'post', '/projects', { key, title: key, startDate: '2027-01-04', sizeDays: 5, lifecycle: 'active' });
       await write(request, entrySite, bearer, 'post', `/projects/${key}/assignments`, { personId: person.id, allocationPercent: 50 });
       const said = page.getByTestId(line);
-      await refuse(page, '**/api/v1/changes/preview', 20, 2);
+      await refuse(page, '**/api/v1/changes/preview*', 20, 2);
       await open(page, entrySite, key, person.id);
       await expect(said).toContainText(LIMITED);
       await expect(said).not.toContainText('Close this');
@@ -214,7 +244,7 @@ test.describe('The pace of heavy calls (OWN-D161)', () => {
       await expect(said).not.toContainText(LIMITED);
       if (save === undefined) return;
 
-      await refuse(page, '**/api/v1/changes/preview', 20, 30);
+      await refuse(page, '**/api/v1/changes/preview*', 20, 30);
       await page.reload();
       await open(page, entrySite, key, person.id);
       await expect(said).toContainText(LIMITED);

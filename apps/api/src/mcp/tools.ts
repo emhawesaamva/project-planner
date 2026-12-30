@@ -117,7 +117,7 @@ function inputSchemaOf(operation: OperationDef, compact: boolean, extra: readonl
   const required: string[] = [];
   for (const raw of parametersOf(operation) as Json[]) {
     const param = raw.$ref ? (standard[String(raw.$ref).split('/').pop() as string] as Json) : raw;
-    if (!param || param.in === 'header' || (operation.mutating && param.name === 'audience')) continue;
+    if (!param || param.in === 'header' || (operation.mutating && param.name === 'audience') || (operation.name === 'changes.preview' && param.name === 'expand')) continue; // the whole load of a preview is for the What if screen: get_load answers it to an agent
     properties[String(param.name)] = slimInput(param.schema, 0);
     if (param.required === true && param.in !== 'path') required.push(String(param.name));
     if (param.in === 'path') required.push(String(param.name));

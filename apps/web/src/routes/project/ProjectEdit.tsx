@@ -57,6 +57,7 @@ export function ProjectEdit({ field, project, context, display, affordance = 'va
       keepDisplay={field === 'title'} // OWN-D137: the page keeps its heading while the title is edited
       initial={spec.initial}
       editor={spec.editor}
+      {...(spec.holds ? { holds: spec.holds } : {})}
       options={spec.options}
       width={spec.width}
       parse={spec.parse}

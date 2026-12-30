@@ -3,6 +3,7 @@ import { MongoClient } from 'mongodb';
 import { buildApp } from './app.ts';
 import { EnvValidationError, loadEnv } from './config/env.ts';
 import type { Env } from './config/env.ts';
+import { clientOptions } from './db/client.ts';
 
 function readEnv(): Env {
   try {
@@ -18,10 +19,7 @@ function readEnv(): Env {
 
 const env = readEnv();
 // The client connects lazily on the first operation, so the process (and /healthz) starts with the database down.
-const client = new MongoClient(env.mongodbUri, {
-  ...(env.mongodbUsername && env.mongodbPassword ? { auth: { username: env.mongodbUsername, password: env.mongodbPassword } } : {}),
-  serverSelectionTimeoutMS: 5_000,
-});
+const client = new MongoClient(env.mongodbUri, clientOptions(env));
 const app = await buildApp({ env, db: client.db(env.mongodbDb) });
 for (const warning of env.warnings) app.log.warn(`${warning.name}: ${warning.message}`);
 

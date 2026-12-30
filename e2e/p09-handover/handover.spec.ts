@@ -1,7 +1,9 @@
 // R4-HANDOVER (OWN-D152, OWN-D155, OWN-D156, UI-712): "Hand over…" on a person's row of a project. The plan is built through the API on a site of its own;
 // the page does every write under test, and each test that hands over takes it back with Undo, so the tests do not depend on each other. The setup can run
 // twice on the same site (a worker that starts again): it makes only what is not there. Today of the site is Friday 2026-12-04. Synthetic names only.
+import { MongoClient } from 'mongodb';
 import type { APIRequestContext, Page } from '@playwright/test';
+import { MONGO_URI } from '../support/api-process.ts';
 import { asRole, discardEdit, entryTest, expect, expectNoSeriousViolations, problem, read, visit, write, writesOf } from '../support/entry.ts';
 import type { Site } from '../support/entry.ts';
 
@@ -431,4 +433,29 @@ test('OWN-D166-AC-04 [e2e] everyone is read, not the first 50: a stakeholder who
   await expect(page.getByTestId('project-handover-stakeholder')).toHaveText('Zelda Holder is a stakeholder, so their 40% counted for nothing. With Zora Last it counts, at the capacity Zora Last has. The lines below say what happens to the End date and the load.');
   await expect(result(page)).toHaveAttribute('data-state', 'ready');
   await expect(page.getByTestId('project-handover-result-end')).toHaveText('No End date moves.');
+});
+
+test('owner 2026-12-30 [e2e] a role from before the text rule: the dialog says before the save that it loses its hidden characters, the receiver gets it without them, and Undo brings it back letter by letter', async ({ page, request, entrySite, bearer }) => {
+  await write(request, entrySite, bearer, 'post', '/projects', { key: 'hand-old', title: 'Handover Old', startDate: '2026-12-07', lifecycle: 'active', sizeDays: 5 });
+  const row = await write<Row>(request, entrySite, bearer, 'post', '/projects/hand-old/assignments', { personId: who.avery?.id, allocationPercent: 20, role: 'Lead' });
+  await write(request, entrySite, bearer, 'post', '/projects/hand-old/assignments', { personId: who.blake?.id, allocationPercent: 10 });
+  const client = await new MongoClient(MONGO_URI, { serverSelectionTimeoutMS: 5_000 }).connect(); // no request can store such a text any more
+  try {
+    await client.db(entrySite.api.dbName).collection('assignments').updateOne({ _id: row.id as never }, { $set: { role: 'Le\u0085ad\u009b' } });
+  } finally { await client.close(); }
+  await visit(page, entrySite, '/projects/hand-old', 'project-ready');
+  await openFor(page, row);
+  const cut = page.getByTestId('project-handover-cut');
+  await receiver(page).selectOption({ value: who.connie?.id ?? '' }); // the row goes over as it is
+  await expect(move(page, 'role')).toBeVisible();
+  await expect(cut).toHaveCount(0);
+  await receiver(page).selectOption({ value: who.blake?.id ?? '' });
+  await expect(cut).toHaveText('Hidden characters that cannot be saved are left out of the role. Every character you can see stays.');
+  await expect(result(page)).toHaveAttribute('data-state', 'ready');
+  await expectNoSeriousViolations(page, 'the hand-over with the line about hidden characters');
+  await save(page).click();
+  await expect(page.getByTestId('toast-handover')).toBeVisible();
+  expect(await people(request, entrySite, bearer, '/projects/hand-old')).toEqual(['Blake Busy 30 Lead']);
+  await undo(page);
+  expect(await people(request, entrySite, bearer, '/projects/hand-old')).toEqual(['Avery Hand 20 Le\u0085ad\u009b', 'Blake Busy 10 no role']);
 });

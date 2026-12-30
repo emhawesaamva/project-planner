@@ -22,7 +22,7 @@ const stored = async (request: APIRequestContext, site: Site, bearer: string) =>
   (await read<Row[]>(request, site, bearer, `/projects/${KEY}/milestones`)).filter((m) => m.number !== null).sort((a, b) => Number(a.number) - Number(b.number)).map((m) => [m.number, m.name]);
 
 test.describe('Milestone order by number (OWN-D85)', () => {
-  test('OWN-D85 [e2e] typing a number inserts the milestone there: the line says what moves before the save, one write, the others shift, the toast says it, focus goes back; the pinned one that now comes before its tasks end gets "Move to"', async ({ page, request, entrySite, bearer }) => {
+  test('OWN-D85 [e2e] typing a number inserts the milestone there: the line says what moves before the save, one write, the others shift, the toast says it, focus goes back; the pinned one that now comes before its tasks end is offered no pin and has its schedule note', async ({ page, request, entrySite, bearer }) => {
     const post = <T,>(path: string, body: Record<string, unknown>) => write<T>(request, entrySite, bearer, 'post', path, body);
     const person = await post<{ id: string }>('/people', { name: 'Num Ber', kind: 'team', capacity: [{ from: '2026-01-01', percent: 100 }] });
     await post('/projects', { key: KEY, title: 'Num Main', startDate: '2026-12-07', lifecycle: 'active' });
@@ -51,9 +51,11 @@ test.describe('Milestone order by number (OWN-D85)', () => {
     await expect.poll(() => rowNames(page)).toEqual(['Kickoff', 'Go-live', 'Design agreed', 'Build done']); // by number: 12/21 stands before 12/16
     await expect.poll(() => numbersShown(page)).toEqual(['1', '2', '3', '4']);
     expect(await stored(request, entrySite, bearer)).toEqual([[1, 'Kickoff'], [2, 'Go-live'], [3, 'Design agreed'], [4, 'Build done']]);
-    await expect(cell(page, 3, 'move')).toHaveAccessibleDescription('Pin to 12/17/26'); // 3 + 1 + 5 days
-    await expect(cell(page, 2, 'move')).toHaveAccessibleDescription('Pin to 12/10/26');
-    await expect(page.getByTestId('project-milestones-move-all')).toHaveAccessibleDescription(/^Pin all 4 milestones/);
+    // owner 2026-12-29: the two with an entered date are pinned and are offered nothing, though their planned dates differ (12/17/26: 3 + 1 + 5 days, and 12/10/26); the schedule note says it
+    await expect(cell(page, 3, 'move')).toHaveCount(0);
+    await expect(cell(page, 2, 'move')).toHaveCount(0);
+    await expect(page.getByTestId('project-schedule-notes-table')).toContainText('but its tasks finish on');
+    await expect(page.getByTestId('project-milestones-move-all')).toHaveAccessibleDescription(/^Pin all 2 milestones/);
     await expect(page.getByTestId('project-header-end')).toContainText('12/21/26');
   });
 

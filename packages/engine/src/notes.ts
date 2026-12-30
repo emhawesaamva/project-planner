@@ -1,13 +1,14 @@
 // BR-SCHEDNOTES-1..11: what does not hold together in the schedule. Notes carry no severity; the code, params and the order are the
 // contract (the text MAY be reworded by the UI). Pure: `today` is an argument (BR-GEN-1a).
-import { isoWeekday, monthLabel } from './dates.ts';
+import { isoWeekday } from './dates.ts';
 import { holidayName } from './holidays.ts';
 import type { PlanDate } from './dates.ts';
 import { computeSchedules, milestoneTaskEnds, shownDates } from './finish.ts';
-import { computeLoad } from './load.ts';
+import { computeLoad, loadWindow, monthsText } from './load.ts';
+import type { LoadResult } from './load.ts';
 import { startDateOrder } from './projects.ts';
 import { lastWaitEnd, waitSpan } from './waits.ts';
-import { fmtNum, percent1Text } from './rounding.ts';
+import { fmtNum, loadText } from './rounding.ts';
 import { compareText, isLive, planName, viewKeeper } from './calc-types.ts';
 import type { CalcProject, Id, PlanCalcSnapshot, PlanMilestone, ProjectSchedule, ViewLike } from './calc-types.ts';
 
@@ -50,8 +51,8 @@ function blockingWindows(snapshot: PlanCalcSnapshot, projectId: Id): BlockingWin
   return out.sort((a, b) => compareText(a.name, b.name) || compareText(a.start, b.start) || compareText(a.finish, b.finish));
 }
 
-/** BR-SCHEDNOTES-1..11. */
-export function scheduleNotes(snapshot: PlanCalcSnapshot, today: PlanDate, view?: ViewLike): ScheduleNote[] {
+/** BR-SCHEDNOTES-1..11. `known`: the load of every month that has load (`loadWindow` or longer), when the caller has it already. */
+export function scheduleNotes(snapshot: PlanCalcSnapshot, today: PlanDate, view?: ViewLike, known?: LoadResult): ScheduleNote[] {
   const schedules = computeSchedules(snapshot, today);
   const live = snapshot.projects.filter(isLive);
   const projectById = new Map(live.map((p) => [p.id, p]));
@@ -173,15 +174,15 @@ export function scheduleNotes(snapshot: PlanCalcSnapshot, today: PlanDate, view?
 
   // (3) milestone.person_clash (BR-SCHEDNOTES-6) was removed by OWN-D37: a milestone has no owner, so two milestones cannot share one.
 
-  // (4) person.over_allocated (BR-SCHEDNOTES-11; OWN-D74: over 110 %; OWN-D73: never a project manager, whose `over` is false): the default window, the same schedules, hidden allocation counted
-  const load = computeLoad(snapshot, today, { schedules });
+  // (4) person.over_allocated (BR-SCHEDNOTES-11; OWN-D74: over 110 %; OWN-D73: never a project manager, whose `over` is false): every month that has load (owner 2026-12-30, was the default window), the same schedules, hidden allocation counted
+  const load = known ?? computeLoad(snapshot, today, { schedules, window: loadWindow(snapshot, today, schedules) });
   const overNotes: ScheduleNote[] = [];
   for (const row of load.rows) {
     const overMonths = load.months.filter((_, i) => row.over[i]);
     if (overMonths.length === 0) continue;
     const peak = Math.max(...load.months.map((_, i) => (row.over[i] ? (row.allocated[i] as number) : 0)));
-    const months = overMonths.map((m) => monthLabel(m.index)).join(', ');
-    overNotes.push({ code: 'person.over_allocated', projectId: null, personId: row.personId, milestoneId: null, text: `${row.name} is allocated over 110% in ${months} (peak ${percent1Text(peak)})`, params: { months, peak: percent1Text(peak) } });
+    const months = monthsText(overMonths);
+    overNotes.push({ code: 'person.over_allocated', projectId: null, personId: row.personId, milestoneId: null, text: `${row.name} is allocated over 110% in ${months} (peak ${loadText(peak, true)})`, params: { months, peak: loadText(peak, true) } });
   }
 
   // BR-GEN-11: drop notes whose project is not kept

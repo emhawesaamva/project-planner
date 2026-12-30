@@ -299,7 +299,7 @@ async function run(seed: number, links = false): Promise<{ undone: number; redon
         const made = (list: Record_[]): string[] => list.filter((record) => record.entityType === entity && record.action === 'create').map((record) => record.entityId).sort();
         const [old, fresh] = [made(records), made(again)];
         expect(fresh.length, where).toBe(old.length);
-        old.forEach((one, at) => living.set(one, fresh[at] as string));
+        old.forEach((one, at) => { if (one !== fresh[at]) living.set(one, fresh[at] as string); }); // a project keeps its id (owner 2026-12-30)
       }
     }
     const wrote = new Map(records.map((record) => [live(record.entityId), record]));
@@ -319,7 +319,7 @@ async function run(seed: number, links = false): Promise<{ undone: number; redon
       for (const member of changedMembers(a, b)) {
         if (member === 'nextMilestoneNumber' || (member === 'number' && !placed.has(one))) continue; // the order is judged below
         const items = (record?.diff ?? []).filter((item) => item.path === `/${member}` || item.path.startsWith(`/${member}/`));
-        const created = kind === 'undo' && record?.diff.some((item) => item.path === '') && member === 'deletedAt';
+        const created = record?.diff.some((item) => item.path === '') && member === 'deletedAt';
         expect(items.length > 0 || created, `changed ${member}, which the change set did not write: ${JSON.stringify(a[member])} to ${JSON.stringify(b[member])}: ${what}`).toBe(true);
         for (const item of items) {
           if (item.path !== `/${member}` || member === 'deletedAt') continue;

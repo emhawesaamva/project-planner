@@ -2,7 +2,7 @@
 // change; the one operation it names goes to the dry run (`/changes/preview`). Which moves are allowed is the engine's own table, never a copy.
 // Checked against: load.ts (`onHold`; only in-plan projects load), projects.ts (`inPlan`, `ALLOWED_FROM`), finish.ts (BR-FINISH-9), window.ts and
 // fiscal.ts (rows of in-plan projects only), entities/projects.ts of the API (the closure and what a reopen does to it).
-import { ALLOWED_FROM, isClosedLifecycle, transitionAllowed } from '@pp/engine/internal';
+import { ALLOWED_FROM, isClosedLifecycle, loadPair, transitionAllowed } from '@pp/engine/internal';
 import { formatDate, formatMonth, serverText } from '../../dates.ts';
 import { endDateSentence } from '../../components/entry/preview.ts';
 import type { PreviewData, PreviewOp } from '../../components/entry/preview.ts';
@@ -95,9 +95,9 @@ export function endSentences(impact: Pick<Impact, 'finishChanges' | 'scheduleNot
 
 const SHOWN = 5;
 const some = (items: readonly string[], separator: string): string => `${items.slice(0, SHOWN).join(separator)}${items.length > SHOWN ? ` and ${items.length - SHOWN} more` : ''}`;
-const percent = (value: number): string => `${Math.round(value * 10) / 10}%`;
 
-type LoadCells = readonly Pick<Impact['load']['changedCells'][number], 'personId' | 'name' | 'ym' | 'before' | 'after'>[];
+type LoadCell = Impact['load']['changedCells'][number];
+type LoadCells = readonly (Pick<LoadCell, 'personId' | 'name' | 'ym' | 'before' | 'after'> & Partial<Pick<LoadCell, 'overBefore' | 'overAfter'>>)[];
 /** Each person whose load changes, once: the first and the last month, and the month that changes most. */
 function loadPeople(cells: LoadCells): { name: string; first: string; last: string; most: string; change: string }[] {
   const people = new Map<string, LoadCells[number][]>();
@@ -105,7 +105,8 @@ function loadPeople(cells: LoadCells): { name: string; first: string; last: stri
   return [...people.values()].map((own) => {
     const months = [...own].sort((a, b) => (a.ym < b.ym ? -1 : 1));
     const most = months.reduce((top, cell) => (Math.abs(cell.after - cell.before) > Math.abs(top.after - top.before) ? cell : top));
-    return { name: most.name, first: months[0]?.ym ?? '', last: months.at(-1)?.ym ?? '', most: most.ym, change: `${percent(most.before)} → ${percent(most.after)}` };
+    const figures = loadPair(most); // owner 2026-12-30: one way to write a load, in every dialog
+    return { name: most.name, first: months[0]?.ym ?? '', last: months.at(-1)?.ym ?? '', most: most.ym, change: `${figures.before} → ${figures.after}` };
   });
 }
 

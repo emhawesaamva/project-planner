@@ -157,5 +157,5 @@ export function installAccess(app: FastifyInstance, deps: AccessDeps): void {
     }
     return undefined;
   });
-  installRateRelease(app, services);
+  installRateRelease(app, services, deps.env.timeLimits);
 }

@@ -61,7 +61,7 @@ export async function previewRequestOf(access: AccessContext, tool: string, call
     case 'update_dependency': return update('dependencies', call.path.dependencyId, body);
     case 'update_task_status': {
       const { upsertExternalRefs, status, actualFinish } = body;
-      const data: Json = { status, ...(actualFinish !== undefined ? { actualFinish } : {}) }; // OWN-D86: no date is set when none is sent
+      const data: Json = { status, ...(actualFinish !== undefined ? { actualFinish } : {}) }; // OWN-D86: none is made up here; the change set gives the project's last open task today
       if (Array.isArray(upsertExternalRefs)) data.externalRefs = upserted(((await load(access, db, 'tasks', call.path.taskId)).externalRefs as Ref[] | undefined) ?? [], upsertExternalRefs as Ref[]);
       return update('tasks', call.path.taskId, data);
     }

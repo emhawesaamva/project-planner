@@ -35,6 +35,12 @@ describe('SPA serving', () => {
       expect(asset.statusCode).toBe(200);
       expect(asset.headers['cache-control']).toBe('public, max-age=31536000, immutable');
 
+      // the file of a page that a later build has replaced: a 404 that is not kept, never index.html (a browser would take that for the script)
+      const gone = await app.inject({ method: 'GET', url: '/assets/People-old.js', headers: { accept: '*/*' } });
+      expect(gone.statusCode).toBe(404);
+      expect(gone.headers['cache-control']).toBe('no-store');
+      expect(gone.body).not.toContain('<title>spa</title>');
+
       // not a page request: no fallback; API and MCP paths keep the problem document; dotfiles are denied; only GET falls back
       expect((await app.inject({ method: 'GET', url: '/roadmap', headers: { accept: 'application/json' } })).statusCode).toBe(404);
       const api = await app.inject({ method: 'GET', url: '/api/v1/nothing-here', headers: { ...AS_OWNER, accept: 'text/html' } });

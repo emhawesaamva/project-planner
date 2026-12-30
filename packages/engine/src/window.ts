@@ -18,6 +18,13 @@ const indexOfText = (text: string | undefined): number | null => {
   return match ? Number(match[1]) * 12 + Number(match[2]) - 1 : null;
 };
 
+/** `count` months from the month `first`, of any length: for the checks that read every month with load (`loadWindow`); a window asked for from outside is `computeWindow`'s. */
+export function windowOfMonths(first: number, count: number): Window {
+  const months = Array.from({ length: count }, (_, i) => monthOf(first + i));
+  const last = months[months.length - 1] as Month;
+  return { months, from: (months[0] as Month).start, to: last.end, end: addDays(last.end, 1) };
+}
+
 /** BR-WINDOW-1: the month of `today` and `windowMonths` months, or an explicit `'YYYY-MM'` range of 1 to 36 months (an ill-formed one is ignored). */
 export function computeWindow(today: PlanDate, settings: { windowMonths: number }, override?: { fromMonth?: string; toMonth?: string }): Window {
   let first = monthIndex(today);
@@ -28,9 +35,7 @@ export function computeWindow(today: PlanDate, settings: { windowMonths: number 
     first = from;
     count = to - from + 1;
   }
-  const months = Array.from({ length: count }, (_, i) => monthOf(first + i));
-  const last = months[months.length - 1] as Month;
-  return { months, from: (months[0] as Month).start, to: last.end, end: addDays(last.end, 1) };
+  return windowOfMonths(first, count);
 }
 
 /** BR-WINDOW-2: the x position in percent, clamped to 0..100, on day numbers. */

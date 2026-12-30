@@ -6,8 +6,8 @@ import type { KeyboardEvent } from 'react';
 import { Button } from '../../components/index.ts';
 import { isShortcut } from '../../components/shortcuts.ts';
 import { useFloating } from '../../components/useFloating.ts';
-import { chartCaption, chartTicks, chartTop, fmtDays, tooltipHeadline } from './load.ts';
-import type { BarSummary } from './load.ts';
+import { availableText, chartTicks, chartTop, fmtDays, inUnit, tooltipHeadline } from './load.ts';
+import type { BarSummary, UnitContext } from './load.ts';
 
 const W = 720;
 const H = 280;
@@ -15,7 +15,11 @@ const PAD = { top: 22, right: 16, bottom: 36, left: 52 };
 const RADIUS = 4;
 
 interface Props {
+  /** The work and the capacity in days, whatever the unit. */
   bars: BarSummary[];
+  caption: string;
+  /** Owner 2026-12-30: the axis, the labels and the tooltip are in this unit. */
+  units: UnitContext;
   selected: string | null;
   onSelect: (ym: string | null) => void;
 }
@@ -27,17 +31,17 @@ function barPath(x: number, y: number, width: number, height: number): string {
   return `M${x},${y + height} V${y + r} Q${x},${y} ${x + r},${y} H${x + width - r} Q${x + width},${y} ${x + width},${y + r} V${y + height} Z`;
 }
 
-export function UtilisationChart({ bars, selected, onSelect }: Props) {
+export function UtilisationChart({ bars, caption, units, selected, onSelect }: Props) {
   const [asTable, setAsTable] = useState(false);
   const [shown, setShown] = useState<string | null>(null);
   const [focusIndex, setFocusIndex] = useState(0);
-  const top = chartTop(Math.max(0, ...bars.map((bar) => Math.max(bar.work, bar.available)))); // owner 2026-12-22: the capacity line must fit too
+  const top = chartTop(Math.max(0, ...bars.map((bar) => inUnit(Math.max(bar.work, bar.available), units)))); // owner 2026-12-22: the capacity line must fit too
   const plotW = W - PAD.left - PAD.right;
   const plotH = H - PAD.top - PAD.bottom;
   const slot = bars.length > 0 ? plotW / bars.length : plotW;
   const y = (value: number) => PAD.top + plotH - (value / top) * plotH;
+  const yOf = (days: number) => y(inUnit(days, units));
   const labelEvery = bars.length > 18 ? 3 : 1;
-  const caption = chartCaption();
   const tip = bars.find((bar) => bar.ym === shown);
   const tipIndex = tip ? bars.indexOf(tip) : -1;
   // OWN-D83: at the top of the plot, beside the middle of the bar, on the side with more room
@@ -71,26 +75,26 @@ export function UtilisationChart({ bars, selected, onSelect }: Props) {
       {asTable ? (
         <table className="table" data-testid="load-chart-table">
           <caption className="sr-only">{caption}</caption>
-          <thead><tr><th scope="col">Month</th><th scope="col" className="num">Days of work</th><th scope="col" className="num">Days of capacity</th></tr></thead>
+          <thead><tr><th scope="col">Month</th><th scope="col" className="num">{units.units === 'hours' ? 'Hours' : 'Days'} of work</th><th scope="col" className="num">{units.units === 'hours' ? 'Hours' : 'Days'} of capacity</th></tr></thead>
           <tbody>
-            {bars.map((bar) => <tr key={bar.ym}><th scope="row">{bar.label}</th><td className="num">{fmtDays(bar.work)}</td><td className="num">{fmtDays(bar.available)}</td></tr>)}
+            {bars.map((bar) => <tr key={bar.ym}><th scope="row">{bar.label}</th><td className="num">{fmtDays(inUnit(bar.work, units))}</td><td className="num">{fmtDays(inUnit(bar.available, units))}</td></tr>)}
           </tbody>
         </table>
       ) : (
         <div ref={plotRef} className="load-chart-plot">
-          <svg viewBox={`0 0 ${W} ${H}`} role="group" aria-label={`${caption}, days of work per month. Left and right arrows move between months; Enter selects a month.`}>
+          <svg viewBox={`0 0 ${W} ${H}`} role="group" aria-label={`${caption}, ${units.units} of work per month. Left and right arrows move between months; Enter selects a month.`}>
             {ticks.map((tick) => (
               <g key={tick}>
                 <line className="chart-grid" x1={PAD.left} x2={W - PAD.right} y1={y(tick)} y2={y(tick)} />
                 <text className="chart-label" x={PAD.left - 6} y={y(tick) + 4} textAnchor="end">{fmtDays(tick)}</text>
               </g>
             ))}
-            <text className="chart-label" x={12} y={PAD.top + plotH / 2} textAnchor="middle" transform={`rotate(-90 12 ${PAD.top + plotH / 2})`}>days of work</text>
+            <text className="chart-label" x={12} y={PAD.top + plotH / 2} textAnchor="middle" transform={`rotate(-90 12 ${PAD.top + plotH / 2})`}>{units.units} of work</text>
             <line className="chart-axis" x1={PAD.left} x2={PAD.left} y1={PAD.top} y2={PAD.top + plotH} />
             {bars.map((bar, index) => {
               const barW = Math.max(6, slot * 0.62);
               const x = PAD.left + slot * index + (slot - barW) / 2;
-              const height = PAD.top + plotH - y(bar.work);
+              const height = PAD.top + plotH - yOf(bar.work);
               const isSelected = selected === bar.ym;
               return (
                 <Fragment key={bar.ym}>
@@ -102,7 +106,7 @@ export function UtilisationChart({ bars, selected, onSelect }: Props) {
                   data-testid={`load-bar-${bar.ym}`}
                   data-value={bar.work}
                   aria-pressed={isSelected}
-                  aria-label={`${tooltipHeadline(bar)}. ${isSelected ? 'Selected' : 'Select to highlight the column'}`}
+                  aria-label={`${tooltipHeadline(bar, units)}. ${isSelected ? 'Selected' : 'Select to highlight the column'}`}
                   aria-describedby={shown === bar.ym ? 'load-chart-tooltip' : undefined}
                   onMouseEnter={() => setShown(bar.ym)}
                   onMouseLeave={() => setShown((current) => (current === bar.ym ? null : current))}
@@ -112,12 +116,12 @@ export function UtilisationChart({ bars, selected, onSelect }: Props) {
                   onKeyDown={(event) => onKeyDown(event, index, bar.ym)}
                 >
                   <rect className="load-bar-hit" x={PAD.left + slot * index} y={PAD.top} width={slot} height={plotH} />
-                  <path className={isSelected ? 'chart-bar load-bar-selected' : 'chart-bar'} d={barPath(x, y(bar.work), barW, height)} />
+                  <path className={isSelected ? 'chart-bar load-bar-selected' : 'chart-bar'} d={barPath(x, yOf(bar.work), barW, height)} />
                   {/* owner 2026-12-22: the days of capacity the month holds, a light blue line across the bar's width */}
-                  <line className="load-capacity-line" data-testid={`load-capacity-${bar.ym}`} data-value={bar.available} x1={x} x2={x + barW} y1={y(bar.available)} y2={y(bar.available)} />
+                  <line className="load-capacity-line" data-testid={`load-capacity-${bar.ym}`} data-value={bar.available} x1={x} x2={x + barW} y1={yOf(bar.available)} y2={yOf(bar.available)} />
                 </g>
                 <g aria-hidden="true">
-                  {bars.length <= 18 ? <text className="chart-label" x={x + barW / 2} y={y(bar.work) - 4} textAnchor="middle">{Math.round(bar.work)}</text> : null}
+                  {bars.length <= 18 ? <text className="chart-label" x={x + barW / 2} y={yOf(bar.work) - 4} textAnchor="middle">{Math.round(inUnit(bar.work, units))}</text> : null}
                   {index % labelEvery === 0 ? <text className="chart-label" x={x + barW / 2} y={H - PAD.bottom + 16} textAnchor="middle">{bar.label}</text> : null}
                 </g>
                 </Fragment>
@@ -126,10 +130,10 @@ export function UtilisationChart({ bars, selected, onSelect }: Props) {
           </svg>
           {tip ? (
             <div ref={tipRef} popover="manual" id="load-chart-tooltip" role="tooltip" className="floating load-tip" data-testid="load-chart-tooltip" data-left={tipIndex <= bars.length / 2 ? 'right' : 'left'}>
-              <strong>{tooltipHeadline(tip)}</strong>
+              <strong>{tooltipHeadline(tip, units)}</strong>
               {tip.contributions.length > 0 ? (
                 <ul>
-                  {tip.contributions.map((c) => <li key={c.key} data-testid={`load-chart-tooltip-item-${tip.ym}-${c.key}`}>{c.name} — {fmtDays(c.days)} {c.days === 1 ? 'day' : 'days'}</li>)}
+                  {tip.contributions.map((c) => <li key={c.key} data-testid={`load-chart-tooltip-item-${tip.ym}-${c.key}`}>{c.name} — {availableText(c.days, units)}</li>)}
                 </ul>
               ) : <p>No work this month</p>}
             </div>

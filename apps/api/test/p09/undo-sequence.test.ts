@@ -99,7 +99,7 @@ describe('two changes of one record (OWN-D164, defect 1)', () => {
     await thereAndBack([() => edit('tasks', id, { name: 'Two' }), () => edit('tasks', id, { name: 'Three' })]);
   });
 
-  it('OWN-D164-AC-01 [api] a redo out of order, or after someone\'s own edit, is refused and names the record', async () => {
+  it('OWN-D164-AC-01 [api] a redo out of order is refused and names the record; an edit of another field since stays, and does not stand in the way', async () => {
     const id = await task(await work(), 'One');
     const first = await edit('tasks', id, { name: 'Two' });
     const second = await edit('tasks', id, { name: 'Three' });
@@ -108,8 +108,8 @@ describe('two changes of one record (OWN-D164, defect 1)', () => {
     await REFUSED(redo(second), 'redo_blocked', [id]);
     await redone(first);
     await edit('tasks', id, { effortDays: 2 });
-    await REFUSED(redo(second), 'redo_blocked', [id]);
-    expect(await stored('tasks', id)).toMatchObject({ name: 'Two', effortDays: 2 });
+    await redone(second); // owner 2026-12-30
+    expect(await stored('tasks', id)).toMatchObject({ name: 'Three', effortDays: 2 });
   });
 });
 
@@ -127,7 +127,7 @@ describe('a renumbering by another milestone (OWN-D164, defect 2)', () => {
     expect(await stored('milestones', first)).toMatchObject({ number: 1 });
   });
 
-  it('OWN-D164-AC-02 [api] a number the change itself set, and a move of the same milestone by hand, still stand in the way', async () => {
+  it('OWN-D164-AC-02 [api] a number the change itself set still stands in the way; a move of the same milestone by hand does not hold back its older rename', async () => {
     const p = await work();
     const [a, b] = [await milestone(p, 'A'), await milestone(p, 'B')];
     await milestone(p, 'C');
@@ -136,7 +136,8 @@ describe('a renumbering by another milestone (OWN-D164, defect 2)', () => {
     await REFUSED(undo(moved), 'undo_blocked', [a]);
     const renamed = await edit('milestones', a, { name: 'A2' });
     await edit('milestones', a, { number: 3 });
-    await REFUSED(undo(renamed), 'undo_blocked', [a]);
+    await undone(renamed); // owner 2026-12-30: another field
+    expect(await stored('milestones', a)).toMatchObject({ name: 'A', number: 3 });
   });
 
   it('OWN-D164-AC-02 [api] a project edit is undone and redone after milestones were added: only its counter moved', async () => {
@@ -255,7 +256,7 @@ describe('three changes deep, newest first and back (OWN-D164)', () => {
     expect((await redo(back)).body).toMatchObject({ code: 'redo_blocked', blockers: [{ entityId: p.id, reason: 'project_deleted' }] });
   });
 
-  it('OWN-D164-AC-03 [api] split: the undo brings everything back; the redo is refused because the key of the new project stays reserved', async () => {
+  it('OWN-D164-AC-03 [api] split: the undo brings everything back, and the redo splits again into the same project, with the key it had', async () => {
     const p = await work();
     const m = await milestone(p, 'Goes');
     const t = await task(p, 'Goes too', { milestoneId: m });
@@ -270,8 +271,13 @@ describe('three changes deep, newest first and back (OWN-D164)', () => {
     await undone(renamed);
     expect(await plan()).toEqual(before); // the new project is in the trash
     await redone(renamed);
-    const answer = await redo(split);
-    expect(answer.body).toMatchObject({ code: 'redo_blocked', reason: 'duplicate' });
+    const made = await r.db.collection('projects').findOne({ key: `${p.key}-b` });
+    const again = await redone(split); // owner 2026-12-30
+    expect(await stored('projects', String(made?._id))).toMatchObject({ key: `${p.key}-b`, deletedAt: null, createdAt: made?.createdAt });
+    expect(await r.db.collection('projects').countDocuments({ key: `${p.key}-b` })).toBe(1);
+    expect((await r.db.collection('milestones').find({ projectId: String(made?._id) }).toArray()).map((row) => [row.name, row.number])).toEqual([['Goes', 1]]);
+    await undone(again);
+    await undone(await redone(again)); // and once more there and back
   });
 });
 
@@ -304,13 +310,13 @@ describe('out of order (OWN-D164)', () => {
     await redone(pasted);
     const [old, id] = [(await stored('changeSets', renamed) as unknown as { entities: { entityId: string }[] }).entities[0]?.entityId as string, await named('tasks', p.id, 'P')];
     expect(id).not.toBe(old);
-    await edit('tasks', id, { effortDays: 4 });
+    await edit('tasks', id, { name: 'P9' });
     await REFUSED(redo(renamed), 'redo_blocked', [old]);
     expect((await redo(renamed)).body.detail).toContain(id);
-    expect(await stored('tasks', id)).toMatchObject({ name: 'P', effortDays: 4 });
+    expect(await stored('tasks', id)).toMatchObject({ name: 'P9' });
   });
 
-  it('OWN-D164-AC-04 [api] a person added and given to a project, both undone: the redo is refused because the name is taken in the trash; a deleted record is named', async () => {
+  it('OWN-D164-AC-04 [api] a person added and given to a project, both undone and both redone: the same person comes back; a deleted record is named', async () => {
     const p = await work();
     const name = `Person ${(people += 1)}`;
     const before = await plan();
@@ -319,7 +325,10 @@ describe('out of order (OWN-D164)', () => {
     await undone(given);
     await undone(added.id);
     expect(await plan()).toEqual(before);
-    expect((await redo(added.id)).body).toMatchObject({ code: 'redo_blocked', reason: 'duplicate' });
+    await redone(added.id); // owner 2026-12-30
+    await redone(given);
+    expect(await r.db.collection('people').countDocuments({ name })).toBe(1);
+    expect(await r.db.collection('assignments').countDocuments({ projectId: p.id, personId: added.ids.x as string })).toBe(1);
     const id = await task(p, 'Gone');
     const renamed = await edit('tasks', id, { name: 'Gone soon' });
     await change([{ op: 'delete', entity: 'tasks', id }]);

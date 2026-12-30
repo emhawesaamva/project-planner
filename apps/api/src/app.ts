@@ -8,6 +8,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import fastifyStatic from '@fastify/static';
 import type { Db } from 'mongodb';
 import type { Env } from './config/env.ts';
+import { CONNECTION_IDLE_MS } from './config/limits.ts';
 import { DomainError } from './problem/problem.ts';
 import { PRODUCTION_OPERATIONS } from './registry/index.ts';
 import type { OperationDef } from './registry/types.ts';
@@ -100,7 +101,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     // SEC-343: 1 MiB by default, 30 s / 10 s / 5 s timeouts, 16 KiB of headers.
     bodyLimit: 1024 * 1024,
     requestTimeout: 30_000,
-    connectionTimeout: 10_000,
+    connectionTimeout: CONNECTION_IDLE_MS,
     keepAliveTimeout: 5_000,
     routerOptions: { maxParamLength: 8192 },
     http: { maxHeaderSize: 16 * 1024 },

@@ -3,6 +3,7 @@
 // exists iff the writes committed. A read runs bare. Handlers that touch the database during a mutation pass
 // `ctx.session` so they read their own writes.
 import type { ClientSession } from 'mongodb';
+import { outsideTime } from '../db/time-limit.ts';
 import { DomainError } from '../problem/problem.ts';
 import type { OpContext, OperationDef, OperationInput } from '../registry/types.ts';
 import { createIdempotencyStore } from '../services/idempotency.ts';
@@ -49,10 +50,10 @@ export async function execute(operation: OperationDef, ctx: OpContext, input: Op
       if (idem && built.status >= 200 && built.status < 300) await store.complete(session, idem, { status: built.status, headers: built.headers, body: built.body, changeSetId });
     });
     const response = built as unknown as BuiltResponse;
-    if (idem && (response.status < 200 || response.status >= 300)) await store.abandon(idem);
+    if (idem && (response.status < 200 || response.status >= 300)) await outsideTime(() => store.abandon(idem));
     return { ...response, replayed: false };
   } catch (error) {
-    if (idem) await store.abandon(idem);
+    if (idem) await outsideTime(() => store.abandon(idem));
     throw error;
   } finally {
     await session.endSession();

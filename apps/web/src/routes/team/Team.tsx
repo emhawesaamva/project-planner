@@ -14,6 +14,7 @@ import type { PersonDialogState } from './PersonDialogs.tsx';
 import { useTeam } from './queries.ts';
 import { capacityChanges, capacityTodayText, companyText, kindText, personHref, statusText } from './team.ts';
 import type { TeamPerson } from './team.ts';
+import './team.css';
 
 const columns: Column<TeamPerson>[] = [
   { key: 'name', header: 'Name', render: (p) => <span data-testid={`team-person-${p.id}-name`}><Link to={personHref(p.id)}>{p.name}</Link></span>, title: (p) => p.name },

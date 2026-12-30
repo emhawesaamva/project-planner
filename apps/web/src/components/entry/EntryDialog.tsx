@@ -13,6 +13,9 @@ import { useDialogDismiss } from '../Dialog.tsx';
 import { useUndo } from '../undo/UndoProvider.tsx';
 import { NOT_A_CREDENTIAL } from '../notACredential.ts';
 import { createOwnSaves } from './attempt.ts';
+import { CutLine } from './CutLine.tsx';
+import { holdsOf, typedCut } from './cutLine.ts';
+import type { TextHolds } from './cutLine.ts';
 import { DatePicker } from './DatePicker.tsx';
 import { useDirtyEdit, valuesChanged, withSameDays } from './dirty.ts';
 import { staleAfterRefusal } from './failure.ts';
@@ -109,11 +112,15 @@ export function useOpenerFocus(open: boolean, fallback: RefObject<HTMLElement | 
   const opener = useRef<HTMLElement | null>(null);
   const wasOpen = useRef(false);
   useEffect(() => {
-    if (open) { wasOpen.current = true; return; }
-    if (!wasOpen.current) return;
+    if (open) { wasOpen.current = true; return undefined; }
+    if (!wasOpen.current) return undefined;
     wasOpen.current = false;
     const target = opener.current?.isConnected ? opener.current : fallback.current;
     target?.focus();
+    if (target !== opener.current) return undefined;
+    // the answer of the re-read may be drawn just after the dialog has closed: the control goes then, and would leave the keyboard nowhere
+    const timer = setTimeout(() => { if (target?.isConnected === false && document.activeElement === document.body) fallback.current?.focus(); }, 100);
+    return () => clearTimeout(timer);
   }, [open, fallback]);
   return (trigger) => { opener.current = trigger; };
 }
@@ -148,6 +155,8 @@ export interface FormField<V> {
   options?: readonly FormOption[] | ((values: V) => readonly FormOption[]);
   /** P2 (OWN-D69): the state of the read behind the choices. Until it is there the field keeps its value and the form cannot be saved. */
   list?: ListLoad;
+  /** What the text may hold, when its editor does not say it (`holdsOf`). */
+  holds?: TextHolds;
   optional?: boolean;
   /** OWN-D86: shown but off (a text or date field that does not apply now); `hint` says when it does. */
   disabled?: boolean;
@@ -180,7 +189,8 @@ interface FormProps<V extends Record<string, string>> {
   blockSave?: boolean;
   /** The server's today, for the month grid of the form's date fields. */
   today?: string;
-  children?: ReactNode;
+  /** A function when it says something of the values as they are typed. */
+  children?: ReactNode | ((values: V) => ReactNode);
 }
 
 export function EntryForm<V extends Record<string, string>>({ testId, fields, initial, validate, read, preview, onValues, settle, pending, failure, onCancel, onSubmit, saveLabel = 'Save', blockSave = false, today = '', children }: FormProps<V>) {
@@ -213,7 +223,10 @@ export function EntryForm<V extends Record<string, string>>({ testId, fields, in
   const secrets = useMemo(() => secretErrors(typedFields.split(','), initialValues, values), [typedFields, initialValues, values]);
   const secret = Object.keys(secrets).length > 0;
   const errors: Partial<Record<string, string>> = { ...failure?.fields, ...shown, ...secrets };
-  const valid = !secret && Object.keys(validate(values)).length === 0;
+  const wrong = validate(values);
+  const valid = !secret && Object.keys(wrong).length === 0;
+  const cut = typedCut(visible.filter((field) => typedFields.split(',').includes(field.name) && wrong[field.name] === undefined)
+    .map((field) => ({ label: field.label, text: values[field.name] ?? '', opened: initialValues[field.name] ?? '', holds: field.holds ?? holdsOf(field.name, field.kind ?? 'text') })));
   const line = usePreview(preview && valid ? preview.operations(values) : null, preview?.projectId ?? '', (data) => preview?.say?.(data, values) ?? []);
 
   function submit(event: FormEvent) {
@@ -331,7 +344,8 @@ export function EntryForm<V extends Record<string, string>>({ testId, fields, in
           </div>
         );
       })}
-      {children}
+      {typeof children === 'function' ? children(values) : children}
+      <CutLine text={cut} testId={tid('typedcut')} />
       {line ? <p role="status" className="muted entry-line entry-preview" data-testid={tid(`preview`)}>{line}</p> : null}
       {waits ? (
         <p id={`${base}-blocked`} role="status" className={`entry-line entry-blocked ${refused && blocked ? 'field-error' : 'muted'}`} data-testid={tid(`blocked`)}>

@@ -43,6 +43,11 @@ export interface CheckArgs {
   reversal: boolean;
   /** Step state the entity's own preparation recorded on the slot (a rank intent, the retired key). */
   state: Record<string, unknown>;
+  /**
+   * Owner 2026-12-30: one run of `read` per name, shared by the checks of all records of this entity in the change set, so a rule reads what it needs for all of them
+   * at once. For what is stored (and what the set leaves of it), never for a verdict on one record.
+   */
+  once<T>(name: string, read: () => Promise<T>): Promise<T>;
 }
 
 /** A document of the change set while it is being applied (API-143 reads the same shape). */
@@ -69,6 +74,8 @@ export interface WorkingSet {
   /** True while an undo is applied: its documents are rebuilt from the audit records, so a hook must not derive new changes (OWN-D62). */
   reversal: boolean;
   slotsOf(entity: string): WorkingSlot[];
+  /** Reads stored documents that `load` will ask for, in one call; the set does not change. */
+  prefetch(entity: string, ids: Iterable<string>): Promise<void>;
   /** Brings a stored document into the set as a cascade (its audit record is `cascade: true`); null when it does not exist. */
   load(entity: string, id: string): Promise<WorkingSlot | null>;
 }

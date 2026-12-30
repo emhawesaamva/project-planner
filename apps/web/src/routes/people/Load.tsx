@@ -18,7 +18,7 @@ import { usePrefs } from '../../shell/prefs.ts';
 import { parseRange } from '../roadmap/gantt.ts';
 import { Heatmap } from './Heatmap.tsx';
 import { UtilisationChart } from './UtilisationChart.tsx';
-import { barSummaries, cellKey, coveredRange, legendBands, panRange } from './load.ts';
+import { barSummaries, cellKey, chartCaption, coveredRange, leavesOut, legendBands, panRange } from './load.ts';
 import { useLoad, useProjectNames } from './queries.ts';
 import './load.css';
 
@@ -118,10 +118,11 @@ export function LoadPage() {
         </div>
         {data.rows.length === 0 ? emptyState : (
           <>
-            <UtilisationChart bars={bars} selected={selected} onSelect={setSelected} />
+            <UtilisationChart bars={bars} caption={chartCaption(load.data?.somePeople, leavesOut(data))} units={units} selected={selected} onSelect={setSelected} />
             <div className="load-legend">
               <Legend label="Load bands" items={legend} testId="load-legend" />
             </div>
+            {leavesOut(data) ? <p className="load-legend-note" data-testid="load-filter-note">The numbers are for the projects shown. The colours and the count of people over 110% are for all of each person&apos;s work.</p> : null}
             <Heatmap data={data} today={load.data?.today ?? null} highlight={selected} units={units}
               view={view} writer={writer} onPreview={onAllocation} leave={leave} saving={saving}
               preview={overlayOf(impact, view, cellKey)}

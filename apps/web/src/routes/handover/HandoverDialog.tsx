@@ -5,7 +5,7 @@
 import { useId, useMemo, useState } from 'react';
 import { usePeopleOptions } from '../../api/queries.ts';
 import { Button, Dialog, ErrorState, LoadingState } from '../../components/index.ts';
-import { WaitingLine, entryFailure, outcomeUnknown, staleAfterRefusal, useEntryWrite, useFormEdit } from '../../components/entry/index.ts';
+import { CutLine, WaitingLine, entryFailure, outcomeUnknown, staleAfterRefusal, useEntryWrite, useFormEdit } from '../../components/entry/index.ts';
 import type { EntryFailure } from '../../components/entry/index.ts';
 import { waitingText } from '../../components/entry/preview.ts';
 import { useDryRun } from '../../components/entry/usePreview.ts';
@@ -69,6 +69,7 @@ function HandoverForm({ projectId, leaver, source: live, people, onClose }: Form
           <ul className="handover-list" data-testid="project-handover-moves">
             {moveLines(plan, names).map((line) => <li key={line.key} data-testid={`project-handover-move-${line.key}`}>{line.text}</li>)}
           </ul>
+          <CutLine text={plan.cut} testId="project-handover-cut" />
           {stakeholder ? <p className="entry-dependents" data-testid="project-handover-stakeholder">{stakeholder}</p> : null}
           <h3 className="handover-heading">What it does to the plan</h3>
           <div role="status" className="handover-result" data-testid="project-handover-result" data-state={refused ? 'refused' : answer.state}>

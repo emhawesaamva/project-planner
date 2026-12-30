@@ -24,6 +24,9 @@ describe('OWN-D87 the End date of a project whose work is done', () => {
       const end = async (): Promise<Row> => (await ok(r.call('GET', `/plan/projects/${p.key}`), 200)).schedule as Row;
       expect((await end()).finish).toBe('2026-12-14'); // open: 7 days from Fri 12/4
       for (const task of tasks) await ok(r.call('POST', `/tasks/${task.id}/status`, { ifMatch: task.version, body: { status: 'done' } }), 200);
+      const last = tasks[1] as Row;
+      expect((await end()).finish).toBe('2026-12-04'); // owner 2026-12-30: the last open task finished today; cleared, no finish day is left
+      await ok(r.call('PATCH', `/tasks/${last.id}`, { ifMatch: (await ok(r.call('GET', `/tasks/${last.id}`), 200)).version, body: { actualFinish: null, reason: REASON } }), 200);
 
       for (const day of ['2026-12-04', '2026-12-05', '2027-01-20']) { // 7 days at 100% from Mon 11/23 = Thu 12/3 (11/26 and 11/27 are holidays, OWN-D99)
         at.day = day;

@@ -83,6 +83,7 @@ function refusalOf(list: readonly unknown[]): Response | null {
 }
 
 async function sendWebResponse(reply: FastifyReply, response: Response): Promise<FastifyReply> {
+  if (reply.sent) return reply; // answered already, as it took too long
   void reply.status(response.status);
   for (const [name, value] of response.headers) {
     if (!SKIPPED_RESPONSE_HEADERS.has(name.toLowerCase())) void reply.header(name, value);

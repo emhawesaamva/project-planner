@@ -1,5 +1,5 @@
 // OWN-D141: what a changed allocation does to one person's load, in words, from the server's preview (OWN-D123). Pure.
-import { loadSentence, viewSentences } from '../team/capacityForm.ts';
+import { OVER_WORDS, loadSentence, overChange, viewSentences } from '../team/capacityForm.ts';
 import type { LoadImpact, LoadView } from '../team/capacityForm.ts';
 
 type Impact = Pick<LoadImpact, 'changedCells' | 'overAllocatedBefore' | 'overAllocatedAfter'>;
@@ -8,10 +8,10 @@ type Impact = Pick<LoadImpact, 'changedCells' | 'overAllocatedBefore' | 'overAll
 export function ownLoadSentences(load: Impact, person: { id: string; name: string }): string[] {
   const own = load.changedCells.filter((cell) => cell.personId === person.id);
   const others = new Set(load.changedCells.filter((cell) => cell.personId !== person.id).map((cell) => cell.personId)).size;
-  const [before, after] = [load.overAllocatedBefore.includes(person.id), load.overAllocatedAfter.includes(person.id)];
+  const over = overChange(load, person.id);
   return [
     own.length === 0 ? `No load changes for ${person.name}` : loadSentence({ changedCells: own }),
-    ...(before && !after ? [`${person.name} is no longer over-allocated`] : !before && after ? [`${person.name} becomes over-allocated`] : []),
+    ...(over === null ? [] : [`${person.name} ${OVER_WORDS[over]}`]),
     ...(others === 0 ? [] : [`The load of ${others} other ${others === 1 ? 'person' : 'people'} changes too`]),
   ];
 }

@@ -14,6 +14,7 @@ import { WindowsSection } from './WindowsSection.tsx';
 import { ProjectsSection } from './ProjectsSection.tsx';
 import { TrashSection } from './TrashSection.tsx';
 import { SystemSection } from './SystemSection.tsx';
+import './settings.css';
 
 const CONTENT = { general: GeneralSection, goals: GoalsSection, groups: GroupsSection, events: WindowsSection, projects: ProjectsSection, trash: TrashSection, system: SystemSection } as const;
 

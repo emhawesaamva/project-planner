@@ -19,7 +19,7 @@ test('OWN-D163-AC-10 [e2e] an allocation cut from 100% to 30% under a later mile
   await page.getByTestId(cell).click();
   await page.getByTestId(`${cell}-input`).fill('30');
   const line = page.getByTestId(`${cell}-preview`);
-  await expect(line).toHaveText('Load changes: Avery, Jan to Feb 2027, most in Jan: 52.6% → 30%. No End date moves. The work ends 1/15/27 → 2/22/27, with 4 working days left before the End date moves.');
+  await expect(line).toHaveText('Load changes: Avery, Jan to Feb 2027, most in Jan: 53% → 30%. No End date moves. The work ends 1/15/27 → 2/22/27, with 4 working days left before the End date moves.');
   await expectNoSeriousViolations(page, 'the allocation editor with the end of the work');
   await page.setViewportSize({ width: 390, height: 844 });
   await line.scrollIntoViewIfNeeded(); // the page is laid out again: the row is further down

@@ -2,10 +2,9 @@
 // then Settings (OWN-D111): a fixed list. Every entry opens its route: a screen lane's page when its route file exists, otherwise the
 // placeholder page (R1S-D4).
 import { useLayoutEffect } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { NavLink } from 'react-router';
 import { Popover, usePopoverClose } from '../components/index.ts';
-import { readGoals, useSession } from '../api/queries.ts';
+import { useGoalOptions, useSession } from '../api/queries.ts';
 import { applyGoalColours } from '../styles/tokens.ts';
 import { canPlan } from '../routes/settings/settings.ts';
 import { setRail, usePrefs } from './prefs.ts';
@@ -63,11 +62,11 @@ function RailToggle() {
 }
 
 /**
- * OWN-D168 (UI-032): the colours chosen for the goals, for every screen. It only watches the goals a screen has read (each screen that draws a goal colour reads
- * them for the goal's place) and asks for nothing itself. Here because the rail is on every page.
+ * OWN-D168 (UI-032): the colours chosen for the goals, for every screen. Here because the rail is on every page. Owner 2026-12-30: it reads the goals itself. A
+ * query that is only watched is not read again after a write, so a colour just chosen in Settings stayed the default until a page that reads the goals was opened.
  */
 function useGoalColours(): void {
-  const { data } = useQuery({ queryKey: ['filter-options', 'goals'], queryFn: readGoals, enabled: false });
+  const { data } = useGoalOptions();
   useLayoutEffect(() => { if (data) applyGoalColours(data); }, [data]);
 }
 

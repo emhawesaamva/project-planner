@@ -247,6 +247,8 @@ test.describe('Duplicate', () => {
     await visit(page, entrySite, '/projects/fluent-old', 'project-ready');
     await page.getByTestId('project-button-duplicate').click();
     await expect(page.getByTestId('project-copyform-title')).toHaveValue('Fluent Old (copy)');
+    // owner 2026-12-30: said before the save
+    await expect(page.getByTestId('project-copyform-cut')).toHaveText('Hidden characters that cannot be saved are left out of the title of the project, the summary of the project, the name of task "Write it" and the description of task "Write it". Every character you can see stays.');
     await expect(page.getByTestId('project-copyform-save')).toBeEnabled();
     await page.getByTestId('project-copyform-save').click();
     await expect(page).toHaveURL(/\/projects\/fluent-old-copy$/);

@@ -213,6 +213,7 @@ test('OWN-D173-AC-09 [e2e] one record changed or deleted, and the answer lost: a
   const add = (path: string, body: Record<string, unknown>) => write<Doc>(request, entrySite, bearer, 'post', path, body);
   const project = await add('/projects', { key: 'lost-edit', title: 'Lost Edit', startDate: '2027-02-01', lifecycle: 'active' });
   const task = await add('/projects/lost-edit/tasks', { name: 'Edited', effortDays: 2 });
+  const quick = await add('/projects/lost-edit/tasks', { name: 'Quick' }); // no days: its status moves no End date
   for (const name of ['Order one', 'Order two']) await add('/goals', { name, outcome: '', color: '#2a6fdb', archived: false });
   const goal = (await read<Doc[]>(request, entrySite, bearer, '/goals')).at(-1) as Doc;
   const gone = await add('/projects', { key: 'lost-gone', title: 'Lost Gone' });
@@ -222,12 +223,13 @@ test('OWN-D173-AC-09 [e2e] one record changed or deleted, and the answer lost: a
   const press = (id: string) => () => page.getByTestId(id).click();
   const type = (id: string, text: string) => async () => { await page.getByTestId(id).press('Enter'); await page.getByTestId(`${id}-input`).fill(text); }; // the title is opened by its heading or by the keyboard
   const enter = (id: string) => () => page.getByTestId(`${id}-input`).press('Enter');
-  const done = async () => { await page.getByTestId(`project-task-status-${task.id}`).click(); await page.getByTestId(`project-task-status-${task.id}-option-done`).click(); };
+  const done = (id: string) => async () => { await page.getByTestId(`project-task-status-${id}`).click(); await page.getByTestId(`project-task-status-${id}-option-done`).click(); };
   const [plan, general] = [['/projects/lost-edit', 'project-ready'], ['/settings/general', 'settings-ready']] as const;
   const cases: { what: string; at: readonly [string, string]; method: string; path: string; open?: () => Promise<void>; send: () => Promise<void>; error: string; toast: string; reread?: boolean }[] = [
     { what: 'dialog', at: plan, method: 'PATCH', path: `/tasks/${task.id}`, open: async () => { await press(`project-task-edit-${task.id}`)(); await page.getByTestId(`${taskform}-name`).fill('Edited once'); }, send: press(`${taskform}-save`), error: `${taskform}-error`, toast: 'Task "Edited once" saved.', reread: true },
     { what: 'field', at: plan, method: 'PATCH', path: `/projects/${project.id}`, open: type(title, 'Lost Edit Once'), send: enter(title), error: `${title}-error`, toast: 'Title saved.' },
-    { what: 'status', at: plan, method: 'POST', path: `/tasks/${task.id}/status`, send: done, error: 'project-tasks-status-error', toast: 'Edited once' },
+    { what: 'status', at: plan, method: 'POST', path: `/tasks/${quick.id}/status`, send: done(quick.id), error: 'project-tasks-status-error', toast: 'Quick' },
+    { what: 'status that moves the End date', at: plan, method: 'POST', path: `/tasks/${task.id}/status`, open: done(task.id), send: press('project-taskstatus-save'), error: 'project-taskstatus-error', toast: 'Edited once' }, // owner 2026-12-30: the dialog
     { what: 'delete', at: plan, method: 'DELETE', path: `/tasks/${task.id}`, open: press(`project-task-delete-${task.id}`), send: press(`${removal}-confirm`), error: `${removal}-error`, toast: 'Task "Edited once" deleted.', reread: true },
     { what: 'setting', at: general, method: 'PATCH', path: '/settings', open: type(name, 'Lost Installation'), send: enter(name), error: `${name}-error`, toast: 'Lost Installation' },
     { what: 'order', at: ['/settings/goals', 'settings-ready'], method: 'POST', path: '/goals/reorder', open: type(order, '1'), send: enter(order), error: `${order}-error`, toast: 'Order of Order' },
@@ -325,7 +327,8 @@ test('OWN-D173-AC-09 [e2e] a Restore whose answer was lost and that was undone s
   expect(await found()).toBe(404);
   const reread = page.waitForResponse((response) => response.url().includes('/api/v1/projects?') && response.url().includes('includeDeleted'));
   await lookForChanges(page);
-  await reread;
+  await (await reread).finished();
+  await page.evaluate('new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)))'); // the answer is in, the list has still to be drawn from it
   await button.click();
   await expect(page.getByTestId('toast-settings')).toContainText('Project "Lost Back" restored.');
   expect(await found()).toBe(200);

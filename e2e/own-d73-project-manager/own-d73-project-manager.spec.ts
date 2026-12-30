@@ -52,7 +52,7 @@ test.describe('A project manager (OWN-D73)', () => {
     await expect(page.getByTestId('load-over-2027-01')).toHaveAttribute('data-count', '1');
     // the breakdown keeps the figures
     await cell(morgan, '2027-01').click();
-    await expect(page.getByTestId('load-popover-allocated')).toHaveText('160.0% of their capacity');
+    await expect(page.getByTestId('load-popover-allocated')).toHaveText('160% of their available working days');
     await page.keyboard.press('Escape');
     await expectNoSeriousViolations(page, 'People with a project manager');
 

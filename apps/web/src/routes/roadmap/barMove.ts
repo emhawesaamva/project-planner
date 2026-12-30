@@ -11,6 +11,7 @@ import type { PreviewData, PreviewOp } from '../../components/entry/preview.ts';
 import type { ShiftItems, ShiftMilestone } from '../fluent/shift.ts';
 import type { SideEffect } from '../project/startCarry.ts';
 import { loadSentence } from '../project/statusInfo.ts';
+import { OVER_WORDS, overChange } from '../team/capacityForm.ts';
 import { barGeometry } from './gantt.ts';
 import type { BarGeometry, ChartRange, RoadmapProject, Zoom } from './gantt.ts';
 
@@ -91,11 +92,15 @@ export function moveLines(preview: MovePreview, projectId: string, operations: r
   if (!preview.valid || preview.impact === null) return [];
   const { load } = preview.impact;
   const named = ownMilestones(operations); // an event's milestones are in the change set by name, so they are not among the side effects
-  const over = load.overAllocatedAfter.filter((id) => !load.overAllocatedBefore.includes(id)).map((id) => load.changedCells.find((cell) => cell.personId === id)?.name).filter((name): name is string => name !== undefined);
+  const over = load.overAllocatedAfter.flatMap((id) => {
+    const change = overChange(load, id);
+    const name = load.changedCells.find((cell) => cell.personId === id)?.name;
+    return name === undefined || change === null || change === 'fewer' ? [] : [`${name} ${OVER_WORDS[change]}.`];
+  });
   return [...new Set([
     previewText(preview as Parameters<typeof previewText>[0], projectId),
     ...(named > 0 ? [`${count(named, 'milestone')} ${named === 1 ? 'moves' : 'move'} with it.`] : []),
-    ...over.map((name) => `${name} becomes over-allocated.`),
+    ...over,
     loadSentence(load.changedCells),
     ...preview.warnings.map((warning) => serverText(warning.message)),
   ])];

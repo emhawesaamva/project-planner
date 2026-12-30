@@ -115,7 +115,7 @@ export function createTasksService(deps: { db: Db; changes: ChangeService }): Ta
       if (body.upsertExternalRefs !== undefined) data.externalRefs = upsertRefs((doc.externalRefs as never) ?? [], body.upsertExternalRefs);
       const reason = body.reason ?? taskStatusReason(String(doc.name), body.status);
       const result = await changes.apply({ ...ctx, reasonExempt: true }, { operations: [{ op: 'update', entity: 'tasks', id: doc._id, expectedVersion: ifMatch, data }], reason });
-      return written(ctx, doc._id, result); // OWN-D86: nothing is defaulted (done with no date sent records none)
+      return written(ctx, doc._id, result); // OWN-D86: done with no date sent records none, but for the project's last open task (`finishOfLastTask`)
     },
     async reorder(ctx, projectRef, taskIds, reason) {
       authorize(ctx.actor, 'tasks.reorder');

@@ -57,7 +57,7 @@ async function main(): Promise<void> {
     }
     out.push('');
     const months = (l.months as { label: string }[]).map((m) => m.label);
-    out.push(`Load (percent of each person's available time; "!" = over 110%)`);
+    out.push(`Load (percent of each person's available working days; "!" = over 110%)`);
     out.push(pad('Person', 16) + months.map((label) => pad(label, 9)).join(''));
     for (const row of l.rows as { name: string; allocated: number[]; over: boolean[] }[]) {
       out.push(pad(row.name, 16) + row.allocated.map((value, i) => pad(`${pct(value)}${row.over[i] ? '!' : ''}`, 9)).join(''));

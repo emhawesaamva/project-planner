@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { validateCapacity } from '@pp/engine/internal';
 import { ApiError } from '../../api/errors.ts';
-import { DAY_TAKEN, PERCENT_DECIMALS, PERCENT_RANGE, START_TAKEN, capacityOperation, lineErrors, linesChanged, linesOf, loadSentence, overlayOf, parseCapacity, rowsOf, sortLines, viewSentences } from './capacityForm.ts';
+import { DAY_TAKEN, PERCENT_DECIMALS, PERCENT_RANGE, START_TAKEN, capacityCut, capacityOperation, lineErrors, linesChanged, linesOf, loadSentence, overlayOf, parseCapacity, rowsOf, sortLines, viewSentences } from './capacityForm.ts';
 import type { CapacityLine, CellChange } from './capacityForm.ts';
 import { EMPTY_PERSON, PERSON_KINDS, personBody, personFailure, personInUse, personOperation, personPatch, personSentences, personValues, validatePerson } from './personForm.ts';
 import { labelOf } from '../../components/index.ts';
@@ -24,6 +24,16 @@ describe('Capacity dialog (OWN-D132)', () => {
     const lines = linesOf(stored);
     expect(linesChanged(lines, lines, stored, TODAY)).toBe(false);
     expect(rowsOf([...lines, line('new1', '3/1/27', '60', 'typed\u0085x')], TODAY, lines)).toEqual([{ from: null, percent: 80, note: 'agreed' }, { from: '2027-03-01', percent: 60, note: 'typed\u0085x' }]);
+    // owner 2026-12-30: and the dialog says so, once there is something to save
+    const said = (rows: CapacityLine[]) => capacityCut(rows, TODAY, lines, stored);
+    const more = line('new1', '3/1/27', '60');
+    expect(said(lines)).toBeNull();
+    expect(said([...lines, more])).toBe('Hidden characters that cannot be saved are left out of the note of the row from the start. Every character you can see stays.');
+    expect(said([line('row0', '2/1/27', '80', 'agreed\u0085')])).toContain('the note of the row from 2/1/27.');
+    expect(said([line('row0', '', '80', 'agreed again'), more])).toBeNull(); // typed anew
+    expect(said([line('row0', '', '80', 'agreed \u202eagain'), more])).toContain('the note of the row from the start.'); // typed, and the server takes it out of a line
+    expect(said([line('row0', '', '80', 'agreed\u0085again'), more])).toBeNull(); // typed, and refused with a message
+    expect(said([more])).toBeNull(); // the row is deleted
   });
 
   it('opens a stored history in date order and reads it back unchanged, a row with no percentage included', () => {
@@ -58,7 +68,9 @@ describe('Capacity dialog (OWN-D132)', () => {
   it('names the load cells that change, six at most, and one decimal where the whole figures are the same', () => {
     expect(loadSentence({ changedCells: [change('Avery', '2027-02', 46.99, 50), change('Blake', '2027-02', 18.8, 19.1)] })).toBe('Load: Avery Feb 27 47% → 50%, Blake Feb 27 18.8% → 19.1%');
     expect(loadSentence({ changedCells: Array.from({ length: 8 }, (_, i) => change('Avery', `2027-0${i + 1}`, 0, 10)) })).toMatch(/Jun 27 0% → 10% and 2 more$/);
+    expect(loadSentence({ changedCells: [change('Avery', '2027-02', 45.06, 45.12)] })).toBe('Load: Avery Feb 27 45.06% → 45.12%'); // owner 2026-12-30
     expect(loadSentence({ changedCells: [] })).toBe('No load changes');
+    expect(loadSentence({ changedCells: [{ ...change('Avery', '2027-02', 52.63, 110.3), overAfter: true }] })).toBe('Load: Avery Feb 27 53% → 110.3%'); // owner 2026-12-30: as in every dialog
   });
 
   it('shows the new figures in the table only where they are the figures of the table, and says when they are not', () => {
@@ -91,6 +103,12 @@ describe('Person dialogs (OWN-D132)', () => {
   it('says the projects that lose the person before the load', () => {
     const warnings = [{ code: 'person.inactive_assigned', severity: 'warning' as const, message: 'Avery is allocated on 1 plan project (Alpha).' }, { code: 'other', severity: 'warning' as const, message: 'Not said.' }];
     expect(personSentences({ warnings, impact: { load: { months: [], changedCells: [], overAllocatedBefore: [], overAllocatedAfter: [] } } })).toEqual(['Avery is allocated on 1 plan project (Alpha)', 'No load changes']);
+    // owner 2026-12-30: made a project manager, or no longer one: the figures stay and the months in which the person is flagged are named
+    const flagged = (ym: string, overBefore: boolean) => ({ rowKey: 'a', personId: 'a', name: 'Avery', ym, before: 120, after: 120, delta: 0, bandBefore: 'heavy' as const, bandAfter: 'light' as const, overBefore, overAfter: !overBefore, availableDaysAfter: 20 });
+    const said = (...changedCells: ReturnType<typeof flagged>[]) => personSentences({ warnings: [], impact: { load: { months: [], changedCells, overAllocatedBefore: [], overAllocatedAfter: [] } } });
+    expect(said(flagged('2027-01', true), flagged('2027-02', true))).toEqual(['Avery is no longer over-allocated in Jan 27, Feb 27']);
+    expect(said(flagged('2027-01', false))).toEqual(['Avery becomes over-allocated in Jan 27']);
+    expect(said(flagged('2027-01', true), { ...flagged('2027-02', true), after: 60 })).toEqual(['Load: Avery Feb 27 120% → 60%', 'Avery is no longer over-allocated in Jan 27']);
   });
   it('says a taken name at the name, a conflict with what to do next, and a person in use in plain words', () => {
     const refused = (status: number, code: string, detail = '') => new ApiError(status, { code, detail } as never, null, null);

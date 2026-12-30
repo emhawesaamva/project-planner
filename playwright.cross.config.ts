@@ -16,6 +16,7 @@ export const SMOKE = [
   'e2e/r3-whatif/whatif.spec.ts', // What if: hold, apply, undo, discard
   'e2e/own-d173-filter/filter.spec.ts', // the text filter beside a pressed pointer, a drag, a link and an edit that is not saved (OWN-D173), in full
   'e2e/p13-nav/*.spec.ts', // search and quick add
+  'e2e/own-lazy-pages/lazy-pages.spec.ts', // the file of a page that is gone after a deploy (owner 2026-12-30): each browser keeps a failed import its own way
   'e2e/p09-paste/paste.spec.ts', // R4-PASTE (OWN-D153): paste tasks from text, in full
   'e2e/p09-handover/handover.spec.ts', // R4-HANDOVER (OWN-D156): the hand-over on one project, in full
   'e2e/p09-split/split.spec.ts', // R4-SPLIT (OWN-D157): split a project in two, in full

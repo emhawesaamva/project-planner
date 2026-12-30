@@ -1,18 +1,19 @@
-// BR-LOAD-1..14 (Y12): monthly allocation per person and the team's work in days. A cell is the percentage of the person's available
-// time their allocations claim in the month; nothing divides by availability. Pure: `today` is an argument (BR-GEN-1a).
+// BR-LOAD-1..14 (Y12): monthly allocation per person and the team's work in days. A cell is what the person's allocations
+// claim on average over the working days of the month on which they are available (owner 2026-12-30, was: over every working day of the month): a day with
+// capacity 0 is no day of theirs, and any other capacity counts as a whole day, so nothing is weighted by capacity. Pure: `today` is an argument (BR-GEN-1a).
 import type { PlanDate } from './dates.ts';
 import { sortCapacity } from './capacity.ts';
 import { computeSchedules, effectivePeriod } from './finish.ts';
 import { startDateOrder } from './projects.ts';
-import { computeWindow } from './window.ts';
-import type { Month } from './window.ts';
+import { computeWindow, windowOfMonths } from './window.ts';
+import type { Month, Window } from './window.ts';
 import { fiscalQuarters } from './fiscal.ts';
 import type { FiscalQuarter } from './fiscal.ts';
 import { weekdays, weekdaysInMonth } from './weekdays.ts';
 import { percent1Text } from './rounding.ts';
 import { byOrderThenId, countsForNothing, isLive, isStakeholder, viewKeeper } from './calc-types.ts';
 import type { CalcAssignment, CalcProject, Id, PlanPerson, PlanCalcSnapshot, ProjectSchedule, ScheduleMap, ViewLike } from './calc-types.ts';
-import { dayNumber } from './dates.ts';
+import { dayNumber, monthIndex } from './dates.ts';
 import { isWorkingDayNumber } from './weekdays.ts';
 import { inWait, waitIntervals } from './waits.ts';
 
@@ -22,6 +23,8 @@ export type PersonKind = 'team' | 'stakeholder' | 'consultant' | 'placeholder' |
 export interface LoadOptions {
   fromMonth?: string;
   toMonth?: string;
+  /** The months to read, of any length (`loadWindow`); it wins over `fromMonth` and `toMonth`, which hold 36 months at most. */
+  window?: Window;
   /** Accepted and echoed, no effect: allocations are single values (BR-LOAD-2). */
   variant?: 'low' | 'mid' | 'high';
   /** A display filter on the person rows only (canon C14.19); the team totals ignore it. */
@@ -43,7 +46,11 @@ export interface LoadRow {
 }
 export interface LoadContribution {
   projectId: Id | null; key: Id; monthIndex: number; assignmentId: Id | null; allocationPercent: number | null; activeDays: number | null;
-  weekdays: number; allocated: number; workDays: number; restricted: boolean;
+  /** The working days of the month. */
+  weekdays: number;
+  /** Owner 2026-12-30: those on which the person is available (capacity above 0): what `allocated` is divided by. */
+  availableWeekdays: number;
+  allocated: number; workDays: number; restricted: boolean;
   /**
    * The project has no End date. Unscheduled (no size, no start or no allocation; OWN-D97, was UC-14): it adds no load, and `activeDays`, `allocated` and
    * `workDays` are 0. Beyond the horizon: the allocation is counted with no end.
@@ -51,7 +58,11 @@ export interface LoadContribution {
   noSchedule: boolean;
 }
 /** OWN-D25: the working days of one month on which one assignment claims nothing because a wait of its project covers them (only where the assignment would otherwise be active). */
-export interface LoadPause { projectId: Id; key: Id; monthIndex: number; assignmentId: Id | null; pausedDays: number }
+export interface LoadPause { projectId: Id; key: Id; monthIndex: number; assignmentId: Id | null; pausedDays: number;
+  /** Owner 2026-12-30: how many of `pausedDays` come after the last day of the project's work, outside a wait (left out when there is none): the work is done, not paused. */
+  doneDays?: number;
+  /** Owner 2026-12-30: how many of `pausedDays` are days on which the person is not available, whatever the project does then (left out when there is none); none of them is in `doneDays`. */
+  awayDays?: number }
 export interface LoadResult {
   months: Month[]; variant: 'low' | 'mid' | 'high'; rows: LoadRow[]; team: number[]; teamAvailableDays: number[];
   quarters: FiscalQuarter[]; teamQ: number[]; contributions: LoadContribution[]; pauses: LoadPause[]; overAllocated: Id[]; unownedProjectIds: Id[]; // OWN-D51: no missingCapacity list (an unset capacity counts 100 %)
@@ -75,7 +86,8 @@ export function loadBand(r: number, loadBands: readonly number[]): LoadBand {
 }
 
 /** BR-LOAD-10 (OWN-D74: over 110 %, was over 100 %): the one over-allocation literal, unrounded, never derived from `settings.loadBands`. */
-export const isOverAllocated = (allocated: number): boolean => allocated > 110.05;
+export const OVER_LIMIT = 110.05;
+export const isOverAllocated = (allocated: number): boolean => allocated > OVER_LIMIT;
 
 interface Availability { percentOn(day: number): number | null; changesIn(start: number, end: number): { from: PlanDate; percent: number | null }[] }
 function availabilityOf(person: Pick<PlanPerson, 'capacity'> | undefined): Availability {
@@ -94,10 +106,56 @@ function availabilityOf(person: Pick<PlanPerson, 'capacity'> | undefined): Avail
 
 const cellText = (allocated: number, assigned: boolean): string => (allocated >= 0.05 ? percent1Text(allocated) : assigned ? '' : '—');
 
+/** The working days of a month on which someone is available. */
+export function daysPresent(month: Pick<Month, 'start' | 'end'>, available: (day: number) => boolean): number {
+  let days = 0;
+  for (let d = dayNumber(month.start), last = dayNumber(month.end); d <= last; d += 1) if (isWorkingDayNumber(d) && available(d)) days += 1;
+  return days;
+}
+
+/** Work with no End date is claimed with no end: the checks follow it for the five years of the End date's own walk (`WALK_HORIZON`). */
+const HORIZON_MONTHS = 60;
+
+/**
+ * Owner 2026-12-30: the months the checks read (schedule notes, plan health, the preview of a change): from the month of `today` to the last one in which anyone has
+ * load, and never fewer than the default window. They read the default window only, so an overload after it was not said.
+ */
+export function loadWindow(snapshot: PlanCalcSnapshot, today: PlanDate, schedules: ScheduleMap = computeSchedules(snapshot, today)): Window {
+  const first = monthIndex(today);
+  let last = first + snapshot.settings.windowMonths - 1;
+  const people = new Map(snapshot.people.map((person) => [person.id, person]));
+  const loading = new Set(snapshot.assignments.filter((a) => a.personId !== null && (a.allocationPercent ?? 0) > 0 && people.has(a.personId) && !countsForNothing(people.get(a.personId))).map((a) => a.projectId));
+  for (const project of snapshot.projects) {
+    const schedule = schedules[project.id];
+    if (schedule === undefined || !isLive(project) || project.lifecycle === 'paused' || !loading.has(project.id)) continue;
+    if (project.type !== 'event' && schedule.state === 'beyond-horizon') last = Math.max(last, monthIndex(schedule.anchor ?? today) + HORIZON_MONTHS);
+    else {
+      // the last day of the work, not the End date: a milestone or a wait that holds the End date carries no load (OWN-D38)
+      const end = project.type === 'event' ? (effectivePeriod(project, schedule)?.to ?? null) : schedule.state === 'scheduled' ? schedule.effortFinish : null;
+      if (end !== null) last = Math.max(last, monthIndex(end));
+    }
+  }
+  return windowOfMonths(first, last - first + 1);
+}
+/** The later of two windows that start in the same month. */
+export const longerWindow = (a: Window, b: Window): Window => (a.months.length >= b.months.length ? a : b);
+
+/** The months of an over-allocation as its note names them: one by one up to twelve; more of them with each run of months in a row as "Jan 27 to Dec 31". */
+export function monthsText(months: readonly Pick<Month, 'index' | 'label'>[]): string {
+  if (months.length <= 12) return months.map((m) => m.label).join(', ');
+  const runs: { from: Pick<Month, 'index' | 'label'>; to: Pick<Month, 'index' | 'label'> }[] = [];
+  for (const month of months) {
+    const run = runs[runs.length - 1];
+    if (run !== undefined && run.to.index === month.index - 1) run.to = month;
+    else runs.push({ from: month, to: month });
+  }
+  return runs.map(({ from, to }) => (from === to ? from.label : `${from.label} to ${to.label}`)).join(', ');
+}
+
 /** BR-LOAD-1..14. */
 export function computeLoad(snapshot: PlanCalcSnapshot, today: PlanDate, opts: LoadOptions = {}): LoadResult {
   const schedules = opts.schedules ?? computeSchedules(snapshot, today);
-  const window = computeWindow(today, snapshot.settings, opts);
+  const window = opts.window ?? computeWindow(today, snapshot.settings, opts);
   const months = window.months;
   const live = snapshot.projects.filter(isLive);
   const byId = new Map(live.map((project) => [project.id, project]));
@@ -128,6 +186,11 @@ export function computeLoad(snapshot: PlanCalcSnapshot, today: PlanDate, opts: L
 
   const availability = new Map(personIds.map((id) => [id, availabilityOf(peopleById.get(id))]));
   const monthWeekdays = months.map((m) => weekdaysInMonth(m.index));
+  // Owner 2026-12-30: what each cell is divided by. Leave, a late start and an early departure take their days out, so they no longer hide an overload
+  const present = new Map(personIds.map((id) => {
+    const own = availability.get(id) as Availability;
+    return [id, months.map((m) => daysPresent(m, (d) => own.percentOn(d) !== 0))];
+  }));
 
   interface Cell { allocated: number; workDays: number }
   const cells = new Map<Id, Cell[]>(personIds.map((id) => [id, months.map(() => ({ allocated: 0, workDays: 0 }))]));
@@ -186,11 +249,14 @@ export function computeLoad(snapshot: PlanCalcSnapshot, today: PlanDate, opts: L
       }
     }
     const paused = (d: number): boolean => inWait(pause, d) || (stop !== null && d > stop);
+    const done = (d: number): boolean => stop !== null && d > stop && !inWait(pause, d);
     const part = (d: number): number => (stop !== null && d === stop ? lastDayPart : 1);
     // OWN-D49 (end-to-end F-06): a scheduled work project's load starts today (the start, when later, is already the period's start). The remaining work is
     // counted from today, so the earlier days of the current month carry nothing; before, they kept the allocation on top of the remaining work. Today, not
     // the schedule's anchor: the anchor skips a wait that covers today, and those wait days must still be reported as paused.
-    const loadFrom = project.type !== 'event' && schedule.state === 'scheduled' ? today : null;
+    // Owner 2026-12-29 (the load audit): the same for a project whose work has no End date (beyond the horizon). Its work is counted from today as well, and
+    // it kept the allocation on the days already gone, in this month and in every earlier month shown, where a project with an End date has none.
+    const loadFrom = project.type !== 'event' && schedule.state !== 'unscheduled' ? today : null;
     for (const assignment of assignmentsOf.get(project.id) ?? []) {
       const personId = assignment.personId;
       if (personId === null || !loadSet.has(personId)) continue;
@@ -210,21 +276,23 @@ export function computeLoad(snapshot: PlanCalcSnapshot, today: PlanDate, opts: L
         if (lo > hi) continue;
         if (unscheduled) {
           // OWN-D97: listed with zeros, so the breakdown can say why it counts nothing; a hidden project adds no empty restricted line
-          if (!isHidden && passes) contributions.push({ projectId: project.id, key: personId, monthIndex: m.index, assignmentId: assignment.id, allocationPercent: assignment.allocationPercent, activeDays: 0, weekdays: monthWeekdays[i] as number, allocated: 0, workDays: 0, restricted: false, noSchedule });
+          if (!isHidden && passes) contributions.push({ projectId: project.id, key: personId, monthIndex: m.index, assignmentId: assignment.id, allocationPercent: assignment.allocationPercent, activeDays: 0, weekdays: monthWeekdays[i] as number, availableWeekdays: (present.get(personId) as number[])[i] as number, allocated: 0, workDays: 0, restricted: false, noSchedule });
           continue;
         }
         const calendarDays = weekdays(lo, hi);
         let pausedDays = 0;
+        let doneDays = 0;
+        let awayDays = 0;
         let partial = 0; // the unused part of the last working day (OWN-D38)
         {
           for (let d = dayNumber(lo), last = dayNumber(hi); d <= last; d += 1) {
             if (!isWorkingDayNumber(d)) continue;
-            if (idle(d)) pausedDays += 1;
+            if (idle(d)) { pausedDays += 1; if (person.percentOn(d) === 0) awayDays += 1; else if (done(d)) doneDays += 1; }
             else partial += 1 - part(d);
           }
         }
         const activeDays = calendarDays - pausedDays;
-        if (pausedDays > 0 && !isHidden && passes) pauses.push({ projectId: project.id, key: personId, monthIndex: m.index, assignmentId: assignment.id, pausedDays });
+        if (pausedDays > 0 && !isHidden && passes) pauses.push({ projectId: project.id, key: personId, monthIndex: m.index, assignmentId: assignment.id, pausedDays, ...(doneDays > 0 ? { doneDays } : {}), ...(awayDays > 0 ? { awayDays } : {}) });
         if (activeDays <= 0) continue;
         const share = assignment.allocationPercent / 100;
         let work = 0;
@@ -232,7 +300,7 @@ export function computeLoad(snapshot: PlanCalcSnapshot, today: PlanDate, opts: L
           if (!isWorkingDayNumber(d) || idle(d)) continue;
           work += part(d) * share * ((person.percentOn(d) ?? 100) / 100);
         }
-        const allocated = (assignment.allocationPercent * (activeDays - partial)) / (monthWeekdays[i] as number);
+        const allocated = (assignment.allocationPercent * (activeDays - partial)) / ((present.get(personId) as number[])[i] as number); // `activeDays` are days they are available
         if (isHidden) {
           // BR-GEN-11: hidden allocation is counted, not dropped, in one merged contribution per (person, month)
           if (!passes) continue;
@@ -246,7 +314,7 @@ export function computeLoad(snapshot: PlanCalcSnapshot, today: PlanDate, opts: L
         const cell = (cells.get(personId) as Cell[])[i] as Cell;
         cell.allocated += allocated;
         cell.workDays += work;
-        contributions.push({ projectId: project.id, key: personId, monthIndex: m.index, assignmentId: assignment.id, allocationPercent: assignment.allocationPercent, activeDays, weekdays: monthWeekdays[i] as number, allocated, workDays: work, restricted: false, noSchedule });
+        contributions.push({ projectId: project.id, key: personId, monthIndex: m.index, assignmentId: assignment.id, allocationPercent: assignment.allocationPercent, activeDays, weekdays: monthWeekdays[i] as number, availableWeekdays: (present.get(personId) as number[])[i] as number, allocated, workDays: work, restricted: false, noSchedule });
       }
     }
   }
@@ -258,7 +326,7 @@ export function computeLoad(snapshot: PlanCalcSnapshot, today: PlanDate, opts: L
       const cell = (cells.get(id) as Cell[])[i] as Cell;
       cell.allocated += merged.allocated;
       cell.workDays += merged.workDays;
-      contributions.push({ projectId: null, key: id, monthIndex: (months[i] as Month).index, assignmentId: null, allocationPercent: null, activeDays: null, weekdays: monthWeekdays[i] as number, allocated: merged.allocated, workDays: merged.workDays, restricted: true, noSchedule: false });
+      contributions.push({ projectId: null, key: id, monthIndex: (months[i] as Month).index, assignmentId: null, allocationPercent: null, activeDays: null, weekdays: monthWeekdays[i] as number, availableWeekdays: (present.get(id) as number[])[i] as number, allocated: merged.allocated, workDays: merged.workDays, restricted: true, noSchedule: false });
     }
   }
 

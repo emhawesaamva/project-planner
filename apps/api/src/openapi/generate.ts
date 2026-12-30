@@ -50,7 +50,7 @@ const AREA_DESCRIPTIONS: Readonly<Record<Area, string>> = {
 const STATUS_PHRASES: Readonly<Record<number, string>> = {
   400: 'Bad request', 401: 'Authentication required', 403: 'Forbidden', 404: 'Not found', 405: 'Method not allowed',
   308: 'Permanent redirect', 406: 'Not acceptable', 409: 'Conflict', 413: 'Payload too large', 414: 'URI too long', 415: 'Unsupported media type',
-  422: 'Validation failed', 428: 'Precondition required', 429: 'Too many requests', 500: 'Internal error', 503: 'Service unavailable',
+  422: 'Validation failed', 428: 'Precondition required', 429: 'Too many requests', 500: 'Internal error', 503: 'Service unavailable', 504: 'Took too long',
 };
 
 const INFO_DESCRIPTION = [

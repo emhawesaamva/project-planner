@@ -25,6 +25,7 @@ export { endDateSentence, previewText, previewSentences, NO_END_MOVE } from './p
 export type { PreviewOp, PreviewData } from './preview.ts';
 export type { PreviewAnswer } from './usePreview.ts';
 export { htmlToMarkdown } from './htmlToMarkdown.ts';
+export { CutLine } from './CutLine.tsx';
 export { WaitingLine } from './WaitingLine.tsx';
 export { UnsavedGuard, ShellUnsavedGuard } from './UnsavedGuard.tsx';
 export { leaveEdit } from './dirty.ts';

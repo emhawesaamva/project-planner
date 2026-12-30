@@ -57,6 +57,8 @@ test.describe('Waits: the End date before the save (OWN-D177)', () => {
     await expect(field(page, 'preview')).toHaveCount(0);
     await field(page, 'days').fill('2'); // it ended on 12/2, before today
     await expect(field(page, 'preview')).toHaveText('End date 12/31/26 → 12/21/26.');
+    await expect(field(page, 'endrow')).toContainText('Wait ends: '); // owner 2026-12-30: "End date" is the project's only
+    await expect(field(page, 'endrow')).not.toContainText('End date');
     expect(sent.map((operation) => operation.data)).toEqual([{ days: 2 }]);
     await field(page, 'days').fill('');
     await expect(field(page, 'preview')).toHaveCount(0); // nothing is said of a form that cannot be saved

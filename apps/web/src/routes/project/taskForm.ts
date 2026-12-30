@@ -1,8 +1,9 @@
 // R2-PAGE step 4: the add / edit / delete form of a plan task, after `waitForm.ts`. Pure logic only (no React, no I/O). A task has a name, days
 // of work, a milestone of this project and a description; it has no owner, no planned dates and no partial completion (who does it, and when, is in Jira). A done task may
-// carry the day it finished (OWN-D86): entered here, never set by marking the task done.
-import { copyOfStored } from '@pp/schema/sent-text';
+// carry the day it finished (OWN-D86): entered here; marking the last open task done records today (owner 2026-12-30, the server's rule).
+import { copyOfStored, membersCut } from '@pp/schema/sent-text';
 import { toDisplayHours } from '@pp/engine';
+import { cutLine } from '../../components/entry/cutLine.ts';
 import { conflictInDialog, entryFailure } from '../../components/entry/failure.ts';
 import type { EntryFailure } from '../../components/entry/failure.ts';
 import type { DateContext } from '../../components/entry/dateInput.ts';
@@ -64,10 +65,19 @@ export function readJiraKeys(text: string, stored: readonly ExternalRef[] = []):
  * The whole list as it is sent (a PATCH replaces it): the keys of the field, then every reference the field does not show. `now` is the task as last
  * read: a key it still holds keeps its address and note, a new one has neither.
  */
-const refsOf = (keys: readonly string[], now: readonly ExternalRef[]): NonNullable<TaskBody['externalRefs']> => [
+const storedRefs = (keys: readonly string[], now: readonly ExternalRef[]): NonNullable<TaskBody['externalRefs']> => [
   ...keys.map((key) => now.find((ref) => inField(ref) && sameKey(ref.key, key)) ?? { system: 'jira', key, url: null }),
   ...now.filter((ref) => !inField(ref)),
-].map((ref) => copyOfStored({ system: ref.system, key: ref.key, url: ref.url ?? null, note: ('note' in ref ? ref.note : null) ?? null })); // OWN-D176: a stored note goes along unseen
+].map((ref) => ({ system: ref.system, key: ref.key, url: ref.url ?? null, note: ('note' in ref ? ref.note : null) ?? null }));
+const refsOf = (keys: readonly string[], now: readonly ExternalRef[]): NonNullable<TaskBody['externalRefs']> => storedRefs(keys, now).map((ref) => copyOfStored(ref)); // OWN-D176: a stored note goes along unseen
+
+const REF_MEMBER: Readonly<Record<string, string>> = { note: 'note on', url: 'address of', key: 'key', system: 'system of' };
+/** Owner 2026-12-30: said when a reference that is sent with the list loses characters, which nobody sees in the form; null while the keys are as they were. */
+export function taskCut(stored: Stored, values: TaskValues, now: Stored = stored): string | null {
+  const keys = readJiraKeys(values.externalRefs, stored.externalRefs);
+  if (!keys.ok || keys.value.join(', ') === jiraKeysText(stored.externalRefs)) return null;
+  return cutLine(storedRefs(keys.value, now.externalRefs).flatMap((ref) => membersCut(ref).map((member) => `the ${REF_MEMBER[member] ?? 'text of'} ${copyOfStored(ref.key, true)}`)));
+}
 
 /** UI-040: `2`, `2d`, `1.5`, `16h` (16 ÷ 7.5 = 2.133 days); `90m` is refused; empty is unsized. */
 export const readDays = (text: string, units: UnitContext): NumberParse => parseDaysInput(text, { label: 'Days', hoursPerDay: units.hoursPerDay, units: units.units, max: TASK_DAYS_MAX });

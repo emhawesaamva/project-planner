@@ -76,9 +76,12 @@ export function createOwnSaves(): OwnSaves {
  */
 export const addOnce = <T>(place: string, body: unknown, send: (header: { 'Idempotency-Key': string }) => Promise<T>): Promise<T> => once(`${place}\n${JSON.stringify(body)}`, undefined, ({ key }) => send({ 'Idempotency-Key': key }));
 
+/** What `changeOnce` knows one change by: `isUnsettled` of it says whether that change was sent and its answer is still missing. */
+export const changeKey = (call: string, record: { version: number }, body: unknown): string => `${call}\n${ifMatch(record)}\n${JSON.stringify(body ?? null)}`;
+
 /**
  * OWN-D173: the edit, the status change or the delete of one record. `call` is the method and the address, query included. Without a key a second press after a lost
  * answer was refused as a conflict with "someone", who was the planner. The version is part of what was sent: the same change of a later version is another save.
  */
 export const changeOnce = <T>(call: string, record: { version: number }, body: unknown, send: (header: { 'If-Match': string; 'Idempotency-Key': string }) => Promise<T>): Promise<T> =>
-  once(`${call}\n${ifMatch(record)}\n${JSON.stringify(body ?? null)}`, undefined, ({ key }) => send({ 'If-Match': ifMatch(record), 'Idempotency-Key': key }));
+  once(changeKey(call, record, body), undefined, ({ key }) => send({ 'If-Match': ifMatch(record), 'Idempotency-Key': key }));

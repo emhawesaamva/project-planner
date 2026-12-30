@@ -1,10 +1,10 @@
 // R2-PAGE step 4: the Add / Edit dialog and the Delete confirmation of a plan task, after the Waits form (OWN-D26).
 import { Dialog } from '../../components/index.ts';
-import { EntryConfirm, EntryForm, useEntryWrite } from '../../components/entry/index.ts';
+import { CutLine, EntryConfirm, EntryForm, useEntryWrite } from '../../components/entry/index.ts';
 import type { FormField } from '../../components/entry/index.ts';
 import { createTask, deleteTask, updateTask } from './entryWrites.ts';
 import type { AddExtras } from './entryWrites.ts';
-import { EMPTY_TASK, FINISH_HINT, FINISH_OFF_HINT, JIRA_HINT, bodyOf, canFinish, changedFields, milestoneOptions, readDays, readFinish, taskFailure, taskPreview, validateTask, valuesOf } from './taskForm.ts';
+import { EMPTY_TASK, FINISH_HINT, FINISH_OFF_HINT, JIRA_HINT, bodyOf, canFinish, changedFields, milestoneOptions, readDays, readFinish, taskCut, taskFailure, taskPreview, validateTask, valuesOf } from './taskForm.ts';
 import type { TaskValues } from './taskForm.ts';
 import type { Milestone, Task, UnitContext } from './project.ts';
 
@@ -74,7 +74,7 @@ export function TaskDialogs({ state, projectId, rows, milestones, units, dates, 
               void write.run('save', () => updateTask(write.latest(form.task, rows), patch), `Task "${body.name}" saved.`, 'toast-task');
             }}
           >
-            {form.kind === 'add' ? quick?.extra : null}
+            {(values) => (form.kind === 'add' ? quick?.extra : <CutLine text={taskCut(form.task, values, write.latest(form.task, rows))} testId="project-taskform-cut" />)}
           </EntryForm>
         ) : null}
       </Dialog>

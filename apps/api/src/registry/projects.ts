@@ -453,8 +453,8 @@ export const changesPreview: OperationDef = defineOperation({
   rateLimit: 'heavy', // SEC-210, API-080: a preview runs the engine over the plan
   summary: 'Preview a change set',
   description:
-    'Applies the operations to the current data without writing anything and returns the validation members of `ChangePreview`: `valid`, `errors`, `warnings`, `results`, `records`, `idMap`, `sideEffects`, `requiredScopes` and the `previewHash` that `changes.apply` accepts. `valid: false` is still 200; a malformed list is 422 and a stale `expectedVersion` is 409. `impact` is the engine before-and-after of the change (finish changes, schedule notes, health, tracker counts, load cells with whether each is over-allocated before and after, project work, size bands; API-141, API-188), null when `valid` is false. `settings` operations, project and person deletes, the restore form and the archive form of a project (`update` with `archived`, OWN-D148) may be previewed here and are applied only by their dedicated operations.',
-  input: { body: ChangeRequest },
+    'Applies the operations to the current data without writing anything and returns the validation members of `ChangePreview`: `valid`, `errors`, `warnings`, `results`, `records`, `idMap`, `sideEffects`, `requiredScopes` and the `previewHash` that `changes.apply` accepts. `valid: false` is still 200; a malformed list is 422 and a stale `expectedVersion` is 409. `impact` is the engine before-and-after of the change (finish changes, schedule notes, health, tracker counts, load cells with whether each is over-allocated before and after, project work, size bands; API-141, API-188), null when `valid` is false. The schedule notes, the health and the load cells cover every month in which anyone has load, not only the default window. `expand=load` adds `impact.loadAfter`: what the change makes of the lines of `plan.load` in the default window (the cells that differ, with their new or changed lines and pauses and the ones that are gone; anything else stays as `plan.load` gives it). `settings` operations, project and person deletes, the restore form and the archive form of a project (`update` with `archived`, OWN-D148) may be previewed here and are applied only by their dedicated operations.',
+  input: { body: ChangeRequest, query: z.strictObject({ expand: z.enum(['load']).optional() }) },
   output: ChangePreview,
   concurrency: 'none',
   rest: { method: 'POST', path: '/changes/preview', successStatus: 200 },
@@ -466,7 +466,7 @@ export const changesPreview: OperationDef = defineOperation({
     staleVersion('/api/v1/changes/preview'),
   ],
   problemStatuses: [409, 422],
-  handler: async (ctx, input) => ({ data: await ctx.services.changeRequests.preview(ref(ctx), input.body) }),
+  handler: async (ctx, input) => ({ data: await ctx.services.changeRequests.preview(ref(ctx), input.body, { loadAfter: input.query.expand === 'load' }) }),
 });
 
 export const changesApply: OperationDef = defineOperation({

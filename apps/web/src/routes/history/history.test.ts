@@ -51,6 +51,11 @@ describe('the rows', () => {
     expect(rows.map((row) => [row.change.id, row.offer, row.again])).toEqual([['redo', 'undo', true], ['b', null, false], ['a', 'redo', false]]);
     expect(rows.map((row) => stateText(row, 'America/New_York'))).toEqual(['', 'Undone 12/4/26, 10:00 AM, then redone', 'Undone 12/4/26, 9:45 AM (Connector)']);
   });
+
+  it('owner 2026-12-30 [unit] the rows stand as the server sent them, which is the order they were saved in: a time that says otherwise moves none', () => {
+    const rows = historyRows([set('third', { at: '2026-12-04T14:00:00Z' }), set('second', { at: '2026-12-04T15:00:00Z' }), set('first', { at: '2026-12-04T14:00:00Z' })]);
+    expect(rows.map((row) => row.change.id)).toEqual(['third', 'second', 'first']);
+  });
 });
 
 describe('archived or unarchived, closed or reopened (OWN-D178)', () => {

@@ -67,7 +67,7 @@ describe('the person kind project-manager (OWN-D73)', () => {
       const rowOf = (data: { rows: Row[] }) => data.rows.find((row) => row.personId === morgan.id) as Row;
       expect(rowOf(before.load)).toMatchObject({ overMonths: ['2027-01', '2027-02'] });
       expect(before.load.overAllocated).toEqual([morgan.id]);
-      expect(before.notes).toContain('Morgan is allocated over 110% in Jan 27, Feb 27 (peak 160.0%)');
+      expect(before.notes).toContain('Morgan is allocated over 110% in Jan 27, Feb 27 (peak 160%)');
       expect(before.health).toMatchObject({ label: 'Allocation within 110%', status: 'fail' });
       expect(before.summary.overAllocated).toEqual({ people: 1, months: 2 });
 
@@ -75,7 +75,9 @@ describe('the person kind project-manager (OWN-D73)', () => {
       const preview = await r.call('POST', '/changes/preview', { token: true, body: { reason: REASON, operations } });
       expect(preview.status, JSON.stringify(preview.body)).toBe(200);
       expect(preview.body.data.impact.finishChanges).toEqual([]);
-      expect(preview.body.data.impact.load).toMatchObject({ changedCells: [], overAllocatedBefore: [morgan.id], overAllocatedAfter: [] });
+      // owner 2026-12-30: no figure moves, and the months in which the person stops being flagged are listed
+      expect(preview.body.data.impact.load).toMatchObject({ overAllocatedBefore: [morgan.id], overAllocatedAfter: [] });
+      expect(preview.body.data.impact.load.changedCells.map((c: { ym: string; before: number; after: number; delta: number; overBefore: boolean; overAfter: boolean }) => [c.ym, c.before, c.after, c.delta, c.overBefore, c.overAfter])).toEqual([['2027-01', 160, 160, 0, true, false], ['2027-02', 160, 160, 0, true, false]]);
       const applied = await r.call('POST', '/changes', { token: true, body: { reason: REASON, operations, previewHash: preview.body.data.previewHash } });
       expect(applied.status, JSON.stringify(applied.body)).toBeLessThan(300);
 
@@ -99,6 +101,11 @@ describe('the person kind project-manager (OWN-D73)', () => {
       expect(own).toMatchObject({ band: ['light', 'light', 'light'], over: [false, false, false] });
       const only = (await r.call('GET', '/plan/load', { query: { kinds: 'project-manager' } })).body.data as { rows: Row[] };
       expect(only.rows.map((x) => x.personId)).toEqual([morgan.id]);
+
+      // and back: the same months, in which the person becomes flagged
+      const back = await r.call('POST', '/changes/preview', { token: true, body: { reason: REASON, operations: [{ op: 'update', entity: 'people', id: morgan.id, expectedVersion: morgan.version + 1, data: { kind: 'team' } }] } });
+      expect(back.status, JSON.stringify(back.body)).toBe(200);
+      expect(back.body.data.impact.load.changedCells.map((c: { ym: string; overBefore: boolean; overAfter: boolean }) => [c.ym, c.overBefore, c.overAfter])).toEqual([['2027-01', false, true], ['2027-02', false, true]]);
 
       const undone = await r.call('POST', `/changes/${applied.body.data.changeSetId ?? applied.body.changeSetId}/undo`, { body: { reason: 'Back again for the test.' } });
       expect(undone.status, JSON.stringify(undone.body)).toBeLessThan(300);

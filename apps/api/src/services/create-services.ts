@@ -4,6 +4,7 @@ import type { Db } from 'mongodb';
 import { SETTINGS_DEFAULTS, createIdFactory } from '@pp/schema';
 import type { IdFactory } from '@pp/schema';
 import { readiness } from '../db/readiness.ts';
+import { limitDb } from '../db/time-limit.ts';
 import { systemClock, todayIn } from './clock.ts';
 import { createAuditRepository } from './changes/audit-repository.ts';
 import { createChangeService } from './changes/change-set.ts';
@@ -57,7 +58,7 @@ export interface CreateServicesOptions {
 const TIMEZONE_TTL_MS = 60_000;
 
 export function createServices(options: CreateServicesOptions): Services {
-  const { db } = options;
+  const db = limitDb(options.db); // owner 2026-12-30: no database work after the time of the request that asks for it
   const clock = options.clock ?? systemClock;
   const config: ServiceConfig = { nodeEnv: 'development', appVersion: '0.0.0', build: 'dev', ...options.config };
   const ids = options.ids ?? createIdFactory(() => clock.now().getTime());
@@ -80,7 +81,7 @@ export function createServices(options: CreateServicesOptions): Services {
   }
 
   const plan = createPlanService({ db, clock, hooks: options.planHooks, appVersion: config.appVersion });
-  const changes = createChangeService({ db, clock, ids, entities: options.entities ?? PRODUCTION_ENTITIES, impact: ({ session, ctx, today, docs }) => plan.previewImpact({ session, access: ctx.access, today, docs }) });
+  const changes = createChangeService({ db, clock, ids, entities: options.entities ?? PRODUCTION_ENTITIES, impact: ({ session, ctx, today, docs, loadAfter }) => plan.previewImpact({ session, access: ctx.access, today, docs, loadAfter }) });
   const undo = createUndoService({ db, changes, entities: options.entities ?? PRODUCTION_ENTITIES });
   const refDeps = { changes, repo: createReferenceRepository(db), clock };
   const backupStatus = createBackupStatusService({ statusDir: config.statusDir ?? null, clock });

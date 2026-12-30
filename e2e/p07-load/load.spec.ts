@@ -71,7 +71,7 @@ test.describe('Load', () => {
     }
   });
 
-  test('P07-AC-03 [e2e] the cell drawer lists the engine\'s contributions: Blake in December Delta 70% on 8 of 22 working days and Gamma 40% on 19 of 22 (from today Dec 4, OWN-D49), 57.0% in all, 10.04 days of work, with the idle days after the work of each project as paused days; Avery in February Alpha 50% on 18 of 20 weekdays = 44.6% (OWN-D38); 25 typed over Gamma\'s 40 changes the cell to the figure of the server\'s preview, before any save', async ({ page, site }) => {
+  test('P07-AC-03 [e2e] the cell drawer lists the engine\'s contributions: Blake in December Delta 70% on 8 of 22 working days and Gamma 40% on 19 of 22 (from today Dec 4, OWN-D49), 57.0% in all, 10.04 days of work, with the days after the work of a project as days with no work left; Avery in February Alpha 50% on 18 of 20 weekdays = 44.6% (OWN-D38); 25 typed over Gamma\'s 40 changes the cell to the figure of the server\'s preview, before any save', async ({ page, site }) => {
     await open(page, site);
     const load = await readLoad(page, site);
     const blake = byName(load, 'Blake');
@@ -80,13 +80,13 @@ test.describe('Load', () => {
     const popover = page.getByTestId('load-popover');
     await expect(popover).toBeVisible();
     await expect(popover).toHaveAttribute('data-month', '2026-12');
-    await expect(page.getByTestId('load-popover-allocated')).toContainText('57.0% of their capacity'); // OWN-D46, OWN-D49
+    await expect(page.getByTestId('load-popover-allocated')).toContainText('57% of their available working days'); // OWN-D46, OWN-D49
     await expect(page.getByTestId('load-popover-work')).toContainText('10.04 days of work'); // Delta 7 1/7 x 0.56 = 4 + Gamma 18 46/53 x 0.32 = 6.0377 (OWN-D49)
     await expect(page.getByTestId('load-popover-availability')).toHaveText('80% capacity'); // OWN-D46
     const expected = load.contributions.filter((c) => c.rowKey === blake.personId && c.ym === '2026-12');
     expect(expected.map((c) => [c.label, c.allocationPercent, c.activeDays, c.weekdays]).sort()).toEqual([['Delta', 70, 8, 22], ['Gamma Hand-over', 40, 19, 22]]); // OWN-D38: the days up to where each project's work ends (23 and 23 before); OWN-D49: from today Dec 4 (11 and 22 before)
     await expect(popover.locator('[data-testid^="load-popover-item-"]')).toHaveCount(expected.length);
-    await expect(page.getByTestId('load-popover-item-restricted-delta')).toHaveText('Delta — 70% allocated · 8 of 22 working days · 4 days of work · paused 11 days'); // an entitled caller sees Delta by name; Dec 4-15 (OWN-D49: Dec 1-3 are before today and carry nothing), and Dec 16-31 after its work is done
+    await expect(page.getByTestId('load-popover-item-restricted-delta')).toHaveText('Delta — 70% allocated · 8 of 22 working days · 4 days of work · no work left on 11 days'); // owner 2026-12-30 ("paused" before): an entitled caller sees Delta by name; Dec 4-15 (OWN-D49: Dec 1-3 are before today and carry nothing), and Dec 16-31 after its work is done
     await expect(page.getByTestId('load-popover-item-gamma-hand-over')).toHaveText('Gamma Hand-over — 40% allocated · 19 of 22 working days · 6.04 days of work'); // Dec 4-31 (6.0377 days, OWN-D49); OWN-D99: without Dec 25 its work ends on Dec 31, so no day is paused
     // the entered allocations still add to 70 + 40 = 110; the contributions add up to the cell (57.0)
     expect(expected.reduce((sum, c) => sum + (c.allocationPercent as number), 0)).toBe(110);
@@ -105,7 +105,7 @@ test.describe('Load', () => {
     const changed = ((await (await answer).json()) as { data: { impact: { load: { changedCells: { personId: string; ym: string; after: number }[] } } } }).data.impact.load.changedCells.find((c) => c.personId === blake.personId && c.ym === '2026-12');
     expect(changed?.after).toBeLessThan(57);
     await expect(cell(page, blake, '2026-12')).toHaveText(`${Math.round(changed?.after ?? 0)}%`);
-    await expect(page.getByTestId('load-popover-after')).toHaveText(`→ ${changed?.after.toFixed(1)}% after the change`);
+    await expect(page.getByTestId('load-popover-after')).toHaveText(`→ ${Math.round(changed?.after ?? 0)}% after the change`);
     await page.keyboard.press('Escape');
     await page.getByTestId('dialog-unsaved-leave').click();
     await expect(cell(page, blake, '2026-12')).toHaveText('57%');
@@ -114,7 +114,7 @@ test.describe('Load', () => {
     expect(writes).toEqual([]);
 
     await cell(page, avery, '2027-02').click();
-    await expect(page.getByTestId('load-popover-allocated')).toContainText('47.0% of their capacity'); // OWN-D46
+    await expect(page.getByTestId('load-popover-allocated')).toContainText('47% of their available working days'); // OWN-D46
     await expect(page.getByTestId('load-popover-item-alpha-upgrade')).toHaveText('Alpha Upgrade — 50% allocated · 18 of 19 working days · 7.14 days of work'); // 0.4 x 17 6/7 (7.2 before OWN-D38)
     // a month without an assignment says so
     await page.keyboard.press('Escape');
@@ -185,10 +185,20 @@ test.describe('Load', () => {
     await expect(page.getByTestId('load-popover-work')).toContainText('75.3 hours of work (capacity 132 hours)');
     await expect(page.getByTestId('load-popover-item-restricted-delta')).toContainText('30 hours of work'); // 4 x 7.5
     // every percentage is as before
-    await expect(page.getByTestId('load-popover-allocated')).toContainText('57.0% of their capacity'); // OWN-D46, OWN-D49
+    await expect(page.getByTestId('load-popover-allocated')).toContainText('57% of their available working days'); // OWN-D46, OWN-D49
     await expect(page.getByTestId('load-popover-item-restricted-delta')).toContainText('70% allocated');
     await expect(cell(page, blake, '2026-12')).toHaveText('57%');
-    await expect(page.getByTestId('load-bar-2026-12')).toHaveAttribute('data-value', String(load.team[0]));
+    await expect(page.getByTestId('load-bar-2026-12')).toHaveAttribute('data-value', String(load.team[0])); // the days behind the bar
+    // owner 2026-12-30: the chart is in hours too: its axis, its tooltip and its table
+    await page.keyboard.press('Escape');
+    const hours = (days: number | undefined): string => String(Math.round((days ?? 0) * 7.5 * 10) / 10);
+    await expect(page.getByTestId('load-chart')).toContainText('hours of work');
+    await page.getByTestId('load-bar-2026-12').hover();
+    await expect(page.getByTestId('load-chart-tooltip')).toContainText(`Dec 26 · Project work ${hours(load.team[0])} hours of ${hours(load.teamAvailableDays[0])} hours of capacity`);
+    await expect(page.getByTestId('load-chart-tooltip')).not.toContainText('days');
+    await page.getByTestId('load-chart-button-table').click();
+    await expect(page.getByTestId('load-chart-table')).toContainText('Hours of capacity');
+    await expect(page.getByTestId('load-chart-table').locator('tbody tr').first()).toContainText(`Dec 26${hours(load.team[0])}${hours(load.teamAvailableDays[0])}`);
     await page.getByTestId('shell-user-menu').click();
     await page.getByTestId('shell-input-units-days').check();
   });
@@ -349,6 +359,12 @@ test.describe('Load range, filters and states', () => {
     await expect(page.getByTestId('load-ready')).toBeAttached();
     await expect(page.locator('[data-testid^="load-row-"]')).toHaveCount(1);
     await expect(page.getByTestId(`load-row-${casey.personId}`)).toBeVisible();
+    // owner 2026-12-30: the bars and the capacity lines are Casey's, as the tooltip is; no project is left out, so there is no note
+    const values = (id: string) => page.locator(`[data-testid^="${id}-"][data-value]`).evaluateAll((nodes) => nodes.map((node) => Number(node.getAttribute('data-value'))));
+    expect(await values('load-bar')).toEqual(casey.workDays);
+    expect(await values('load-capacity')).toEqual(casey.availableDays);
+    await expect(page.getByTestId('load-chart-caption')).toHaveText('Project work, the people shown');
+    await expect(page.getByTestId('load-filter-note')).toHaveCount(0);
     // OWN-D55: no "Team and planned hires only" checkbox; an old ?kinds= link is ignored and the caption has one form
     await page.goto(`${site.api.baseUrl}/people?kinds=team,placeholder`);
     await expect(page.getByTestId('load-ready')).toBeAttached();

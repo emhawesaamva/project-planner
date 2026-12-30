@@ -311,7 +311,7 @@ export const tasksUpdate: OperationDef = defineOperation({
   name: 'tasks.update',
   summary: 'Change a task',
   description:
-    'Patches the task. `projectId` never changes. `actualFinish` is written only when sent and needs status `done`: moving to `done` without it records no date; leaving `done` clears it. With a token, a `reason` is needed unless only `status`, `actualFinish` and `externalRefs` are sent: `effortDays` without one is 422 `reason_required` and writes nothing (API-162, API-163).',
+    'Patches the task. `projectId` never changes. `actualFinish` is written only when sent and needs status `done`: moving to `done` without it records no date, but for the last open task of a project in the plan, which gets today; leaving `done` clears it. With a token, a `reason` is needed unless only `status`, `actualFinish` and `externalRefs` are sent: `effortDays` without one is 422 `reason_required` and writes nothing (API-162, API-163).',
   input: { path: taskPath, body: taskPatchShape.omit({ sortOrder: true }).extend({ reason: Reason }) },
   output: TaskView,
   concurrency: 'if_match',
@@ -336,7 +336,7 @@ export const tasksSetStatus: OperationDef = defineOperation({
   name: 'tasks.setStatus',
   summary: 'Set the status of a task',
   description:
-    'Moving to `done` records `actualFinish` when it is sent and no date when it is not; moving to any other status clears it. A date after today is 422 `task.actual_finish_future`. The status group needs no `reason`: with none, the service writes "Task <name> marked done". A request for the status the task holds is a no-op (`changeSetId` null). `upsertExternalRefs` updates or appends references in the same write.',
+    'Moving to `done` records `actualFinish` when it is sent and no date when it is not, but for the last open task of a project in the plan, which gets today; moving to any other status clears it. A date after today is 422 `task.actual_finish_future`. The status group needs no `reason`: with none, the service writes "Task <name> marked done". A request for the status the task holds is a no-op (`changeSetId` null). `upsertExternalRefs` updates or appends references in the same write.',
   input: { path: taskPath, body: z.strictObject({ status: TaskStatus, actualFinish: PlanDate.optional(), upsertExternalRefs: z.array(ExternalRef.partial({ url: true, note: true })).max(20).optional(), reason: Reason }) },
   output: TaskView,
   concurrency: 'if_match',

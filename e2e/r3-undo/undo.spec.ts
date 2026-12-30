@@ -237,7 +237,7 @@ test.describe('The keys', () => {
     expect(undoRequests(sent)).toEqual([]);
 
     const now = await read<Row>(request, entrySite, bearer, `/tasks/${task.id}`);
-    await write(request, entrySite, bearer, 'patch', `/tasks/${task.id}`, { description: 'Changed elsewhere.' }, now.version);
+    await write(request, entrySite, bearer, 'post', `/tasks/${task.id}/status`, { status: 'done' }, now.version); // the same field: another one would not be in the way (owner 2026-12-30)
     await page.keyboard.press('ControlOrMeta+z');
     await expect(page.getByTestId('toast-undo-blocked')).toContainText('Can\'t undo: task "Plan it" was changed after this.');
     await page.keyboard.press('ControlOrMeta+z');

@@ -5,7 +5,8 @@
 // and the entity rules of P2 onward are built in later slices; this is the engine they sit on.
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
-import type { ClientSession, Db } from 'mongodb';
+import { MongoBulkWriteError } from 'mongodb';
+import type { AnyBulkWriteOperation, ClientSession, Db } from 'mongodb';
 import { SETTINGS_DEFAULTS, makeChangeSetRequestSchema } from '@pp/schema';
 import type { IdFactory } from '@pp/schema';
 import { DomainError, validationError, zodIssuesToErrors } from '../../problem/problem.ts';
@@ -21,8 +22,9 @@ import { createAuditRepository } from './audit-repository.ts';
 import type { AuditRecord } from './audit-repository.ts';
 import { diffCreate, diffDelete, diffUpdate, redactDiff, redactDocument, secretPathsFor, toJson } from './diff.ts';
 import type { DiffItem } from './diff.ts';
-import type { EntityDef, EntityRegistry, RuleError, StoredDoc, WorkingSet, WorkingSlot } from './entity-def.ts';
+import type { CheckArgs, EntityDef, EntityRegistry, RuleError, StoredDoc, WorkingSet, WorkingSlot } from './entity-def.ts';
 import { ARCHIVED_CODE, ARCHIVED_MESSAGE } from './archived.ts';
+import { groupBy, storedDocs } from './stored.ts';
 
 const MAX_ERRORS = 100;
 /** API-173: what the restore form may carry: `deletedAt: null`, and a project's new rank. */
@@ -130,16 +132,17 @@ export interface RestoreRequest {
   reason?: string | undefined;
 }
 
-/** OWN-D164: a document that a reversal or a redo would change only as a side effect, before anything is written. */
-export interface CascadeRecord {
+/** OWN-D164: a document that a reversal or a redo would change, before anything is written; `cascade`: only as a side effect. */
+export interface UpdatedRecord {
   entityType: string;
   entityId: string;
   label: string;
   version: number;
+  cascade: boolean;
   diff: readonly DiffItem[];
 }
-/** Throws when a side effect is not one of the change set that is undone or redone (a record entered since would change). */
-export type CascadeReview = (cascades: readonly CascadeRecord[]) => void;
+/** Throws when what was entered since would change: a side effect that the change set did not have, or a field that a newer change wrote (owner 2026-12-30). */
+export type UpdateReview = (updates: readonly UpdatedRecord[]) => void;
 
 /** A document the reversal writes: the slot the core's write tail takes (API-143). */
 export interface ReversalSlot extends WorkingSlot {
@@ -152,7 +155,7 @@ export interface ReversalPlan {
   reason: string;
   undoes?: string;
   /** Reads and checks inside the transaction; throws `undo_blocked` (or any problem) and writes nothing. */
-  build(args: { session: ClientSession; now: Date; today: string }): Promise<{ slots: ReversalSlot[]; warnings?: OpWarning[]; review?: CascadeReview }>;
+  build(args: { session: ClientSession; now: Date; today: string }): Promise<{ slots: ReversalSlot[]; warnings?: OpWarning[]; review?: UpdateReview }>;
 }
 
 export interface RedoOptions {
@@ -160,8 +163,10 @@ export interface RedoOptions {
   redoes: string;
   /** The stored operation is the API-173 restore form: run it in restore mode. */
   restore: boolean;
-  /** Preconditions of DM-543, read inside the transaction; what it returns judges the side effects the operations have now. */
-  precheck(session: ClientSession): Promise<CascadeReview>;
+  /** Owner 2026-12-30: by operation index, the record in the trash that a repeated add of a project or a person takes out again, instead of making a second one. */
+  revive: ReadonlyMap<number, string>;
+  /** Preconditions of DM-543, read inside the transaction; what it returns judges what the operations change now. */
+  precheck(session: ClientSession): Promise<UpdateReview>;
 }
 
 export interface ChangeService {
@@ -171,13 +176,14 @@ export interface ChangeService {
   /** DM-543: re-submits stored operations as a new change set; the original gets `redoneBy`. */
   redo(ctx: ChangeContext, request: unknown, options: RedoOptions): Promise<ChangeSetResult>;
   /** API-140: the same pipeline as `apply` on one snapshot, writing nothing. */
-  preview(ctx: ChangeContext, request: unknown): Promise<ChangePreviewOutcome>;
+  /** `loadAfter`: the impact also says what becomes of the lines of the load (owner 2026-12-30, the What if screen). */
+  preview(ctx: ChangeContext, request: unknown, options?: { loadAfter?: boolean }): Promise<ChangePreviewOutcome>;
   /** API-173: the one-operation change set `update { deletedAt: null }` of a soft-deleted document; no expectedVersion; audit action `restore`. */
   restore(ctx: ChangeContext, request: RestoreRequest): Promise<ChangeSetResult>;
 }
 
 /** Computes the engine impact of a dry run inside the preview's transaction (P5c); injected so the core stays free of the read models. */
-export type ImpactHook = (args: { session: ClientSession; ctx: ChangeContext; today: string; docs: Record<string, ReadonlyMap<string, StoredDoc | null>> }) => Promise<Record<string, unknown>>;
+export type ImpactHook = (args: { session: ClientSession; ctx: ChangeContext; today: string; docs: Record<string, ReadonlyMap<string, StoredDoc | null>>; loadAfter?: boolean }) => Promise<Record<string, unknown>>;
 
 export interface ChangeDeps {
   db: Db;
@@ -197,6 +203,17 @@ interface Collected {
 interface Slot extends WorkingSlot {
   def: EntityDef;
 }
+
+/** One run of `read` per name: the rules of one change set share what they read. */
+const onceOf = (): CheckArgs['once'] => {
+  const done = new Map<string, Promise<unknown>>();
+  return <T>(name: string, read: () => Promise<T>): Promise<T> => {
+    const found = (done.get(name) as Promise<T> | undefined) ?? read();
+    done.set(name, found);
+    return found;
+  };
+};
+const entityNames = (slots: Iterable<Slot>): string[] => [...new Set([...slots].map((slot) => slot.def.entity))];
 
 const slotKey = (entity: string, id: string): string => `${entity}/${id}`;
 
@@ -295,13 +312,14 @@ export function createChangeService(deps: ChangeDeps): ChangeService {
     collected.push({ category: found.kind === 'lifecycle' ? 'lifecycle' : found.kind, error, ...(extra ? { extra } : {}) });
   };
 
-  async function attempt(session: ClientSession, ctx: ChangeContext, request: ParsedRequest, reversal?: ReversalPlan, redoes?: string, redoReview?: CascadeReview): Promise<ChangeSetResult> {
+  async function attempt(session: ClientSession, ctx: ChangeContext, request: ParsedRequest, reversal?: ReversalPlan, redo?: RedoOptions, redoReview?: UpdateReview): Promise<ChangeSetResult> {
     let review = redoReview;
     const now = deps.clock.now();
     const today = await todayOf(ctx, session);
     const collected: Collected[] = [];
     const warnings: OpWarning[] = [];
     const slots = new Map<string, Slot>();
+    const stored = storedDocs(ctx.access, deps.db, session);
     // DM-541: a reversal that a rule refuses is `undo_blocked`, not the rule's own problem
     const refuse = (): never => {
       if (reversal) throw blockedBy(collected, 'undo_blocked');
@@ -318,7 +336,12 @@ export function createChangeService(deps: ChangeDeps): ChangeService {
       warnings.push(...(built.warnings ?? []));
       review = built.review;
     }
-    for (const [index, op] of (reversal ? [] : request.operations).entries()) {
+    const operations = reversal ? [] : request.operations;
+    for (const def of new Set(operations.map((op) => deps.entities.get(op.entity) as EntityDef))) {
+      await stored.read(def.collection, operations.flatMap((op, index) => (op.entity !== def.entity ? [] : op.op !== 'create' ? [op.id] : redo?.revive.has(index) ? [request.createIds[index] as string] : [])));
+    }
+    let changedSince: Map<number, DiffItem[]> | undefined;
+    for (const [index, op] of operations.entries()) {
       const def = deps.entities.get(op.entity) as EntityDef;
       const data = request.shaped[index] as Record<string, unknown> | undefined;
       const restoring = request.restoreOps.has(index);
@@ -329,6 +352,14 @@ export function createChangeService(deps: ChangeDeps): ChangeService {
           continue;
         }
         const id = request.createIds[index] ?? deps.ids.next(def.idPrefix);
+        // the record as the undo left it, not the data of the operation: what the plan worked out for it since (a milestone counter) stays. Its history goes on
+        // from the version it has. For the rules and the audit it is an add, as the undo of a hard delete is; the undo of this redo puts it in the trash again
+        const trashed = redo?.revive.has(index) ? await stored.get(def.collection, id) : null;
+        if (trashed && trashed.deletedAt != null) {
+          const after: StoredDoc = { ...trashed, deletedAt: null, version: trashed.version + 1, updatedAt: now, updatedBy: ctx.actor.userId };
+          slots.set(slotKey(op.entity, id), { def, id, before: null, after, createdHere: true, restored: false, opIndex: index, state: { revivedFrom: trashed.version } });
+          continue;
+        }
         const state: Record<string, unknown> = {};
         const prepared = def.prepareCreate ? await def.prepareCreate({ db: deps.db, session, data: data ?? {}, now, today, channel: ctx.channel, state }) : (data ?? {});
         const doc: StoredDoc = { ...prepared, _id: id, version: 1, createdAt: now, createdBy: ctx.actor.userId, updatedAt: now, updatedBy: ctx.actor.userId };
@@ -346,7 +377,7 @@ export function createChangeService(deps: ChangeDeps): ChangeService {
       const key = slotKey(op.entity, op.id);
       let slot = slots.get(key);
       if (!slot) {
-        const found = (await deps.db.collection(def.collection).findOne({ _id: op.id as never }, { session })) as StoredDoc | null;
+        const found = await stored.get(def.collection, op.id);
         const deleted = found !== null && def.softDelete === true && found.deletedAt != null;
         // API-173: a restore looks among the soft-deleted documents and needs no version; every other operation is the reverse.
         if (!found || (restoring ? !deleted : deleted)) {
@@ -364,8 +395,8 @@ export function createChangeService(deps: ChangeDeps): ChangeService {
         }
         else if (op.expectedVersion !== found.version) {
           // API-044: the paths changed since the version the caller read, when the audit trail still has them.
-          const since = await deps.db.collection<{ diff: DiffItem[] }>('auditLog').find({ entityType: op.entity, entityId: op.id, versionAfter: { $gt: op.expectedVersion } }, { session }).toArray();
-          const changedPaths = [...new Set(since.flatMap((record) => record.diff.map((item) => item.path)))].filter((path) => path !== '');
+          changedSince ??= await diffsSince(ctx.access, session, operations);
+          const changedPaths = [...new Set((changedSince.get(index) ?? []).map((item) => item.path))].filter((path) => path !== '');
           idOf(index, op.entity, op.id, `${op.id} is at version ${found.version}; the request was based on version ${op.expectedVersion}.`, 'conflict', 'version_conflict', {
             entityType: op.entity,
             entityId: op.id,
@@ -416,15 +447,17 @@ export function createChangeService(deps: ChangeDeps): ChangeService {
     // operations, an undo, a redo). Cascade documents are left alone: they keep other projects consistent and are not a write of the caller's.
     {
       interface ProjectState { archived: boolean; trashed: boolean }
-      const known = new Map<string, ProjectState>();
       const stateOf = (project: Record<string, unknown> | null): ProjectState => ({ archived: project?.archived === true, trashed: project?.deletedAt != null });
       const projectState = async (projectId: string): Promise<ProjectState> => {
         const held = slots.get(slotKey('projects', projectId));
         if (held) return stateOf(held.before);
-        const found = known.get(projectId) ?? stateOf((await deps.db.collection('projects').findOne({ _id: projectId as never }, { session, projection: { archived: 1, deletedAt: 1 } })) as { archived?: boolean; deletedAt?: Date | null } | null);
-        known.set(projectId, found);
-        return found;
+        return stateOf(await stored.get('projects', projectId));
       };
+      await stored.read('projects', [...slots.values()].flatMap((slot) => {
+        const doc = slot.state.cascadeOnly || slot.def.entity === 'projects' ? null : (slot.after ?? slot.before);
+        const projectId = doc ? slot.def.projectIdOf(doc) : null;
+        return projectId === null || slots.has(slotKey('projects', projectId)) ? [] : [projectId];
+      }));
       for (const slot of slots.values()) {
         if (slot.state.cascadeOnly) continue;
         if (slot.def.entity === 'projects') {
@@ -458,12 +491,15 @@ export function createChangeService(deps: ChangeDeps): ChangeService {
       today,
       reversal: reversal !== undefined,
       slotsOf: (entity) => [...slots.values()].filter((slot) => slot.def.entity === entity),
+      async prefetch(entity, ids) {
+        await stored.read(deps.entities.get(entity)?.collection ?? entity, ids);
+      },
       async load(entity, id) {
         const existing = slots.get(slotKey(entity, id));
         if (existing) return existing;
         const def = deps.entities.get(entity);
         if (!def) return null;
-        const found = (await deps.db.collection(def.collection).findOne({ _id: id as never }, { session })) as StoredDoc | null;
+        const found = await stored.get(def.collection, id);
         if (!found) return null;
         const slot: Slot = { def, id, before: found, after: found, createdHere: false, restored: false, opIndex: 0, state: { cascadeOnly: true } };
         slots.set(slotKey(entity, id), slot);
@@ -482,6 +518,11 @@ export function createChangeService(deps: ChangeDeps): ChangeService {
 
     // Entity rules over the final state of each touched document (uniqueness, in-use refusals, reference data; DM-020, DM-161).
     const softDeleting = (slot: Slot): boolean => slot.def.softDelete === true && slot.before !== null && slot.after !== null && slot.before.deletedAt == null && slot.after.deletedAt != null;
+    // owner 2026-12-30: no slot changes from here to the end of the rules, so what the set leaves is listed once, and a rule reads the plan once for all its records
+    const left = new Map<string, Map<string, StoredDoc | null>>();
+    for (const slot of slots.values()) left.set(slot.def.entity, (left.get(slot.def.entity) ?? new Map<string, StoredDoc | null>()).set(slot.id, slot.after));
+    const pendingOf = (entity: string): ReadonlyMap<string, StoredDoc | null> => left.get(entity) ?? new Map<string, StoredDoc | null>();
+    const readOnce = new Map(entityNames(slots.values()).map((entity) => [entity, onceOf()] as const));
     for (const slot of slots.values()) {
       // OWN-D164: a side effect that an undo puts back is judged too (an old Scope beside the days of other tasks); one that only makes room for a milestone is not
       const putBack = reversal !== undefined && slot.before !== null && slot.after !== null && diffUpdate(slot.before, slot.after, slot.def.derivedPaths).some((item) => item.path !== '/number' && item.path !== '/nextMilestoneNumber');
@@ -489,13 +530,20 @@ export function createChangeService(deps: ChangeDeps): ChangeService {
       // DM-541: a reversal runs the rules where a delete may be refused (references). UC-27 (OWN-D63): on a document it restores it runs them too, and keeps
       // the reference and uniqueness findings only: an old value may point at something a later change removed, or take a name that is in use again.
       const restoring = reversal !== undefined && slot.after !== null;
-      const pending = new Map<string, StoredDoc | null>();
-      for (const other of slots.values()) if (other.def.entity === slot.def.entity) pending.set(other.id, other.after);
+      const pending = pendingOf(slot.def.entity);
       const action = slot.createdHere ? 'create' : slot.restored ? 'restore' : slot.after === null || softDeleting(slot) ? 'delete' : 'update';
-      const pendingOf = (entity: string): ReadonlyMap<string, StoredDoc | null> => new Map([...slots.values()].filter((other) => other.def.entity === entity).map((other) => [other.id, other.after] as const));
-      const verdict = await slot.def.check({ db: deps.db, session, action, before: slot.before, after: slot.after, pending, pendingOf, today, channel: ctx.channel, access: ctx.access, reversal: reversal !== undefined, state: slot.state });
+      const verdict = await slot.def.check({ db: deps.db, session, action, before: slot.before, after: slot.after, pending, pendingOf, today, channel: ctx.channel, access: ctx.access, reversal: reversal !== undefined, state: slot.state, once: readOnce.get(slot.def.entity) as CheckArgs['once'] });
+      // owner 2026-12-30: on a record that keeps newer values of other fields every rule counts that the record does not break already (a done milestone would lose
+      // the date it needs), since nobody ever saw the two together
+      let broken: Set<string> | undefined;
+      if (restoring && slot.state.mixed === true && verdict.errors.length > 0) {
+        const pendingNow = new Map(pending).set(slot.id, slot.before);
+        const already = await slot.def.check({ db: deps.db, session, action: 'update', before: slot.before, after: slot.before, pending: pendingNow, pendingOf: (entity) => (entity === slot.def.entity ? pendingNow : pendingOf(entity)), today, channel: ctx.channel, access: ctx.access, reversal: true, state: {}, once: onceOf() }); // reads of its own: the set as it would be without this record
+        const had = new Set(already.errors.map((found) => `${found.code} ${found.path ?? ''}`));
+        broken = new Set(verdict.errors.map((found) => `${found.code} ${found.path ?? ''}`).filter((found) => !had.has(found)));
+      }
       for (const found of verdict.errors) {
-        if (restoring && !isReferenceFinding(found)) continue;
+        if (restoring && !isReferenceFinding(found) && !broken?.has(`${found.code} ${found.path ?? ''}`)) continue;
         if (restoring) {
           const value = found.path ? pointerValue(slot.after as StoredDoc, found.path) : undefined;
           const named = typeof value === 'string' && value !== '' ? { ...found, message: `${found.message} (${value})`, params: { ...(found.params ?? {}), value } } : found;
@@ -537,14 +585,17 @@ export function createChangeService(deps: ChangeDeps): ChangeService {
     }
 
     // API-045: a changed child bumps its parent (a cascade record); the parent is bumped once however many children changed.
-    for (const change of [...changed]) {
-      const touch = change.slot.def.touchParent?.((change.slot.after ?? change.slot.before) as StoredDoc, change.action);
+    const touches = changed.map((change) => ({ change, touch: change.slot.def.touchParent?.((change.slot.after ?? change.slot.before) as StoredDoc, change.action) }));
+    for (const entity of new Set(touches.flatMap(({ touch }) => (touch ? [touch.entity] : [])))) {
+      await stored.read((deps.entities.get(entity) as EntityDef).collection, touches.flatMap(({ touch }) => (touch?.entity === entity && !slots.has(slotKey(entity, touch.id)) ? [touch.id] : [])));
+    }
+    for (const { change, touch } of touches) {
       if (!touch) continue;
       const parentDef = deps.entities.get(touch.entity) as EntityDef;
       const key = slotKey(touch.entity, touch.id);
       let parent = slots.get(key);
       if (!parent) {
-        const found = (await deps.db.collection(parentDef.collection).findOne({ _id: touch.id as never }, { session })) as StoredDoc | null;
+        const found = await stored.get(parentDef.collection, touch.id);
         if (!found) {
           collected.push({ category: 'validation', error: { source: 'body', path: `/operations/${change.slot.opIndex}/data/${touch.field}`, code: 'reference_unresolved', message: 'The referenced parent does not exist.', operationIndex: change.slot.opIndex } });
           continue;
@@ -559,13 +610,14 @@ export function createChangeService(deps: ChangeDeps): ChangeService {
       }
     }
     if (collected.length > 0) refuse();
+    const own = new Map(changed.map((change) => [change.slot, change]));
     for (const slot of slots.values()) {
-      if (changed.some((entry) => entry.slot === slot)) continue;
+      if (own.has(slot)) continue;
       const cascade = netOf(slot, true);
       if (cascade) changed.push(cascade);
     }
 
-    review?.(changed.flatMap(({ slot, action, diff, cascade }) => (cascade && action === 'update' && slot.before ? [{ entityType: slot.def.entity, entityId: slot.id, label: slot.def.label(slot.before), version: slot.before.version, diff }] : [])));
+    review?.(changed.flatMap(({ slot, action, diff, cascade }) => (action === 'update' && slot.before ? [{ entityType: slot.def.entity, entityId: slot.id, label: slot.def.label(slot.before), version: slot.before.version, cascade, diff }] : [])));
 
     const entities: ChangedEntityResult[] = changed.map(({ slot, action, versionAfter }) => ({
       entityType: slot.def.entity,
@@ -590,7 +642,7 @@ export function createChangeService(deps: ChangeDeps): ChangeService {
     for (const [index, op] of request.operations.entries()) {
       const id = op.op === 'create' ? (request.createIds[index] as string) : op.id;
       const slot = slots.get(slotKey(op.entity, id));
-      const change = changed.find((entry) => entry.slot === slot && !entry.cascade);
+      const change = slot && own.get(slot);
       const tempId = request.tempIds[index];
       results.push({ index, op: op.op, entity: op.entity, id, ...(tempId ? { tempId } : {}), versionBefore: slot?.before ? slot.before.version : null, versionAfter: change ? change.versionAfter : (slot?.before?.version ?? null) });
       records.push({ index, op: op.op, entity: op.entity, id, label: slot ? slot.def.label((slot.after ?? slot.before) as StoredDoc).slice(0, 200) : '', changes: withheld(change?.diff ?? [], hidden(op.entity, slot?.def)) });
@@ -599,9 +651,9 @@ export function createChangeService(deps: ChangeDeps): ChangeService {
     // API-046 renumbered ranks and the references a `detach` delete nulls (milestones, P4a) are the consequences listed
     for (const change of changed) {
       // a field the server changed on the caller's own document because of the change (UC-18 remaining days, UC-24 an event's finish)
-      const own = change.cascade || change.action !== 'update' ? [] : ((change.slot.state.ownSideEffects as string[] | undefined) ?? []);
+      const moved = change.cascade || change.action !== 'update' ? [] : ((change.slot.state.ownSideEffects as string[] | undefined) ?? []);
       for (const item of change.diff) {
-        if (own.includes(item.path)) sideEffects.push({ entity: change.slot.def.entity, id: change.slot.id, field: item.path.slice(1).replaceAll('/', '.'), before: item.before, after: item.after });
+        if (moved.includes(item.path)) sideEffects.push({ entity: change.slot.def.entity, id: change.slot.id, field: item.path.slice(1).replaceAll('/', '.'), before: item.before, after: item.after });
       }
       if (!change.cascade || change.action !== 'update') continue;
       for (const item of change.diff) {
@@ -632,24 +684,28 @@ export function createChangeService(deps: ChangeDeps): ChangeService {
 
     // Write the documents; the version predicate makes a concurrent change a conflict, never a lost update (DM-024). A unique
     // index that fires is the backstop of the entity rules: it is reported as `duplicate`, never as a driver error.
-    for (const { slot, action, versionAfter } of changed) {
-      const collection = deps.db.collection(slot.def.collection);
+    // Owner 2026-12-30: in one call per collection, in the order of the change set (a record that leaves a unique value goes before the one that takes it).
+    const conflict = (): DomainError => new DomainError('version_conflict', { detail: 'The document changed while the change set was applied.' });
+    for (const [name, writes] of groupBy(changed, (change) => change.slot.def.collection)) {
+      const calls = writes.map(({ slot, action, versionAfter }): AnyBulkWriteOperation => {
+        if (action === 'create' && slot.state.revivedFrom !== undefined) return { replaceOne: { filter: { _id: slot.id as never, version: slot.state.revivedFrom as number, deletedAt: { $ne: null } }, replacement: slot.after as never } };
+        if (action === 'create') return { insertOne: { document: slot.after as never } };
+        const filter = { _id: slot.id as never, version: (slot.before as StoredDoc).version };
+        if (action === 'delete' && slot.after === null) return { deleteOne: { filter } };
+        return { replaceOne: { filter, replacement: { ...(slot.after as StoredDoc), version: versionAfter as number, updatedAt: now, updatedBy: ctx.actor.userId } as never } };
+      });
+      /** How many of the first `end` writes must have found their document. */
+      const due = (end: number): number => calls.slice(0, end).filter((call) => !('insertOne' in call)).length;
       try {
-        if (action === 'create') {
-          await collection.insertOne(slot.after as never, { session });
-        } else if (action === 'delete' && slot.after === null) {
-          const result = await collection.deleteOne({ _id: slot.id as never, version: (slot.before as StoredDoc).version }, { session });
-          if (result.deletedCount !== 1) throw new DomainError('version_conflict', { detail: 'The document changed while the change set was applied.' });
-        } else {
-          const next = { ...(slot.after as StoredDoc), version: versionAfter as number, updatedAt: now, updatedBy: ctx.actor.userId };
-          const result = await collection.replaceOne({ _id: slot.id as never, version: (slot.before as StoredDoc).version }, next as never, { session });
-          if (result.matchedCount !== 1) throw new DomainError('version_conflict', { detail: 'The document changed while the change set was applied.' });
-        }
+        const result = await deps.db.collection(name).bulkWrite(calls, { session, ordered: true });
+        if (result.matchedCount + result.deletedCount !== due(calls.length)) throw conflict();
       } catch (error) {
-        if ((error as { code?: number }).code === 11000) {
-          throw new DomainError('duplicate', { detail: 'The value is already used.', errors: [{ source: 'body', path: `/operations/${slot.opIndex}`, code: 'unique_value', message: 'A unique value is already used.', entity: slot.def.entity, entityId: slot.id, operationIndex: slot.opIndex }] });
-        }
-        throw error;
+        if (!(error instanceof MongoBulkWriteError) || error.code !== 11000) throw error;
+        const at = [error.writeErrors].flat()[0]?.index;
+        const slot = at === undefined ? undefined : writes[at]?.slot;
+        if (at === undefined || slot === undefined) throw error;
+        if (error.matchedCount + error.deletedCount < due(at)) throw conflict(); // a document before it had changed already
+        throw new DomainError('duplicate', { detail: 'The value is already used.', errors: [{ source: 'body', path: `/operations/${slot.opIndex}`, code: 'unique_value', message: 'A unique value is already used.', entity: slot.def.entity, entityId: slot.id, operationIndex: slot.opIndex }] });
       }
     }
 
@@ -700,7 +756,7 @@ export function createChangeService(deps: ChangeDeps): ChangeService {
         entities,
         undoes: reversal?.undoes ?? null,
         undoneBy: null,
-        redoes: redoes ?? null,
+        redoes: redo?.redoes ?? null,
         redoneBy: null,
         summary: summaryOf(entities),
       } as never,
@@ -708,9 +764,11 @@ export function createChangeService(deps: ChangeDeps): ChangeService {
     );
     // DM-546: the project key of each touched project, as the feed shows it (the project's own document when the set holds it)
     const projectKeys = new Map<string, string>();
-    for (const projectId of new Set(entities.flatMap((entity) => (entity.projectId ? [entity.projectId] : [])))) {
+    const projectIds = new Set(entities.flatMap((entity) => (entity.projectId ? [entity.projectId] : [])));
+    await stored.read('projects', [...projectIds].filter((projectId) => !slots.has(slotKey('projects', projectId))));
+    for (const projectId of projectIds) {
       const held = slots.get(slotKey('projects', projectId));
-      const key = held ? (held.after ?? held.before)?.key : ((await deps.db.collection('projects').findOne({ _id: projectId as never }, { session, projection: { key: 1 } })) as { key?: string } | null)?.key;
+      const key = held ? (held.after ?? held.before)?.key : (await stored.get('projects', projectId))?.key;
       if (typeof key === 'string') projectKeys.set(projectId, key);
     }
     await deps.db.collection('changeFeed').insertOne(
@@ -723,8 +781,8 @@ export function createChangeService(deps: ChangeDeps): ChangeService {
         reason,
         proposalId: null,
         undoes: reversal?.undoes ?? null,
-        redoes: redoes ?? null,
-        projectIds: [...new Set(entities.flatMap((entity) => (entity.projectId ? [entity.projectId] : [])))],
+        redoes: redo?.redoes ?? null,
+        projectIds: [...projectIds],
         entities: changed.map(({ slot, action, diff, versionAfter }, index) => ({
           entityType: slot.def.entity,
           entityId: slot.id,
@@ -744,11 +802,11 @@ export function createChangeService(deps: ChangeDeps): ChangeService {
       const stamped = await deps.db.collection('changeSets').updateOne({ _id: reversal.undoes as never, undoneBy: null }, { $set: { undoneBy: changeSetId } }, { session });
       if (stamped.modifiedCount !== 1) throw new DomainError('undo_blocked', { detail: 'The change set was already undone.', extra: { reason: 'already_undone' } });
     }
-    if (redoes) {
-      const stamped = await deps.db.collection('changeSets').updateOne({ _id: redoes as never, undoneBy: { $ne: null }, redoneBy: null }, { $set: { redoneBy: changeSetId } }, { session });
+    if (redo) {
+      const stamped = await deps.db.collection('changeSets').updateOne({ _id: redo.redoes as never, undoneBy: { $ne: null }, redoneBy: null }, { $set: { redoneBy: changeSetId } }, { session });
       if (stamped.modifiedCount !== 1) throw new DomainError('redo_blocked', { detail: 'The change set was already redone.', extra: { reason: 'already_redone' } });
     }
-    return { changeSetId, seq, at: now, entities, warnings, results, idMap: request.idMap, sideEffects, records, ...(reversal?.undoes ? { undoes: reversal.undoes } : {}), ...(redoes ? { redoes } : {}) };
+    return { changeSetId, seq, at: now, entities, warnings, results, idMap: request.idMap, sideEffects, records, ...(reversal?.undoes ? { undoes: reversal.undoes } : {}), ...(redo ? { redoes: redo.redoes } : {}) };
   }
 
   /**
@@ -756,33 +814,47 @@ export function createChangeService(deps: ChangeDeps): ChangeService {
    * versions }`; `versions` holds the current version of every document the change set updates, deletes or references,
    * the project of every touched child, and the settings document.
    */
-  async function hashOf(_access: AccessContext, session: ClientSession, request: ParsedRequest, cascades: readonly string[] = []): Promise<string> {
+  const hashOf = async (access: AccessContext, session: ClientSession, request: ParsedRequest, cascades: readonly string[] = []): Promise<string> => digestOf(request, await versionsOf(access, session, request), cascades);
+
+  async function versionsOf(_access: AccessContext, session: ClientSession, request: ParsedRequest): Promise<Record<string, number | null>> {
     const versions: Record<string, number | null> = {};
-    const note = async (entity: string, id: unknown): Promise<StoredDoc | null> => {
-      if (typeof id !== 'string' || id.startsWith('@')) return null;
-      const def = deps.entities.get(entity);
-      const collection = def?.collection ?? entity;
-      const found = (await deps.db.collection(collection).findOne({ _id: id as never }, { session, projection: { version: 1, projectId: 1 } })) as StoredDoc | null;
-      versions[`${entity}:${id}`] = found ? found.version : null;
+    /** Owner 2026-12-30: one read per collection. */
+    const note = async (named: readonly (readonly [string, unknown])[]): Promise<Map<string, StoredDoc>> => {
+      const found = new Map<string, StoredDoc>();
+      for (const [entity, pairs] of groupBy(named, ([name]) => name)) {
+        const ids = [...new Set(pairs.map(([, id]) => id))].filter((id): id is string => typeof id === 'string' && !id.startsWith('@') && !(`${entity}:${id}` in versions));
+        if (ids.length === 0) continue;
+        for (const id of ids) versions[`${entity}:${id}`] = null;
+        for (const doc of (await deps.db.collection(deps.entities.get(entity)?.collection ?? entity).find({ _id: { $in: ids as never[] } }, { session, projection: { version: 1, projectId: 1 } }).toArray()) as unknown as StoredDoc[]) {
+          versions[`${entity}:${doc._id}`] = doc.version;
+          found.set(`${entity}:${doc._id}`, doc);
+        }
+      }
       return found;
     };
-    for (const op of request.rawOperations) {
-      if (op.op !== 'create') {
-        const found = await note(op.entity, op.id);
-        if (found && typeof found.projectId === 'string') await note('projects', found.projectId);
-      }
-      const data = (op.data ?? {}) as Record<string, unknown>;
-      if (typeof data.projectId === 'string') await note('projects', data.projectId);
-      for (const key of REF_KEYS) {
-        const value = data[key];
-        for (const id of Array.isArray(value) ? value : [value]) if (key !== 'restrictedTo') await note(REF_ENTITY[key] as string, id);
-      }
-    }
+    const changed = await note(request.rawOperations.flatMap((op) => (op.op === 'create' ? [] : [[op.entity, op.id] as const])));
+    await note([...changed.values()].map((doc) => ['projects', doc.projectId] as const));
+    await note(request.rawOperations.flatMap((op) => REF_KEYS.flatMap((key) => {
+      const value = op.data?.[key];
+      return key === 'restrictedTo' ? [] : (Array.isArray(value) ? value : [value]).map((id) => [REF_ENTITY[key] as string, id] as const);
+    })));
     versions['settings:settings'] = ((await deps.db.collection('settings').findOne({ _id: 'settings' as never }, { session, projection: { version: 1 } })) as StoredDoc | null)?.version ?? null;
+    return versions;
+  }
+
+  function digestOf(request: ParsedRequest, versions: Record<string, number | null>, cascades: readonly string[] = []): string {
     // UC-29 (OWN-D63): the documents the change set would change as a cascade (a detach, a start move) are part of the hash, so an apply that would touch
     // more or other documents than the preview showed is refused. A change set with no cascade hashes as before.
     const digest = createHash('sha256').update(canonicalJson({ operations: request.rawOperations, reason: request.reason ?? null, versions, ...(cascades.length > 0 ? { cascades } : {}) })).digest('hex');
     return `ph_${digest.slice(0, 16)}`;
+  }
+
+  /** API-044: by operation index, what the audit trail still has of the changes to its document since the version the caller read. One read for all of them. */
+  async function diffsSince(_access: AccessContext, session: ClientSession, operations: readonly ParsedOperation[]): Promise<Map<number, DiffItem[]>> {
+    const read = operations.flatMap((op, index) => (op.op !== 'create' && op.expectedVersion !== undefined ? [{ op, index, from: op.expectedVersion }] : []));
+    const records = await deps.db.collection<AuditRecord>('auditLog').find({ $or: read.map(({ op, from }) => ({ entityType: op.entity, entityId: op.id, versionAfter: { $gt: from } })) }, { session, projection: { entityType: 1, entityId: 1, versionAfter: 1, 'diff.path': 1 } }).toArray();
+    const byRecord = groupBy(records, (record) => slotKey(record.entityType, record.entityId));
+    return new Map(read.map(({ op, index, from }) => [index, (byRecord.get(slotKey(op.entity, op.id)) ?? []).flatMap((record) => ((record.versionAfter ?? 0) > from ? record.diff : []))]));
   }
 
   /** The scopes a token needs to apply the request (API-141): `admin` for the safeguarded forms, else `plan:write`. */
@@ -793,7 +865,7 @@ export function createChangeService(deps: ChangeDeps): ChangeService {
   };
 
   /** Steps 1 to 3 of DM-804: envelope, reason, content guard, `"@tempId"` references, each operation's data against its schema. */
-  function parse(ctx: ChangeContext, input: unknown, restore: boolean, previewMode: boolean): { parsed: ParsedRequest; guardWarnings: OpWarning[] } {
+  function parse(ctx: ChangeContext, input: unknown, restore: boolean, previewMode: boolean, revive?: ReadonlyMap<number, string>): { parsed: ParsedRequest; guardWarnings: OpWarning[] } {
     const envelope = makeChangeSetRequestSchema(deps.entities.names()).safeParse(input);
     if (!envelope.success) throw validationError(zodIssuesToErrors(envelope.error.issues, 'body').slice(0, MAX_ERRORS));
     const rawOperations = envelope.data.operations as ParsedOperation[];
@@ -863,7 +935,7 @@ export function createChangeService(deps: ChangeDeps): ChangeService {
         }
       }
       if (op.op === 'create' && def.idPrefix !== null) {
-        const id = deps.ids.next(def.idPrefix);
+        const id = revive?.get(index) ?? deps.ids.next(def.idPrefix);
         parsed.createIds[index] = id;
         if (op.tempId !== undefined) {
           if (declared.has(op.tempId)) shapeErrors.push({ source: 'body', path: `/operations/${index}/tempId`, code: 'invalid_value', message: 'This tempId is declared twice.', operationIndex: index });
@@ -921,7 +993,7 @@ export function createChangeService(deps: ChangeDeps): ChangeService {
   }
 
   async function run(ctx: ChangeContext, input: unknown, restore: boolean, options: ApplyOptions, redo?: RedoOptions): Promise<ChangeSetResult> {
-    const { parsed, guardWarnings } = parse(ctx, input, restore, false);
+    const { parsed, guardWarnings } = parse(ctx, input, restore, false, redo?.revive);
     const withGuard = (result: ChangeSetResult): ChangeSetResult => ({ ...result, warnings: [...guardWarnings, ...result.warnings] });
     const work = async (session: ClientSession): Promise<ChangeSetResult> => {
       if (options.previewHash !== undefined) {
@@ -936,7 +1008,7 @@ export function createChangeService(deps: ChangeDeps): ChangeService {
         if ((await hashOf(ctx.access, session, parsed, cascades)) !== options.previewHash) throw new DomainError('preview_changed', { detail: 'The data changed since the preview; nothing was written.' });
       }
       const review = await redo?.precheck(session);
-      return attempt(session, ctx, parsed, undefined, redo?.redoes, review);
+      return attempt(session, ctx, parsed, undefined, redo, review);
     };
     if (ctx.session) return withGuard(await work(ctx.session));
     const session = deps.db.client.startSession();
@@ -957,18 +1029,19 @@ export function createChangeService(deps: ChangeDeps): ChangeService {
       authorize(ctx.actor, 'changes.apply');
       return run(ctx, input, false, options);
     },
-    async preview(ctx, input) {
+    async preview(ctx, input, options = {}) {
       authorize(ctx.actor, 'changes.preview');
       const { parsed, guardWarnings } = parse(ctx, input, false, true);
       const session = ctx.session ?? deps.db.client.startSession();
       try {
         const build = async (): Promise<ChangePreviewOutcome> => {
-          const baseHash = await hashOf(ctx.access, session, parsed);
+          const versions = await versionsOf(ctx.access, session, parsed);
+          const baseHash = digestOf(parsed, versions);
           const scopes = requiredScopes(parsed);
           try {
             const result = await attempt(session, ctx, parsed);
-            const previewHash = (result.cascades ?? []).length > 0 ? await hashOf(ctx.access, session, parsed, result.cascades) : baseHash;
-            const impact = deps.impact && result.pending ? await deps.impact({ session, ctx, today: result.pending.today, docs: result.pending.docs }) : null;
+            const previewHash = digestOf(parsed, versions, result.cascades);
+            const impact = deps.impact && result.pending ? await deps.impact({ session, ctx, today: result.pending.today, docs: result.pending.docs, ...options }) : null;
             return { valid: true, errors: [], warnings: [...guardWarnings, ...result.warnings], results: result.results, records: result.records, idMap: result.idMap, sideEffects: result.sideEffects, requiredScopes: scopes, previewHash, impact };
           } catch (error) {
             if (error instanceof DomainError && REPORTED.has(error.code)) {

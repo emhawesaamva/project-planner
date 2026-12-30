@@ -265,6 +265,13 @@ describe('OWN-D95 marking a milestone done whose tasks are all done', () => {
     try {
       const j = await started(r);
       ok(await r.call('POST', `/tasks/${j.b1.id}/status`, { ifMatch: j.b1.version, body: { status: 'done' } }), 200);
+      // owner 2026-12-30: the last open task gets today, and what is planned stands on it; the rule below is for a day that was taken out again
+      const b1 = (await r.call('GET', `/tasks/${j.b1.id}`)).body.data as Row;
+      expect(b1.actualFinish).toBe('2026-12-05');
+      const dated = await view(r, j.p.key);
+      expect(dated.milestones.find((m: Row) => m.id === j.build.id)).toMatchObject({ date: null, plannedDate: '2026-12-05' });
+      expect(dated.schedule.finish).toBe('2026-12-05');
+      ok(await r.call('PATCH', `/tasks/${j.b1.id}`, { ifMatch: b1.version, body: { actualFinish: null } }), 200);
       const plan = await view(r, j.p.key);
       expect(plan.milestones.find((m: Row) => m.id === j.build.id)).toMatchObject({ date: null, plannedDate: '2026-12-07', taskEnd: null });
       expect(plan.schedule.finish).toBe('2026-12-04'); // OWN-D87: 8 days from the start, over the holidays 11/26 and 11/27 (OWN-D99); the two counts differ here only

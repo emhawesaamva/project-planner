@@ -6,7 +6,7 @@ import type { FilterState } from '../../components/index.ts';
 import { planQuery } from '../../components/index.ts';
 import type { LoadData } from './load.ts';
 
-export interface LoadResult { data: LoadData; today: string | null }
+export interface LoadResult { data: LoadData; today: string | null; /** The answer has some of the people only (the person filter). */ somePeople: boolean }
 
 /** `plan.load` for the shared filters and an optional month range; the previous answer stays while the next loads. OWN-D55: the screen sends no `kinds` (the API keeps it). */
 export function useLoad(filters: FilterState, range: { from: string; to: string } | null) {
@@ -17,7 +17,7 @@ export function useLoad(filters: FilterState, range: { from: string; to: string 
     queryFn: async (): Promise<LoadResult> => {
       const body = await unwrapRead(() => api.GET('/plan/load', { params: { query } }));
       const today = body.meta?.today;
-      return { data: body.data, today: typeof today === 'string' ? today : null };
+      return { data: body.data, today: typeof today === 'string' ? today : null, somePeople: query.person !== undefined };
     },
   });
 }

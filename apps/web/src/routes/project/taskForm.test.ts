@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { TEXT_LIMITS } from '@pp/schema';
 import { ApiError } from '../../api/errors.ts';
-import { EMPTY_TASK, TASK_NAME_MAX, TASK_STATUS, bodyOf, canFinish, changedFields, milestoneOptions, readDays, readJiraKeys, readFinish, taskFailure, taskPreview, validateTask, valuesOf } from './taskForm.ts';
+import { EMPTY_TASK, TASK_NAME_MAX, TASK_STATUS, bodyOf, canFinish, changedFields, milestoneOptions, readDays, readJiraKeys, readFinish, taskCut, taskFailure, taskPreview, validateTask, valuesOf } from './taskForm.ts';
 import type { TaskValues } from './taskForm.ts';
 import type { Milestone } from './project.ts';
 
@@ -126,6 +126,14 @@ describe('the task form (R2-PAGE step 4)', () => {
       const old = task(jira('SYN-1', { note: 'agreed\u0085' }));
       expect(save(old, 'SYN-1')).toEqual({});
       expect(save(old, 'SYN-1, SYN-2').externalRefs).toEqual([jira('SYN-1', { note: 'agreed' }), jira('SYN-2')]);
+      // owner 2026-12-30: and the form says so, once the list is sent
+      const said = (from: ReturnType<typeof task>, text: string) => taskCut(from, { ...valuesOf(from, days), externalRefs: text });
+      expect(said(old, 'SYN-1')).toBeNull();
+      expect(said(old, 'SYN-1, SYN-2')).toBe('Hidden characters that cannot be saved are left out of the note on SYN-1. Every character you can see stays.');
+      expect(said(old, 'SYN-2')).toBeNull(); // the reference goes, with its note
+      expect(said(old, 'SYN-1, nonsense')).toBeNull(); // nothing can be saved
+      expect(said(task(jira('SYN-1'), { ...other, note: '\u202epull\u0085' }), 'SYN-1, SYN-2')).toContain('left out of the note on SYN-9.'); // one the field does not show
+      expect(said(task(jira('SYN-1', { note: 'agreed' })), 'SYN-1, SYN-2')).toBeNull();
     });
     it('OWN-D130 [unit] text that is not a Jira key is refused under the field; more than 20 references too', () => {
       for (const bad of ['see the ticket', 'SYN', 'SYN-0', 'SYN-1 SYN-2', 'https://jira.example/browse/SYN-1', 'javascript:alert(1)']) expect(validateTask({ ...EMPTY_TASK, name: 'New', externalRefs: bad }, days), bad).toEqual({ externalRefs: 'Enter Jira keys such as ABC-123, separated by commas.' });

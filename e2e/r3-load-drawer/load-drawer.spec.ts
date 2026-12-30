@@ -64,7 +64,7 @@ test.describe('Load cell drawer (OWN-D141)', () => {
     await cell(page, ada).click();
     await expect(page.getByRole('dialog', { name: 'Ada Alder · Jan 27' })).toBeVisible();
     await expect(page.getByTestId('load-popover-item-long-work')).toContainText('Long Work — 70% allocated · 19 of 19 working days');
-    await expect(page.getByTestId('load-popover-share-short-work')).toHaveText('60.0% of their capacity in Jan 27');
+    await expect(page.getByTestId('load-popover-share-short-work')).toHaveText('60% of their available working days in Jan 27');
     await expect(page.getByTestId('load-popover-whole')).toHaveText('An allocation counts for the whole project. A change here applies to every month of the project, not only to Jan 27.');
 
     const answer = page.waitForResponse((response) => response.url().endsWith('/changes/preview') && response.ok());
@@ -80,7 +80,7 @@ test.describe('Load cell drawer (OWN-D141)', () => {
     await expect(preview(page, short)).toContainText(/short-work End date \S+ → \S+\.$/);
     await expect(cell(page, ada)).toHaveText('95%');
     await expect(cell(page, ada)).toHaveAttribute('data-preview', 'true');
-    await expect(page.getByTestId('load-popover-after')).toHaveText('→ 95.0% after the change');
+    await expect(page.getByTestId('load-popover-after')).toHaveText('→ 95% after the change');
     expect(sent).toEqual([]);
 
     const before = await stored(request, entrySite, bearer, 'short-work', short);
@@ -248,11 +248,11 @@ test.describe('Load cell drawer (OWN-D141)', () => {
     await page.keyboard.press('Escape');
     await expect(cell(page, ada, late)).toBeFocused();
 
-    await visit(page, entrySite, '/people?from=2027-01&to=2028-02', 'load-ready');
+    await visit(page, entrySite, '/people?from=2026-10&to=2027-09', 'load-ready');
     await cell(page, ada).click();
     await field(page, long).click();
     await input(page, long).fill('60');
-    await expect(preview(page, long)).toContainText('The load preview covers Dec 26 to Nov 27 only.');
+    await expect(preview(page, long)).toContainText(/The load preview covers Dec 26 to \w{3} \d\d only\./); // from this month to the last with load (owner 2026-12-30)
     await visit(page, entrySite, '/people?q=long', 'load-ready');
     await cell(page, ada).click();
     await field(page, long).click();

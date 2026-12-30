@@ -15,6 +15,7 @@ const CASES = [
   { name: 'Cal Full', first: 100, second: null, figure: 100, band: 'full', fill: 'rgb(157, 208, 167)', ink: INK, words: '90% to 110%', over: false },
   { name: 'Dee Full', first: 100, second: 5, figure: 105, band: 'full', fill: 'rgb(157, 208, 167)', ink: INK, words: '90% to 110%', over: false },
   { name: 'Dot Edge', first: 100, second: 10, figure: 110, band: 'full', fill: 'rgb(157, 208, 167)', ink: INK, words: '90% to 110%', over: false },
+  { name: 'Edi Heavy', first: 100, second: 10.3, figure: 110.3, band: 'heavy', fill: 'rgb(251, 233, 160)', ink: INK, words: '110% to 130%', over: true }, // owner 2026-12-30: never "110%" when over
   { name: 'Eda Heavy', first: 100, second: 12, figure: 112, band: 'heavy', fill: 'rgb(251, 233, 160)', ink: INK, words: '110% to 130%', over: true },
   { name: 'Eli Heavy', first: 100, second: 20, figure: 120, band: 'heavy', fill: 'rgb(251, 233, 160)', ink: INK, words: '110% to 130%', over: true },
   { name: 'Fay Over', first: 100, second: 40, figure: 140, band: 'over', fill: 'rgb(247, 178, 122)', ink: INK, words: '130% to 150%', over: true },
@@ -64,10 +65,30 @@ test.describe('The six load bands (OWN-D72)', () => {
       await expect(empty).toHaveCSS('background-color', 'rgb(252, 252, 251)');
     }
 
-    // OWN-D74: 112, 120, 140 and 160 are over 110%; 100, 105 and 110 are not
+    // OWN-D74: 110.3, 112, 120, 140 and 160 are over 110%; 100, 105 and 110 are not
     await expect(page.getByTestId('load-heatmap').locator('tfoot th')).toHaveText('People over 110%');
-    await expect(page.getByTestId('load-over-2027-01')).toHaveAttribute('data-count', '4');
+    await expect(page.getByTestId('load-over-2027-01')).toHaveAttribute('data-count', '5');
     await expect(page.getByTestId('load-over-2026-12')).toHaveAttribute('data-count', '0');
     await expectNoSeriousViolations(page, 'People with a cell in every load band');
+
+    // owner 2026-12-30: a filter that leaves projects out narrows the numbers; the colours, the over-allocation and the count stay those of the whole load, and the page says so
+    await expect(page.getByTestId('load-filter-note')).toHaveCount(0);
+    await visit(page, entrySite, '/people?q=Second', 'load-ready');
+    await expect(page.getByTestId('load-filter-note')).toHaveText("The numbers are for the projects shown. The colours and the count of people over 110% are for all of each person's work.");
+    for (const [index, item] of CASES.entries()) {
+      const cell = page.getByTestId(`load-cell-${ids[index]}-2027-01`);
+      const part = Math.round(item.second ?? 0);
+      await expect(cell).toHaveText(`${part}%`);
+      await expect(cell).toHaveAttribute('data-band', item.band);
+      await expect(cell).toHaveAccessibleName(`${item.name}, Jan 27: ${part}% allocated on the projects shown, ${item.figure}% in all, ${item.words}${item.over ? ', over-allocated' : ''}`);
+    }
+    await expect(page.getByTestId('load-over-2027-01')).toHaveAttribute('data-count', '5');
+    await expect(page.getByTestId('load-chart-caption')).toHaveText('Project work on the projects shown, all people');
+    await page.getByTestId(`load-cell-${ids.at(-1)}-2027-01`).click();
+    await expect(page.getByTestId('load-popover-allocated')).toHaveText('60% of their available working days, on the projects shown');
+    await expect(page.getByTestId('load-popover-whole-load')).toHaveText('160% of their available working days, on all their projects: over-allocated');
+    await expect(page.locator('[data-testid^="load-popover-item-"]')).toHaveCount(1);
+    await expect(page.getByTestId('load-popover-share-bands-second')).toHaveText('60% of their available working days in Jan 27');
+    await expectNoSeriousViolations(page, 'People with a project filter and a drawer open');
   });
 });

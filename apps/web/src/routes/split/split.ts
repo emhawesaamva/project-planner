@@ -10,7 +10,7 @@ import type { EntryFailure } from '../../components/entry/failure.ts';
 import type { FieldParse } from '../../components/entry/fieldParse.ts';
 import { endDateSentence, workEndSentences } from '../../components/entry/preview.ts';
 import type { PreviewData, PreviewOp, WorkEndChange } from '../../components/entry/preview.ts';
-import { MAX_OPERATIONS, count } from '../fluent/changes.ts';
+import { MAX_OPERATIONS, count, cutText } from '../fluent/changes.ts';
 import { allocationText } from '../project/assignmentForm.ts';
 import { effort, milestoneLabel, milestoneOrder } from '../project/project.ts';
 import type { Assignment, Dependency, ExternalRef, Milestone, Schedule, Task, UnitContext } from '../project/project.ts';
@@ -110,6 +110,8 @@ export interface SplitPlan {
   late: Dependency[];
   /** How many archived goals of the original are not given to the new project: the server takes none that is newly added. */
   archivedGoals: number;
+  /** Owner 2026-12-30: which of the texts that go lose characters (`cutText`); null when none does. */
+  cut: string | null;
 }
 
 /** What the server hides of a target: it sends `{ archived: true }` or `{ restricted: true }` with no ids, and for a project dependency a title that stands for the real one (OWN-D148, API-070). */
@@ -157,9 +159,10 @@ export function splitPlan(source: SplitSource, incoming: readonly Incoming[], va
   const operations: PreviewOp[] = [];
   const subjects: OpSubject[] = [];
   const said = { milestones, tasks, loose, people, dependencies, repointed, blocked, late, archivedGoals: project.goalIds.length - goalIds.length };
-  if (blocked.length + late.length > 0) return { operations, subjects, ...said }; // OWN-D166: nothing that was read hidden is ever written back; OWN-D172: nor is a day left out
+  if (blocked.length + late.length > 0) return { operations, subjects, ...said, cut: null }; // OWN-D166: nothing that was read hidden is ever written back; OWN-D172: nor is a day left out
   // OWN-D176: every text a record takes along goes through `copyOfStored`: an old one may hold characters that nobody sees and the server refuses on a new record
-  const add = (operation: PreviewOp, subject: OpSubject): void => { operations.push(operation.op === 'create' && operation.entity !== 'projects' ? { ...operation, data: copyOfStored(operation.data) } : operation); subjects.push(subject); };
+  const stored: PreviewOp[] = [];
+  const add = (operation: PreviewOp, subject: OpSubject): void => { if (operation.op === 'create' && operation.entity !== 'projects') stored.push(operation); operations.push(operation.op === 'create' && operation.entity !== 'projects' ? { ...operation, data: copyOfStored(operation.data) } : operation); subjects.push(subject); };
   add({
     op: 'create', entity: 'projects', tempId: 'new',
     data: {
@@ -212,7 +215,7 @@ export function splitPlan(source: SplitSource, incoming: readonly Incoming[], va
   for (const d of dependencies) add({ op: 'delete', entity: 'dependencies', id: d.id, expectedVersion: d.version }, { kind: 'dependency', id: d.id });
   for (const task of tasks) add({ op: 'delete', entity: 'tasks', id: task.id, expectedVersion: task.version }, { kind: 'item', id: task.id });
   for (const m of milestones) add({ op: 'delete', entity: 'milestones', id: m.id, expectedVersion: m.version }, { kind: 'item', id: m.id });
-  return { operations, subjects, ...said };
+  return { operations, subjects, ...said, cut: cutText(stored, project.title) };
 }
 
 /** API-140: a change set takes 500 operations. A split that needs more is refused here, with its count. */

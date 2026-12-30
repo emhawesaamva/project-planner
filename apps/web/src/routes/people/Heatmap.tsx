@@ -84,7 +84,7 @@ export function Heatmap({ data, today, highlight, units, view, preview, onCapaci
   return (
     <>
     <div className="load-heatmap-wrap table-wrap" ref={wrapRef} data-shortcuts="load" role="region" aria-label="Load by person and month" tabIndex={0}>
-      <table className="load-heatmap" role="grid" aria-label="Allocated percentage of capacity, by person and month" data-testid="load-heatmap">
+      <table className="load-heatmap" role="grid" aria-label="Allocated percentage of available working days, by person and month" data-testid="load-heatmap">
         <thead>
           <tr role="row">
             <th scope="col" className="load-corner">Person</th>

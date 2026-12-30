@@ -142,11 +142,8 @@ const personCheck: Check = async ({ db, session, action, before, after, pending,
   ].map(asWarning);
   // UC-25 (OWN-D63): a person made inactive is off every project (OWN-D48): name the plan projects that lose them
   const nowInactive = after.active === false && before !== null && before.active !== false;
-  // OWN-D122: the same for a person made a stakeholder, who has no capacity
+  // OWN-D122: the same for a person made a stakeholder, who has no capacity. Owner 2026-12-30: that the capacity rows go is expected, so no warning says it
   const nowStakeholder = after.kind === 'stakeholder' && before !== null && before.kind !== 'stakeholder';
-  if (nowStakeholder && ((before.capacity as unknown[] | undefined) ?? []).length > 0) {
-    warnings.push({ code: 'person.capacity_removed', severity: 'warning', message: `${String(after.name)} is now a stakeholder and has no capacity: the capacity rows are removed.`, path: '/capacity', params: { rows: (before.capacity as unknown[]).length } });
-  }
   if (nowInactive || nowStakeholder) {
     const args = { access, db, session, pendingOf };
     const assigned = (await holdersAfter(args, 'assignments', 'personId', id)).docs.filter((row) => Number(row.allocationPercent ?? 0) > 0).map((row) => String(row.projectId));

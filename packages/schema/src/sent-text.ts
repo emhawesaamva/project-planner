@@ -25,3 +25,15 @@ export function copyOfStored<T>(value: T, name = false): T {
   if (value === null || typeof value !== 'object') return value;
   return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, copyOfStored(item as unknown, isNameMember(key))])) as T;
 }
+
+/** The texts of several lines (Markdown) of the records that are copied: the only ones that keep an override (`asSent`). */
+const MARKDOWN: ReadonlySet<string> = new Set(['brief', 'description', 'doneWhen']);
+const losesCharacters = (value: unknown, key: string): boolean =>
+  typeof value === 'string' ? hasControls(value) || (!MARKDOWN.has(key) && hasBidi(value))
+  : Array.isArray(value) ? value.some((item: unknown) => losesCharacters(item, key))
+  : value !== null && typeof value === 'object' && Object.entries(value).some(([name, item]) => losesCharacters(item, name));
+/**
+ * Owner 2026-12-30: the members of a stored record (`name`, `note`) that lose characters when it is sent again, so that whoever sends it can say so: what
+ * `copyOfStored` leaves out, and the overrides that the server then takes out of every single line.
+ */
+export const membersCut = (data: Readonly<Record<string, unknown>>): string[] => Object.entries(data).filter(([key, value]) => losesCharacters(value, key)).map(([key]) => key);

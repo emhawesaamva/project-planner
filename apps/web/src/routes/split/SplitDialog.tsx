@@ -8,7 +8,7 @@ import { useNavigate } from 'react-router';
 import { api, unwrapRead } from '../../api/client';
 import { all, useGoalOptions, useSettings, useToday } from '../../api/queries.ts';
 import { Button, Dialog, ErrorState, LoadingState } from '../../components/index.ts';
-import { EntryForm, entryFailure, outcomeUnknown, secretErrors, staleAfterRefusal, useEntryWrite } from '../../components/entry/index.ts';
+import { CutLine, EntryForm, entryFailure, outcomeUnknown, secretErrors, staleAfterRefusal, useEntryWrite } from '../../components/entry/index.ts';
 import type { CustomControl, EntryFailure, FormField } from '../../components/entry/index.ts';
 import { waitingText } from '../../components/entry/preview.ts';
 import { useDryRun } from '../../components/entry/usePreview.ts';
@@ -212,6 +212,7 @@ function SplitForm({ source: live, incoming: liveIncoming, now: liveNow, units, 
         <>
           <h3 className="split-heading">What moves</h3>
           <ul className="split-lines" data-testid="project-split-moves">{moveLines(source, plan).map((line) => <li key={line.key} data-testid={`project-split-move-${line.key}`}>{line.text}</li>)}</ul>
+          <CutLine text={plan.cut} testId="project-split-cut" />
           <h3 className="split-heading">Scope afterwards</h3>
           <ul className="split-lines" data-testid="project-split-scope">
             <li data-testid="project-split-scope-original">{scope?.original}</li>

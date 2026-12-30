@@ -41,7 +41,7 @@ export function useWhatIfAnswer(operations: readonly PreviewOp[], applying = fal
       if (key === '') return null;
       await heavyTurn({ signal, onLimited: () => setLimited(key) });
       setLimited(null);
-      return (await unwrap(api.POST('/changes/preview', { body: { operations: JSON.parse(key) as PreviewOp[] }, signal }))).data;
+      return (await unwrap(api.POST('/changes/preview', { params: { query: { expand: 'load' } }, body: { operations: JSON.parse(key) as PreviewOp[] }, signal }))).data;
     },
   });
   // a project changed since the page read it: with its new version the question is another one and is asked by itself

@@ -9,5 +9,7 @@ export default defineConfig({
   plugins: [react(), { name: 'app-name', transformIndexHtml: (html: string) => html.replaceAll('%APP_NAME%', APP_NAME) }],
   server: { host: '127.0.0.1', port: 5173, strictPort: true, proxy: { '/healthz': 'http://127.0.0.1:3000', '/api': 'http://127.0.0.1:3000' } },
   preview: { host: '127.0.0.1', port: 4173 },
-  build: { outDir: 'dist', sourcemap: false },
+  // Owner 2026-12-30: the pages are files of their own (`shell/lazyPage.tsx`), the stylesheet stays one: its rules keep one order whichever page is opened
+  // first, and a dialog the shell opens over any page (quick add) has the rules of the page it comes from.
+  build: { outDir: 'dist', sourcemap: false, cssCodeSplit: false },
 });

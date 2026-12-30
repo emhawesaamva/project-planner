@@ -2,15 +2,14 @@
 // own: more people, less scope, an earlier start. Pure and read-only: `today` is an argument and nothing is chosen for the planner. The date is always
 // given by the caller; no deadline is read. Every answer is checked before it is given: the project is changed as the planner would change it and its
 // End date is calculated again (`computeSchedules`), so a wait, a holiday and a change of capacity count here exactly as they do in the End date.
-import { dayNumber, fromDayNumber, monthIndex, monthStart, nextWorkingDay } from './dates.ts';
+import { dayNumber, fromDayNumber, monthEnd, monthIndex, monthStart, nextWorkingDay } from './dates.ts';
 import type { PlanDate } from './dates.ts';
 import { WALK_HORIZON, availability, computeSchedules, deriveSize, nextOpen, prepareAssignments, preparePerson, rateOnDay } from './finish.ts';
 import { lastWorkingNumber } from './holidays.ts';
-import { computeLoad } from './load.ts';
+import { OVER_LIMIT, computeLoad, daysPresent } from './load.ts';
 import { shiftWorkingDays, workingDayShift } from './redate.ts';
 import { ceil1 } from './rounding.ts';
 import { waitIntervals, waitSpan } from './waits.ts';
-import { weekdaysInMonth } from './weekdays.ts';
 import { compareText, countsForNothing, isLive } from './calc-types.ts';
 import type { Id, PlanCalcSnapshot, PlanMilestone, PlanWait, ProjectSchedule } from './calc-types.ts';
 
@@ -53,8 +52,6 @@ export interface FinishBy {
 export type FinishByResult = FinishBy | { unavailable: 'event' | 'closed' | 'no_schedule'; missing: ProjectSchedule['missing'] };
 
 const EPSILON = 1e-9;
-/** BR-LOAD-10 (OWN-D74). */
-const LIMIT = 110;
 const round = (x: number, digits: number): number => Number(x.toFixed(digits));
 const ceil2 = (x: number): number => round(Math.ceil(x * 100 - EPSILON) / 100, 2);
 const floorTo = (x: number, factor: number): number => Math.floor(x * factor + 1e-7) / factor;
@@ -210,7 +207,7 @@ function canSupply(snapshot: PlanCalcSnapshot, plan: PlanCalcSnapshot, today: Pl
       worked.set(monthsOf[i] as number, (worked.get(monthsOf[i] as number) ?? 0) + 1);
     });
     let most = 100 * mine.length;
-    if (person.kind !== 'project-manager') for (const [month, count] of worked) most = Math.min(most, ((LIMIT - (elsewhere.get(`${person.id} ${month}`) ?? 0)) * weekdaysInMonth(month)) / count);
+    if (person.kind !== 'project-manager') for (const [month, count] of worked) most = Math.min(most, ((OVER_LIMIT - (elsewhere.get(`${person.id} ${month}`) ?? 0)) * daysPresent({ start: monthStart(month), end: monthEnd(month) }, (day) => availability(capacity, day) !== 0)) / count); // the load's own rule turned round (owner 2026-12-30: its divisor and its limit)
     supply += (Math.max(now, floorTo(most, 10)) / 100) * perPerson; // someone at or above the limit has no room, and keeps what they have
   }
   return supply >= remaining - EPSILON;

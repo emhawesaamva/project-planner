@@ -1,7 +1,7 @@
 [
   {
     "name": "plan_summary",
-    "description": "Start here. Returns today's date and the plan window, how many projects are in the plan and their health, what needs the owner's decision (open proposals), plan-health counts, people allocated over 110 percent, overdue milestones, dependency counts, schedule-note counts, and the current change-feed cursor. Small and cheap; call it before drilling into anything else.",
+    "description": "Start here. Returns today's date and the plan window, how many projects are in the plan and their health, what needs the owner's decision (open proposals), plan-health counts, people allocated over 110 percent in any month that has load, overdue milestones, dependency counts, schedule-note counts, and the current change-feed cursor. Small and cheap; call it before drilling into anything else.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -937,7 +937,7 @@
   },
   {
     "name": "get_person",
-    "description": "Returns one person by name or id: their company, capacity history, project assignments with allocation percentages, dependencies they own, and monthly allocation (default the next six months). Use it before allocating someone.",
+    "description": "Returns one person by name or id: their company, capacity history, project assignments with allocation percentages, dependencies they own, and monthly allocation (default the months get_load shows). Use it before allocating someone.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1035,7 +1035,7 @@
   },
   {
     "name": "get_load",
-    "description": "Returns monthly allocation per person: the percentage of the person's capacity that their assignments claim (100 is fully allocated, above 110 is over-allocated, a project-manager never is: read it from over, not from band, a colour range; capacity changes how fast the work gets done, so only an End date it moves can change a cell), with the team's work in days (a wait pauses its project's people: paused days are left out and listed in pauses; a project with no schedule or a paused one adds no load) and the projects with no one allocated. To see which assignments make up one cell, pass that one person, the month as both from and to, and detail cells.",
+    "description": "Returns monthly allocation per person, in percent: allocation times days worked, divided by the month's working days the person is available (capacity above 0, not weighted). 100 is fully allocated, above 110 is over-allocated, a project-manager never is: read it from over, not from band, a colour range. A capacity above 0 changes a cell only by moving the End date. Also returns the team's work in days (a wait pauses its project's people: paused days are left out and listed in pauses; a project with no schedule or a paused one adds no load) and the projects with no one allocated. To see which assignments make up one cell, pass that one person, the month as both from and to, and detail cells.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1257,7 +1257,7 @@
   },
   {
     "name": "get_schedule_notes",
-    "description": "Returns schedule notes: milestones on a weekend or holiday, past and not done, outside the project's dates or inside a freeze; projects that cannot be scheduled yet (no start, no size or no allocation) or whose work is all done but not closed; projects whose End date is held by their last wait; and people allocated over 110 percent in a month. Run it after any change to start dates, allocations, capacity or milestone dates.",
+    "description": "Returns schedule notes: milestones on a weekend or holiday, past and not done, outside the project's dates or inside a freeze; projects that cannot be scheduled yet (no start, no size or no allocation) or whose work is all done but not closed; projects whose End date is held by their last wait; and people allocated over 110 percent in any month that has load. Run it after any change to start dates, allocations, capacity or milestone dates.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -2149,7 +2149,7 @@
   },
   {
     "name": "update_task_status",
-    "description": "Sets a task's status (not-started, in-progress, done) and optionally adds or updates its external references in the same write. For done, actualFinish is the day the work really finished (not set unless sent, never in the future); moving back from done clears it. Marking a task done lowers the project's remaining work, so its calculated End date can move earlier, unless a dated milestone or a wait holds it; once every task is done it is the latest actualFinish, or with none the planned finish, which can be later. Moving a task back moves it out again: run dryRun first and read finishChanges. Needs the task's current version. Does not change the task's days (effortDays).",
+    "description": "Sets a task's status (not-started, in-progress, done) and optionally adds or updates its external references in the same write. For done, actualFinish is the day the work finished (never in the future; not set unless sent, but the project's last open task gets today); moving back clears it. Marking a task done lowers the project's remaining work, so its calculated End date can move earlier, unless a dated milestone or a wait holds it; once every task is done it is the latest actualFinish (with none the planned finish, which can be later). Moving a task back moves it out: run dryRun first and read finishChanges. Needs the task's current version. Does not change the task's days (effortDays).",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -3891,7 +3891,7 @@
   },
   {
     "name": "undo_change",
-    "description": "Reverses one change set as a new change set (new id, linked to the original), when no later change stands on what it wrote (undo later changes of the same record first) and you hold the authority every reversed operation needs. Use it to take back your own mistaken write, or a change the owner asked you to undo. Find the change set with list_changes. An undo cannot itself be undone: call redo_change on the original. Needs a reason. Report what you undid.",
+    "description": "Reverses one change set as a new change set (new id, linked to the original), when no later change stands on a field it wrote (undo later changes of the same fields first; later changes of other fields stay as they are) and you hold the authority every reversed operation needs. Use it to take back your own mistaken write, or a change the owner asked you to undo. Find the change set with list_changes. An undo cannot itself be undone: call redo_change on the original. Needs a reason. Report what you undid.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -3940,7 +3940,7 @@
   },
   {
     "name": "redo_change",
-    "description": "Repeats a change set that was undone, as a new change set, when no other change stands on it since the undo (redo changes of one record oldest first) and you hold the same authority. Use it to restore a change you undid. Find the original with list_changes (its undoneBy is set). Needs a reason. Report what you redid.",
+    "description": "Repeats a change set that was undone, as a new change set, when no other change stands on its fields since the undo (redo changes of the same fields oldest first) and you hold the same authority. Use it to restore a change you undid. Find the original with list_changes (its undoneBy is set). Needs a reason. Report what you redid.",
     "inputSchema": {
       "type": "object",
       "properties": {

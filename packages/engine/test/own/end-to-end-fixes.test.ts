@@ -26,12 +26,12 @@ const at = (load: ReturnType<typeof computeLoad>, ym: string): number => load.mo
 describe('OWN-D48 capacity 0 and an inactive person', () => {
   it('a week at capacity 0 delivers nothing: the End date moves a week and the load skips the week', () => {
     // Avery 100% on P (10 days from Mon Feb 1), capacity 0 for Feb 8-12: Feb 1-5 deliver 5, Feb 8-12 nothing, Feb 16-19 and 22 the other 5 (Feb 15 is a holiday, OWN-D99): effort finish Mon Feb 22
-    // (Fri Feb 12 without the week off). February: 10 active days of 19, 100 x 10 / 19 = 52.6%, 10 days of work; the 5 days off are counted with the paused days.
+    // (Fri Feb 12 without the week off). February: 10 active days of the 14 Avery is there (19 less the 5 off; owner 2026-12-30), 100 x 10 / 14 = 71.4%, 10 days of work; the 5 days off are counted with the paused days.
     const snapshot = plan({ people: [person('per_a', 'Avery', [{ from: null, percent: 100 }, { from: '2027-02-08', percent: 0 }, { from: '2027-02-15', percent: 100 }])] });
     expect(computeSchedules(snapshot, TODAY)['prj_p']).toMatchObject({ effortFinish: '2027-02-22', finish: '2027-02-22' });
     const load = computeLoad(snapshot, TODAY, RANGE);
     const feb = at(load, '2027-02');
-    expect(row(load, 'per_a')?.allocated[feb]).toBeCloseTo((100 * 10) / 19, 9);
+    expect(row(load, 'per_a')?.allocated[feb]).toBeCloseTo((100 * 10) / 14, 9);
     expect(row(load, 'per_a')?.workDays[feb]).toBeCloseTo(10, 9);
     expect(load.pauses.filter((p) => p.key === 'per_a' && p.monthIndex === load.months[feb]?.index).reduce((sum, p) => sum + p.pausedDays, 0)).toBe(5);
     expect(validate({ ...snapshot, users: [] } as never, TODAY).errors.map((issue) => issue.code)).not.toContain('capacity.percent_range');

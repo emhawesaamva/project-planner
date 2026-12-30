@@ -22,7 +22,11 @@ test.describe('content security policy', () => {
     await page.goto(`${site.api.baseUrl}/dependencies`);
     await expect(page.getByTestId('auth-gate')).toBeVisible();
     expect(await page.evaluate("document.querySelectorAll('style, script:not([src])').length")).toBe(0);
-    await signedIn(page, site, '/dependencies');
+    // owner 2026-12-30: the page's own file, asked for when it is opened, has the headers of the first one
+    const [lazy] = await Promise.all([page.waitForResponse((response) => /\/assets\/Dependencies-[^/]+\.js$/.test(response.url())), signedIn(page, site, '/dependencies')]);
+    expect(lazy.status()).toBe(200);
+    expect(lazy.headers()['cache-control']).toBe('public, max-age=31536000, immutable');
+    expect(lazy.headers()['content-security-policy']).toBe(SEC_340);
     await expect(page.getByTestId('deps-ready')).toBeAttached(); // a real page with figures and a table under the same policy
     await page.getByTestId('shell-user-menu').click(); // a popover, a radio group and a checkbox render under the policy too
     await page.getByTestId('shell-input-density-compact').check();

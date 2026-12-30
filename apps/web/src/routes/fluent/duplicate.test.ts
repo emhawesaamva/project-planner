@@ -1,7 +1,7 @@
 // R3-FLUENT (OWN-D138, UI-707): the creates of a copy. Synthetic values only.
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '../../api/errors.ts';
-import { copyFailure, copyLines, copyOperations, copyRefusal, copyResult, copyValues, tooMany, validateCopy } from './duplicate.ts';
+import { copyCut, copyFailure, copyLines, copyOperations, copyRefusal, copyResult, copyValues, tooMany, validateCopy } from './duplicate.ts';
 import type { CopySource } from './duplicate.ts';
 
 const source = {
@@ -45,6 +45,11 @@ describe('R3-FLUENT duplicate', () => {
     expect(copyValues(String(old.project.title))).toEqual({ title: 'Alpha (copy)', key: 'alpha-copy', keyTyped: '' });
     expect(copyOperations(old as unknown as CopySource, values, new Set())).toEqual(copyOperations(plain as unknown as CopySource, values, new Set()));
     expect(old).toEqual(before);
+    // owner 2026-12-30: and the dialog says so, with the fields; nothing when there is nothing to say
+    const said = copyCut(old as unknown as CopySource, new Set()) ?? '';
+    expect(said).toMatch(/^Hidden characters that cannot be saved are left out of the title of the project, the summary of the project, the Plan brief of the project, the name of milestone "/);
+    expect(said).toMatch(/ and \d+ more\. Every character you can see stays\.$/);
+    expect(copyCut(plain as unknown as CopySource, new Set())).toBeNull();
   });
 
   it('OWN-D140 [unit] the project first with the scope, group, goals, tags and texts; no status, health, rank, Epic, plan name, remaining days or closure', () => {

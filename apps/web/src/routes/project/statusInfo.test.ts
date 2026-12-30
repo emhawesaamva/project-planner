@@ -88,8 +88,10 @@ describe('the project status dialog (OWN-D84)', () => {
   });
   it('names the people whose load changes, once each', () => {
     const cell = (personId: string, name: string, ym: string, before: number, after: number) => ({ personId, name, ym, before, after });
+    expect(loadSentence([{ ...cell('a', 'Avery', '2027-02', 52.63, 110.3), overAfter: true }])).toContain('53% → 110.3%'); // owner 2026-12-30: as in every dialog
+    expect(loadSentence([cell('a', 'Avery', '2027-02', 45.06, 45.12)])).toContain('45.06% → 45.12%');
     expect(loadSentence([])).toBe('Load: no one’s load changes.');
-    expect(loadSentence([cell('a', 'Avery', '2027-01', 20, 0), cell('a', 'Avery', '2026-12', 45.45, 0), cell('b', 'Blake', '2026-12', 10, 0)])).toBe('Total load changes for 2 people: Avery, Dec 2026 to Jan 2027: most in Dec 2026, 45.5% → 0%; Blake, Dec 2026: 10% → 0%.');
+    expect(loadSentence([cell('a', 'Avery', '2027-01', 20, 0), cell('a', 'Avery', '2026-12', 45.45, 0), cell('b', 'Blake', '2026-12', 10, 0)])).toBe('Total load changes for 2 people: Avery, Dec 2026 to Jan 2027: most in Dec 2026, 45% → 0%; Blake, Dec 2026: 10% → 0%.');
     expect(loadSentence(Array.from({ length: 7 }, (_, i) => cell(`p${i}`, `P${i}`, '2026-12', 10, 0)))).toContain('and 2 more.');
   });
   it('says what happens to the closure it has', () => {

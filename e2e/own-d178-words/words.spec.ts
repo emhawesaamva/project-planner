@@ -144,12 +144,14 @@ test('OWN-D173-AC-18 [e2e] a month in which the person is away on some days: no 
   await visit(page, entrySite, `/people/${ids.noor}`, 'person-ready');
   const december = cell(page, 'person-load-2026-12-projects');
   await expect(december).toContainText('Leave Work — no work planned this month');
-  await expect(december).toContainText(/Begun Work — .* days of work · no work on \d+ days/);
+  // owner 2026-12-30: the line counts the days they are available; the days of leave are not said a second time
+  await expect(december).toContainText(/Begun Work — \d+% allocated · \d+ of the \d+ working days they are available \(\d+ in the month\) · .* days of work/);
+  await expect(december).not.toContainText('no work on');
   await expect(december).not.toContainText('paused');
   await visit(page, entrySite, '/people', 'load-ready');
   await cell(page, `load-cell-${ids.noor}-2026-12`).click();
   await expect(cell(page, 'load-popover-paused-wd-leave')).toHaveText('Leave Work — no work planned this month');
-  await expect(cell(page, 'load-popover-item-wd-begun')).toContainText(/no work on \d+ days/);
+  await expect(cell(page, 'load-popover-item-wd-begun')).toContainText(/\d+ of the \d+ working days they are available \(\d+ in the month\)/);
   await expect(cell(page, 'load-popover')).not.toContainText('paused');
 });
 

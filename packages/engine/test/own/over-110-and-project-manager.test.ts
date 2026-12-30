@@ -54,8 +54,8 @@ describe('OWN-D74 over-allocated means over 110 %', () => {
     }
     const snapshot = plan('team', 12);
     expect(computeLoad(snapshot, TODAY).overAllocated).toEqual(['per_m']);
-    expect(notes(snapshot).map((n) => n.text)).toEqual(['Morgan is allocated over 110% in Jan 27, Feb 27 (peak 112.0%)']);
-    expect(loadCheck(snapshot)?.findings.map((f) => f.message)).toEqual(['Morgan is allocated over 110% in Jan 27, Feb 27 (peak 112.0%)']);
+    expect(notes(snapshot).map((n) => n.text)).toEqual(['Morgan is allocated over 110% in Jan 27, Feb 27 (peak 112%)']);
+    expect(loadCheck(snapshot)?.findings.map((f) => f.message)).toEqual(['Morgan is allocated over 110% in Jan 27, Feb 27 (peak 112%)']);
   });
 
   it('OWN-D74 [unit] the limit is fixed: other load bands change the colour and never who is over-allocated', () => {

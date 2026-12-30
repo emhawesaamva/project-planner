@@ -19,7 +19,7 @@ const rowNames = (page: Page) => page.locator('[data-testid="project-milestones-
 const visibleText = (page: Page, number: number) => cell(page, number, 'calculated').evaluate((el) => [...(el as unknown as { childNodes: Iterable<{ nodeType: number; textContent: string | null }> }).childNodes].filter((n) => n.nodeType !== 1).map((n) => n.textContent).join(''));
 
 test.describe('Calculated milestones (OWN-D80)', () => {
-  test('OWN-D80 [e2e] project page: an undated milestone reads "Calculated ‹date›" at its number and says so to a screen reader; Move to offers the planned date', async ({ page, request, entrySite, bearer }) => {
+  test('OWN-D80 [e2e] project page: an undated milestone reads "Calculated ‹date›" at its number and says so to a screen reader; Pin offers it its planned date, and offers nothing to a milestone that is pinned already', async ({ page, request, entrySite, bearer }) => {
     const post = <T,>(path: string, body: Record<string, unknown>, version?: number) => write<T>(request, entrySite, bearer, 'post', path, body, version);
     const person = await post<{ id: string }>('/people', { name: 'Cal Culated', kind: 'team', capacity: [{ from: '2026-01-01', percent: 100 }] });
     await post('/projects', { key: KEY, title: 'Calc Main', startDate: '2026-11-23', lifecycle: 'active' });
@@ -49,9 +49,11 @@ test.describe('Calculated milestones (OWN-D80)', () => {
     await expect(cell(page, 2, 'calculated')).toHaveText('Thu 12/10/26, calculated from the tasks'); // what is read out
     expect(await rowNames(page)).toEqual(['Kickoff', 'Build', 'Accept', 'Go-live']);
     await expect(cell(page, 2, 'fixed')).toHaveCount(0);
-    await expect(cell(page, 4, 'move')).toHaveAccessibleDescription('Pin to 12/16/26');
-    await expect(cell(page, 4, 'move')).toHaveAccessibleName('Pin to 12/16/26: milestone Go-live, its planned date');
+    await expect(cell(page, 4, 'move')).toHaveCount(0); // pinned already (1/29/27), though its planned date is 12/16/26 (owner 2026-12-29)
+    await expect(page.getByRole('button', { name: 'Unpin: milestone Go-live' })).toBeVisible();
     await expect(cell(page, 2, 'move')).toHaveAccessibleDescription('Pin to 12/10/26'); // pins it where it is
+    await expect(cell(page, 2, 'move')).toHaveAccessibleName('Pin to 12/10/26: milestone Build, its planned date');
+    await expect(page.getByTestId('project-milestones-move-all')).toHaveAccessibleDescription('Pin 1 milestone to its planned date');
     await expect(cell(page, 1, 'move')).toHaveCount(0); // done
     await expect(cell(page, 3, 'move')).toHaveCount(0); // no task of its own
     await expect(page.getByTestId('project-section-milestones')).not.toContainText('A task end date is');

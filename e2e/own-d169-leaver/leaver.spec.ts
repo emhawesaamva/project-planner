@@ -144,3 +144,35 @@ test('OWN-D169-AC-08 [e2e] a person added to a project with no schedule: the lin
   await expect(page.getByTestId('person-editform-preview')).toContainText(/leave-empty would have no End date any more \(\d+\/\d+\/27 now\)/);
   await expect(page.getByTestId('person-editform-preview')).not.toContainText('→ 1/11/27');
 });
+
+test('owner 2026-12-30 [e2e] a project that starts today gets its first person, whose work ends today, the very day that stood in for an End date: the line and the server say that it gains one', async ({ page, request, entrySite, bearer }) => {
+  await write(request, entrySite, bearer, 'post', '/projects', { key: 'leave-today', title: 'Leave today', startDate: '2026-12-04', lifecycle: 'active', sizeDays: 1 });
+  await visit(page, entrySite, '/projects/leave-today', 'project-ready');
+  await page.getByTestId('project-assignment-add').click();
+  await page.getByTestId('project-assignmentform-personId').selectOption({ label: 'Olive Owner' });
+  const asked = page.waitForResponse((response) => response.url().endsWith('/changes/preview'));
+  await page.getByTestId('project-assignmentform-allocation').fill('100');
+  const { data } = (await (await asked).json()) as { data: { impact: { finishChanges: Record<string, unknown>[] } } };
+  expect(data.impact.finishChanges).toMatchObject([{ projectKey: 'leave-today', before: '2026-12-04', after: '2026-12-04', hadSchedule: false, hasSchedule: true }]);
+  const line = page.getByTestId('project-assignmentform-preview');
+  await expect(line).toContainText('The project had no End date; it would end 12/4/26.');
+  await expect(line).not.toContainText('No End date moves');
+});
+
+test('owner 2026-12-30 [e2e] a team member with capacity becomes a stakeholder: the preview names the End date that goes and does not warn that the capacity goes', async ({ page, request, entrySite, bearer }) => {
+  const sam = await write<{ id: string }>(request, entrySite, bearer, 'post', '/people', { name: 'Sam Sole', kind: 'team', capacity: [{ from: '2026-01-01', percent: 100 }] });
+  await write(request, entrySite, bearer, 'post', '/projects', { key: 'leave-sole', title: 'Leave sole', startDate: '2026-12-07', lifecycle: 'active', sizeDays: 5 });
+  await write(request, entrySite, bearer, 'post', '/projects/leave-sole/assignments', { personId: sam.id, allocationPercent: 100 });
+  await visit(page, entrySite, '/team', 'team-table');
+  await page.getByTestId(`team-person-${sam.id}-edit`).click();
+  const asked = page.waitForResponse((response) => response.url().endsWith('/changes/preview'));
+  await page.getByTestId('person-editform-kind').selectOption({ label: 'Stakeholder' });
+  const { data } = (await (await asked).json()) as { data: { warnings: { code: string }[] } };
+  expect(data.warnings.map((warning) => warning.code)).toEqual(['person.stakeholder_assigned']);
+  const line = page.getByTestId('person-editform-preview');
+  await expect(line).toContainText('leave-sole would have no End date any more (12/11/26 now)');
+  await expect(line).not.toContainText(/capacity/i);
+  await page.getByTestId('person-editform-save').click();
+  await expect(page.getByTestId('dialog-person-edit')).toBeHidden();
+  expect(await read<{ kind: string; capacity: unknown[] }>(request, entrySite, bearer, `/people/${sam.id}`)).toMatchObject({ kind: 'stakeholder', capacity: [] });
+});

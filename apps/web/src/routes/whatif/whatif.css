@@ -17,7 +17,7 @@
 .whatif-end:not([data-kind='none']) { font-weight: 600; }
 .whatif-load-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pp-space-2) var(--pp-space-4); }
 .whatif-everyone { display: inline-flex; align-items: center; gap: var(--pp-space-1); min-height: 24px; }
-.whatif-load .load-cell.whatif-cell { cursor: default; min-width: 84px; padding: 0 var(--pp-space-2); white-space: nowrap; }
+.whatif-load .load-cell.whatif-cell { min-width: 84px; padding: 0 var(--pp-space-2); white-space: nowrap; }
 .whatif-load .whatif-cell[data-changed='true'] { outline: 2px dashed currentColor; outline-offset: -3px; font-weight: 600; }
 .whatif-over { display: block; font-size: var(--pp-fs-xs); }
 /* On a phone the project's name stays in view while its dates scroll past it. */

@@ -31,7 +31,7 @@ describe('R3-FLUENT follow-ups in one change set', () => {
     } finally { await r.close(); }
   });
 
-  it('OWN-D140 [api] a calculated milestone marked done together with its task keeps the day it showed when that day is sent; the task gets no finish date; one undo restores all', async () => {
+  it('OWN-D140 [api] a calculated milestone marked done together with its task keeps the day it showed when that day is sent; the task, the last open one, finished today; one undo restores all', async () => {
     const r = await refApp({ label: 'flud', clock: CLOCK });
     try {
       const p = await makeProject(r, { type: 'work', lifecycle: 'active', startDate: '2026-12-21' });
@@ -58,7 +58,7 @@ describe('R3-FLUENT follow-ups in one change set', () => {
       ok(written);
       const now = async (path: string) => (await r.call('GET', path)).body.data as Doc;
       expect(await now(`/milestones/${m.id}`)).toMatchObject({ status: 'done', date: '2026-12-23' });
-      expect(await now(`/tasks/${t.id}`)).toMatchObject({ status: 'done', actualFinish: null });
+      expect(await now(`/tasks/${t.id}`)).toMatchObject({ status: 'done', actualFinish: '2026-12-21' }); // owner 2026-12-30
       ok(await r.call('POST', `/changes/${(written.body as unknown as { changeSetId: string }).changeSetId}/undo`, { body: { reason: 'Not yet.' } }));
       expect(await now(`/milestones/${m.id}`)).toMatchObject({ status: 'upcoming', date: null });
       expect(await now(`/tasks/${t.id}`)).toMatchObject({ status: 'not-started' });

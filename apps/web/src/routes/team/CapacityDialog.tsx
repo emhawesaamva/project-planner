@@ -4,14 +4,14 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { FocusEvent, FormEvent } from 'react';
 import { Button, Dialog, ErrorState, LoadingState } from '../../components/index.ts';
-import { DatePicker, WaitingLine, conflictInDialog, entryFailure, previewText, useEntryWrite, useFormEdit } from '../../components/entry/index.ts';
+import { CutLine, DatePicker, WaitingLine, conflictInDialog, entryFailure, previewText, useEntryWrite, useFormEdit } from '../../components/entry/index.ts';
 import type { EntryFailure } from '../../components/entry/index.ts';
 import { NOT_A_CREDENTIAL } from '../../components/notACredential.ts';
 import { LIMITED_TEXT, usePreviewAnswer } from '../../components/entry/usePreview.ts';
 import type { components } from '../../api/generated/schema';
 import { useToday } from '../../api/queries.ts';
 import { useThenReread } from '../settings/writes.ts';
-import { capacityOperation, lineErrors, linesChanged, linesOf, loadSentence, parseFrom, rowsOf, sameRows, sortLines, viewSentences } from './capacityForm.ts';
+import { capacityCut, capacityOperation, lineErrors, linesChanged, linesOf, loadSentence, parseFrom, rowsOf, sameRows, sortLines, viewSentences } from './capacityForm.ts';
 import type { CapacityLine, CapacityRow, LineErrors, LineField, LoadImpact, LoadView } from './capacityForm.ts';
 import { usePerson } from './queries.ts';
 import { capacityChanges } from './team.ts';
@@ -210,6 +210,7 @@ function CapacityForm({ opened, current, today, write, view, onPreview }: { open
           Add row
         </Button>
       </p>
+      <CutLine text={capacityCut(lines, today, start, opened.capacity)} testId="person-capacityform-cut" />
       <p role="status" className="muted entry-line entry-preview entry-blocked" data-testid="person-capacityform-preview">{line}</p>
       <div className="dialog-actions">
         <Button testId="person-capacityform-cancel" onClick={edit.cancel} disabled={pending && failure === null}>Cancel</Button>

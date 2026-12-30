@@ -57,9 +57,10 @@ test.describe('Cross-checks (R2-PAGE)', () => {
   });
 
   test('P03/AC-33 [e2e] moving several milestones at once is one changes.apply, and so one Undo; the page itself holds no Undo control and reads no change set; its writes are undone from the toast or by ⌘Z (R3-UNDO)', async ({ page, request, entrySite, bearer }) => {
-    // a second milestone and task, so two milestones differ from their planned dates
-    const second = await write<{ id: string }>(request, entrySite, bearer, 'post', `/projects/${KEY}/milestones`, { name: 'Second cut', date: '2027-01-29' });
-    const first = (await read<{ id: string; name: string }[]>(request, entrySite, bearer, `/projects/${KEY}/milestones`)).find((m) => m.name === 'First cut');
+    // a second milestone and task, and the first one unpinned, so two milestones have no entered date: only those are offered a pin (owner 2026-12-29)
+    const second = await write<{ id: string }>(request, entrySite, bearer, 'post', `/projects/${KEY}/milestones`, { name: 'Second cut' });
+    const first = (await read<{ id: string; version: number; name: string }[]>(request, entrySite, bearer, `/projects/${KEY}/milestones`)).find((m) => m.name === 'First cut');
+    await write(request, entrySite, bearer, 'patch', `/milestones/${first?.id ?? ''}`, { date: null }, first?.version);
     const tasks = await read<{ id: string; version: number; name: string }[]>(request, entrySite, bearer, `/projects/${KEY}/tasks`);
     await write(request, entrySite, bearer, 'patch', `/tasks/${tasks[0]?.id ?? ''}`, { milestoneId: first?.id ?? '' }, tasks[0]?.version);
     await write(request, entrySite, bearer, 'post', `/projects/${KEY}/tasks`, { name: 'Test', effortDays: 3, milestoneId: second.id });

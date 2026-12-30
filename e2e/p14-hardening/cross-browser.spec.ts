@@ -39,6 +39,7 @@ test('P14-AC-03 [e2e] on this browser every editing surface writes what it says:
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('roadmap-move-title')).toHaveText(`Move "Cross Work on ${browserName}" to start Tue 1/5/27`);
   await expect(page.getByTestId('roadmap-move-save')).toBeFocused();
+  await expect(page.getByTestId('roadmap-move-effect')).toHaveAttribute('data-state', 'ready'); // owner 2026-12-30: Move waits for it
   await page.keyboard.press('Enter');
   await expect.poll(async () => (await stored()).startDate).toBe('2027-01-05');
   // and by the pointer: six days to the right is Mon 1/11

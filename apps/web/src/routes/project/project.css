@@ -48,6 +48,7 @@ dialog.dialog:has(.project-status-list) > h2 { margin: var(--pp-space-5) 0 0; pa
 .project-tasks-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pp-space-2) var(--pp-space-3); margin-bottom: var(--pp-space-2); }
 .project-tasks-bar .project-check { margin-bottom: 0; }
 .project-tasks-bar .btn { text-decoration: none; }
+.project-tasks-asking { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* never a line of its own: the task rows would move under the pointer */
 .project-note, .project-footer { margin: var(--pp-space-2) 0 0; font-size: var(--pp-fs-sm); }
 .project-date { border-bottom: 1px dotted var(--pp-ink-2); }
 .project-date-calculated { position: relative; font-style: italic; color: var(--pp-ink-2); } /* OWN-D80: never looks entered; relative keeps its .sr-only text inside the table's scroll region */

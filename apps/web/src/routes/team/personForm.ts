@@ -6,7 +6,8 @@ import { conflictInDialog, entryFailure } from '../../components/entry/failure.t
 import type { EntryFailure } from '../../components/entry/failure.ts';
 import type { PreviewData, PreviewOp } from '../../components/entry/preview.ts';
 import { serverText } from '../../dates.ts';
-import { loadSentence } from './capacityForm.ts';
+import { CELLS_NAMED, loadSentence, monthLabel } from './capacityForm.ts';
+import type { LoadImpact } from './capacityForm.ts';
 import type { TeamPerson } from './team.ts';
 
 export type PersonBody = Pick<components['schemas']['PeopleCreateRequest'], 'name' | 'kind'> & { company: string | null; active: boolean };
@@ -44,11 +45,23 @@ export function personOperation(person: { id: string; version: number }, patch: 
   return Object.keys(data).length === 0 ? null : [{ op: 'update', entity: 'people', id: person.id, expectedVersion: person.version, data }];
 }
 
-const SAID_BEFORE = ['person.inactive_assigned', 'person.stakeholder_assigned', 'person.capacity_removed'];
-/** What the preview says before the End dates: the projects that lose the person, the capacity that goes, the load that changes. */
+/** Owner 2026-12-30: a project manager is never over-allocated, so a change of kind can change that alone, with the same figure before and after: "Avery is no longer over-allocated in Jan 27, Feb 27". */
+function kindSentences(load: Pick<LoadImpact, 'changedCells'>): string[] {
+  const flagOnly = load.changedCells.filter((cell) => cell.before === cell.after && cell.overBefore !== cell.overAfter);
+  const figures = load.changedCells.filter((cell) => !flagOnly.includes(cell));
+  const said = [true, false].flatMap((becomes) => {
+    const cells = flagOnly.filter((cell) => cell.overAfter === becomes);
+    const more = cells.length - CELLS_NAMED;
+    return cells[0] ? [`${cells[0].name} ${becomes ? 'becomes' : 'is no longer'} over-allocated in ${cells.slice(0, CELLS_NAMED).map((cell) => monthLabel(cell.ym)).join(', ')}${more > 0 ? ` and ${more} more` : ''}`] : [];
+  });
+  return figures.length === 0 && said.length > 0 ? said : [loadSentence({ changedCells: figures }), ...said];
+}
+
+const SAID_BEFORE = ['person.inactive_assigned', 'person.stakeholder_assigned'];
+/** What the preview says before the End dates: the projects that lose the person, the load that changes. */
 export function personSentences(preview: Pick<PreviewData, 'warnings'> & { impact: Pick<NonNullable<PreviewData['impact']>, 'load'> | null }): string[] {
   const warnings = preview.warnings.filter((warning) => SAID_BEFORE.includes(warning.code)).map((warning) => serverText(warning.message).replace(/\.$/, ''));
-  return [...warnings, ...(preview.impact === null ? [] : [loadSentence(preview.impact.load)])];
+  return [...warnings, ...(preview.impact === null ? [] : kindSentences(preview.impact.load))];
 }
 
 export function personFailure(error: unknown, action: 'save' | 'delete'): EntryFailure<PersonField> {

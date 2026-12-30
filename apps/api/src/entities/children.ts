@@ -4,22 +4,22 @@
 // milestone a task leads to, the references a delete would orphan) lives here.
 import type { ClientSession, Document } from 'mongodb';
 import { z } from 'zod';
-import { deleteReferencedIssue, milestonePlannedDates, placeMilestones, taskNameKey, validateMilestone, validateTask } from '@pp/engine/internal';
+import { PLAN_LIFECYCLES, deleteReferencedIssue, milestonePlannedDates, placeMilestones, taskNameKey, validateMilestone, validateTask } from '@pp/engine/internal';
 import { INTERNAL_FIELDS, MILESTONE_DEFAULTS, MilestoneSchema, TASK_DEFAULTS, TaskSchema, externalRefKeysOf, milestoneCreateShape, milestonePatchShape, taskCreateShape, taskPatchShape } from '@pp/schema';
 import type { CheckArgs, EntityDef, RuleError, StoredDoc, WorkingSet, WorkingSlot } from '../services/changes/entity-def.ts';
 import { asError, asWarning, bad } from './projects.ts';
 import { followMilestoneDates } from './follow.ts';
+import { docAfter, storedOf } from './pending.ts';
 import type { Check, Loose } from './projects.ts';
+import { groupBy } from '../services/changes/stored.ts';
 
 const read = (session: ClientSession) => ({ session });
 const refsOf = (doc: Loose): { system: string; key: string }[] => (doc.externalRefs as { system: string; key: string }[] | undefined) ?? [];
 
 /** The project a child belongs to as this change set leaves it: the pending document when the set touches it, else the stored one. */
-export async function projectOf(args: Pick<CheckArgs, 'access' | 'db' | 'session' | 'pendingOf'>, id: string): Promise<Loose | null> {
-  const pending = args.pendingOf('projects');
-  if (pending.has(id)) return (pending.get(id) as Loose | null) ?? null;
-  return (await args.db.collection('projects').findOne({ _id: id as never }, { ...read(args.session), projection: { type: 1, deletedAt: 1, nextMilestoneNumber: 1, startDate: 1 } })) as Loose | null;
-}
+export const projectOf = (args: CheckArgs, id: string): Promise<Loose | null> => docAfter(args, 'projects', id, projectsOf(args), { type: 1, deletedAt: 1, nextMilestoneNumber: 1, startDate: 1 });
+/** The projects of all records of this entity in the change set. */
+const projectsOf = (args: CheckArgs) => (): string[] => [...args.pending.values()].flatMap((doc) => (doc === null ? [] : [String((doc as Loose).projectId)]));
 
 const projectGone = (): RuleError[] => [bad('reference_unresolved', 'The project does not exist or is deleted.', '/projectId')];
 
@@ -141,9 +141,15 @@ async function renumberMilestones(ws: WorkingSet): Promise<(RuleError & { slotId
     return !slot.state.cascadeOnly && (slot.createdHere || numberOf(slot.before) !== numberOf(slot.after)) ? numberOf(slot.after) : undefined;
   };
   const projectIds = new Set(slots.filter((slot) => slot.createdHere || slot.after === null || wantedOf(slot) !== undefined).map((slot) => String(((slot.after ?? slot.before) as Loose).projectId)));
+  if (projectIds.size === 0) return errors;
+  // owner 2026-12-30: the lists of all these projects in one read
+  const lists = groupBy((await ws.db.collection('milestones').find({ projectId: { $in: [...projectIds] }, kind: 'milestone' }, { ...read(ws.session), projection: { projectId: 1, number: 1 }, sort: { _id: 1 } }).toArray()) as unknown as { _id: string; projectId: string; number: number | null }[], (row) => row.projectId);
+  const slotsByProject = groupBy(slots, (slot) => String(((slot.after ?? slot.before) as Loose).projectId));
+  const inSet = new Set(ws.slotsOf('projects').map((slot) => slot.id));
+  await ws.prefetch('projects', [...projectIds].filter((id) => !inSet.has(id)));
   for (const projectId of projectIds) {
-    const own = new Map(slots.filter((slot) => String(((slot.after ?? slot.before) as Loose).projectId) === projectId).map((slot) => [slot.id, slot]));
-    const stored = (await ws.db.collection('milestones').find({ projectId, kind: 'milestone' }, { ...read(ws.session), projection: { number: 1 }, sort: { _id: 1 } }).toArray()) as unknown as { _id: string; number: number | null }[];
+    const own = new Map((slotsByProject.get(projectId) ?? []).map((slot) => [slot.id, slot]));
+    const stored = lists.get(projectId) ?? [];
     const added = [...own.values()].filter((slot) => slot.createdHere && slot.after !== null).sort((a, b) => a.opIndex - b.opIndex);
     const rows = [
       ...stored.filter((row) => own.get(row._id)?.after !== null).map((row) => ({ id: row._id, number: row.number })), // no slot: not in the change set, so it stays
@@ -222,7 +228,7 @@ const milestoneCheck: Check = async (args) => {
   // the numbers the project's other milestones hold after the change (the set's own documents win over the stored ones)
   const siblingNumbers = new Set<number>();
   for (const [id, other] of pending) if (id !== doc._id && other && (other as Loose).projectId === doc.projectId && typeof other.number === 'number') siblingNumbers.add(other.number as number);
-  const stored = await db.collection('milestones').find({ projectId: doc.projectId, number: { $gt: 0 }, _id: { $nin: [...pending.keys()] as never[] } }, { ...read(session), projection: { number: 1 } }).toArray();
+  const stored = await storedOf(args, 'milestones', 'projectId', String(doc.projectId), projectsOf(args), { number: 1 }, { number: { $gt: 0 } });
   for (const row of stored) siblingNumbers.add(Number(row.number));
 
   const errors: RuleError[] = [];
@@ -297,38 +303,62 @@ function prepareTaskUpdate({ current, data }: { before: StoredDoc; current: Stor
       next[key] = value;
     }
   }
-  // OWN-D86: the actual finish is written only when it is sent (done sets no date); leaving done clears it
+  // OWN-D86: the actual finish is written only when it is sent (but for the last open task, `finishOfLastTask`); leaving done clears it
   if (next.status !== 'done' && cur.status === 'done' && !('actualFinish' in data)) next.actualFinish = null;
   next.externalRefKeys = externalRefKeysOf(refsOf(next));
   return { next: next as StoredDoc, errors };
+}
+
+/**
+ * Owner 2026-12-30: the last open task of a project is marked done and no finish day is sent: it finished today. With no finish day on any task the End date is the
+ * planned finish (OWN-D87), which may be later than the day the work was over. Where one change set marks several done, the last of them gets the day. Not for a task that
+ * is added as done (a copy keeps what it was), and not in a closed project, whose End date is its closure date. A reversal puts back what was there.
+ */
+async function finishOfLastTask(ws: WorkingSet): Promise<void> {
+  if (ws.reversal) return;
+  const held = ws.slotsOf('tasks');
+  const statusOf = (doc: StoredDoc | null): unknown => (doc as Loose | null)?.status;
+  const ended = held.filter((slot) => slot.before !== null && statusOf(slot.before) !== 'done' && statusOf(slot.after) === 'done');
+  for (const projectId of new Set(ended.map((slot) => String((slot.after as Loose).projectId)))) {
+    const last = ended.filter((slot) => String((slot.after as Loose).projectId) === projectId).sort((a, b) => a.opIndex - b.opIndex).at(-1);
+    if (!last || ((last.after as Loose).actualFinish ?? null) !== null) continue;
+    if (held.some((slot) => slot.after !== null && String((slot.after as Loose).projectId) === projectId && statusOf(slot.after) !== 'done')) continue;
+    if ((await ws.db.collection('tasks').countDocuments({ projectId, status: { $ne: 'done' }, _id: { $nin: held.map((slot) => slot.id) as never[] } }, { ...read(ws.session), limit: 1 })) > 0) continue;
+    const project = ws.slotsOf('projects').find((slot) => slot.id === projectId)?.after ?? (await ws.db.collection('projects').findOne({ _id: projectId as never }, { ...read(ws.session), projection: { lifecycle: 1 } }));
+    if (!(PLAN_LIFECYCLES as readonly string[]).includes(String((project as Loose | null)?.lifecycle))) continue;
+    last.after = { ...(last.after as StoredDoc), actualFinish: ws.today } as StoredDoc;
+  }
 }
 
 async function tasksAfterOperations(ws: WorkingSet): Promise<{ errors: (RuleError & { slotId: string })[] }> {
   // `sortOrder` of a created task is the project's highest plus one, in operation order (Part 3 section 8)
   const waiting = ws.slotsOf('tasks').filter((slot) => slot.createdHere && slot.after && slot.state.sort === true).sort((a, b) => a.opIndex - b.opIndex);
   const next = new Map<string, number>();
+  const tops = waiting.length === 0 ? new Map<string, number>() : new Map((await ws.db.collection('tasks').aggregate([{ $match: { projectId: { $in: [...new Set(waiting.map((slot) => String((slot.after as Loose).projectId)))] } } }, { $group: { _id: '$projectId', top: { $max: '$sortOrder' } } }], read(ws.session)).toArray()).map((row) => [String(row._id), Number(row.top ?? 0)]));
   for (const slot of waiting) {
     const projectId = String((slot.after as Loose).projectId);
     if (!next.has(projectId)) {
-      const top = await ws.db.collection('tasks').find({ projectId }, { ...read(ws.session), sort: { sortOrder: -1 }, limit: 1, projection: { sortOrder: 1 } }).toArray();
       const held = ws.slotsOf('tasks').flatMap((other) => (other.after && (other.after as Loose).projectId === projectId && other.state.sort !== true ? [Number((other.after as Loose).sortOrder)] : []));
-      next.set(projectId, Math.max(Number(top[0]?.sortOrder ?? 0), ...held, 0) + 1);
+      next.set(projectId, Math.max(tops.get(projectId) ?? 0, ...held, 0) + 1);
     }
     const order = next.get(projectId) as number;
     slot.after = { ...(slot.after as StoredDoc), sortOrder: order };
     next.set(projectId, order + 1);
   }
 
+  await finishOfLastTask(ws);
+
   // OWN-D50: when the set leaves a project with a task that carries days, the project's own size, remaining days and their date are cleared in the same
   // change set (a cascade write on the project: audited, its version rises, reported as side effects). A size the same set writes on purpose is left
   // for the project rule to refuse (`project.size_from_tasks`), never cleared behind the caller's back.
   const touched = new Set(ws.slotsOf('tasks').flatMap((slot) => [slot.after, slot.before]).filter((doc): doc is StoredDoc => doc !== null).map((doc) => String((doc as Loose).projectId)));
+  const held = ws.slotsOf('tasks');
+  const sized = new Set(held.flatMap((slot) => (slot.after !== null && typeof (slot.after as Loose).effortDays === 'number' ? [String((slot.after as Loose).projectId)] : [])));
+  const others = [...touched].filter((projectId) => !sized.has(projectId));
+  if (others.length > 0) for (const projectId of await ws.db.collection('tasks').distinct('projectId', { projectId: { $in: others }, effortDays: { $type: 'number' }, _id: { $nin: held.map((slot) => slot.id) as never[] } }, read(ws.session))) sized.add(String(projectId));
+  await ws.prefetch('projects', sized);
   for (const projectId of touched) {
-    const held = ws.slotsOf('tasks').filter((slot) => String(((slot.after ?? slot.before) as Loose).projectId) === projectId);
-    const heldIds = held.map((slot) => slot.id);
-    const sizedHeld = held.some((slot) => slot.after !== null && typeof (slot.after as Loose).effortDays === 'number');
-    const sizedStored = sizedHeld ? true : (await ws.db.collection('tasks').countDocuments({ projectId, effortDays: { $type: 'number' }, _id: { $nin: heldIds as never[] } }, { ...read(ws.session), limit: 1 })) > 0;
-    if (!sizedStored) continue;
+    if (!sized.has(projectId)) continue;
     const project = ws.slotsOf('projects').find((slot) => slot.id === projectId) ?? (await ws.load('projects', projectId));
     if (!project?.after) continue;
     const doc = project.after as Loose;
@@ -357,7 +387,7 @@ const taskCheck: Check = async (args) => {
   // the other tasks of the project after the change (the set's own documents win over the stored ones)
   const siblingNames = new Set<string>();
   for (const [id, other] of pending) if (id !== doc._id && other && (other as Loose).projectId === doc.projectId) siblingNames.add(taskNameKey(String((other as Loose).name)));
-  const stored = await db.collection('tasks').find({ projectId: doc.projectId, _id: { $nin: [...pending.keys(), doc._id] as never[] } }, { ...read(session), projection: { name: 1 } }).toArray();
+  const stored = await storedOf(args, 'tasks', 'projectId', String(doc.projectId), projectsOf(args), { name: 1 });
   for (const row of stored) siblingNames.add(taskNameKey(String(row.name)));
 
   const issues = validateTask(

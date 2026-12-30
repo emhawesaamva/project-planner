@@ -33,6 +33,7 @@ import { factsOf, horizon, monthLines, noLoadText } from './person.ts';
 import type { PersonAssignment, PersonMonth } from './person.ts';
 import { usePersonPlan, usePlannedProjects } from './queries.ts';
 import type { PersonResult } from './queries.ts';
+import './person.css';
 
 function Section({ id, title, headingRef, children }: { id: string; title: string; headingRef?: Ref<HTMLHeadingElement>; children: ReactNode }) {
   return (

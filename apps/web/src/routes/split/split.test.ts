@@ -56,6 +56,12 @@ describe('the change set of a split', () => {
     expect(JSON.stringify(old)).toContain('\u0085');
     expect(dirty.operations).toEqual(splitPlan(source, incoming, moved, dates, new Set()).operations);
     expect(splitValues(old).title).toBe('Alpha (part 2)');
+    // owner 2026-12-30: said in the preview, with the fields, for what moves only
+    expect(dirty.cut).toMatch(/^Hidden characters that cannot be saved are left out of the title of the project, the name of milestone ".+ and \d+ more\. Every character you can see stays\.$/);
+    expect(dirty.cut).not.toMatch(/[\u0085\u202e]/);
+    const one = splitPlan({ ...source, tasks: source.tasks.map((task) => (['tsk_4', 'tsk_5'].includes(task.id) ? { ...task, name: `${task.name}\u0085` } : task)) }, incoming, values({ moved: 'tsk_5' }), dates, new Set());
+    expect(one.cut).toBe(`Hidden characters that cannot be saved are left out of the name of task "${source.tasks.find((task) => task.id === 'tsk_5')?.name ?? ''}". Every character you can see stays.`);
+    expect(splitPlan(source, incoming, moved, dates, new Set()).cut).toBeNull();
     expect(splitPlan(old, incoming, { ...moved, title: 'Typed\u0085' }, dates, new Set()).operations[0]).toMatchObject({ data: { title: 'Typed\u0085' } }); // judged by the server
   });
 

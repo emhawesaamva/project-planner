@@ -10,7 +10,8 @@ import { ATTACHMENT_DEFAULTS, AttachmentSchema, EMPTY_BRIEF, INTERNAL_FIELDS, PR
 import type { CheckArgs, EntityDef, RuleError, StoredDoc, WorkingSet } from '../services/changes/entity-def.ts';
 import type { OpWarning } from '../registry/types.ts';
 import { followMilestoneDates } from './follow.ts';
-import { docsAfter } from './pending.ts';
+import { docAfter, docsAfter, storedOf } from './pending.ts';
+import { groupBy } from '../services/changes/stored.ts';
 import { RESTRICTED_NAME, seesProject } from './visible.ts';
 import { ARCHIVED_CODE, ARCHIVED_MESSAGE, IN_THE_APP } from '../services/changes/archived.ts';
 
@@ -126,24 +127,23 @@ function prepareUpdate({ before, current, data, restore, today, state }: { befor
 // ---- the rules that read the database ---------------------------------------------------------------------------
 
 /** OWN-D50: the total days of the project's tasks that carry days, as the change set leaves them; null when no task has days. */
-export async function sizedTaskDays(args: Pick<CheckArgs, 'access' | 'db' | 'session' | 'pendingOf'>, projectId: string): Promise<number | null> {
-  const pendingTasks = args.pendingOf('tasks');
-  const stored = (await args.db.collection('tasks').find({ projectId, _id: { $nin: [...pendingTasks.keys()] as never[] } }, { session: args.session, projection: { effortDays: 1 } }).toArray()) as Loose[];
-  const held = [...pendingTasks.values()].filter((task): task is StoredDoc => task !== null && (task as Loose).projectId === projectId) as unknown as Loose[];
+async function sizedTaskDays(args: CheckArgs, projectId: string): Promise<number | null> {
+  const stored = (await storedOf(args, 'tasks', 'projectId', projectId, () => args.pending.keys(), { effortDays: 1 })) as Loose[];
+  const held = [...args.pendingOf('tasks').values()].filter((task): task is StoredDoc => task !== null && (task as Loose).projectId === projectId) as unknown as Loose[];
   const sized = [...stored, ...held].filter((task) => typeof task.effortDays === 'number');
   return sized.length === 0 ? null : Math.round(sized.reduce((sum, task) => sum + (task.effortDays as number), 0) * 1000) / 1000;
 }
 
 /** UC-19 (OWN-D63): the open dependencies of other live projects that wait on this project, as one warning; none when there is none. */
-async function dependentsWarning({ db, session, access, pendingOf }: Pick<CheckArgs, 'db' | 'session' | 'access' | 'pendingOf'>, id: string, what: string, path = '/lifecycle'): Promise<OpWarning[]> {
+async function dependentsWarning(args: CheckArgs, id: string, what: string, path = '/lifecycle'): Promise<OpWarning[]> {
   // as the change set leaves them: one that is resolved together with the close (R3-FLUENT) waits no more
-  const pending = pendingOf('dependencies');
-  const held = [...pending.values()].filter((row): row is StoredDoc => row !== null && (row as Loose).target?.projectId === id && ['open', 'conflict'].includes(String((row as Loose).status)) && (row as Loose).projectId !== id) as unknown as Loose[];
-  const stored = (await db.collection('dependencies').find({ 'target.projectId': id, status: { $in: ['open', 'conflict'] }, projectId: { $ne: id }, _id: { $nin: [...pending.keys()] as never[] } }, { session, projection: { projectId: 1, title: 1 } }).toArray()) as Loose[];
+  const { access } = args;
+  const held = [...args.pendingOf('dependencies').values()].filter((row): row is StoredDoc => row !== null && (row as Loose).target?.projectId === id && ['open', 'conflict'].includes(String((row as Loose).status)) && (row as Loose).projectId !== id) as unknown as Loose[];
+  const stored = ((await storedOf(args, 'dependencies', 'target.projectId', id, () => args.pending.keys(), { projectId: 1, title: 1 }, { status: { $in: ['open', 'conflict'] } })) as Loose[]).filter((row) => row.projectId !== id);
   const rows = [...stored, ...held];
   if (rows.length === 0) return [];
   // OWN-D148: an archived dependent is not named. OWN-D175: the projects too as the change set leaves them
-  const owners = [...(await docsAfter({ access, db, session, pendingOf }, 'projects', [...new Set(rows.map((row) => String(row.projectId)))], { title: 1, planTitle: 1, visibility: 1, deletedAt: 1, archived: 1 })).values()].filter((owner) => owner.deletedAt == null && owner.archived !== true) as Loose[];
+  const owners = [...(await docsAfter(args, 'projects', [...new Set(rows.map((row) => String(row.projectId)))], { title: 1, planTitle: 1, visibility: 1, deletedAt: 1, archived: 1 })).values()].filter((owner) => owner.deletedAt == null && owner.archived !== true) as Loose[];
   const nameOf = new Map(owners.map((owner) => [String(owner._id), seesProject(access, owner) ? String(owner.planTitle ?? owner.title) : null]));
   const live = rows.filter((row) => nameOf.has(String(row.projectId)));
   if (live.length === 0) return [];
@@ -152,8 +152,31 @@ async function dependentsWarning({ db, session, access, pendingOf }: Pick<CheckA
   return [{ code: 'project.has_dependents', severity: 'warning', message: `${live.length} open ${live.length === 1 ? 'dependency waits' : 'dependencies wait'} on this project, which is now ${what}: ${list}.`, path, params: { count: live.length, dependents: list } }];
 }
 
-const check: Check = async ({ db, session, action, before, after, pending, pendingOf, today, access, state, reversal }) => {
-  if (action === 'delete' && after !== null && before !== null) return { errors: [], warnings: await dependentsWarning({ db, session, access, pendingOf }, String(after._id), 'deleted') }; // a soft delete is never refused by validation (DM-207)
+/** Every key a project holds: its own and the retired ones. */
+const keysOf = (project: Loose | null): string[] => (project === null ? [] : [String(project.key), ...((project.previousKeys as { key: string }[] | undefined) ?? []).map((retired) => retired.key)]);
+const planNameOf = (project: Loose): string => planName({ title: String(project.title), planTitle: (project.planTitle as string | null | undefined) ?? null });
+
+/** Who holds each key that the projects of the change set have after it: those projects, and the stored ones the set does not hold (owner 2026-12-30: read once for all). */
+const keyHolders = ({ db, session, pending, once }: CheckArgs): Promise<{ pending: Map<string, string[]>; stored: { keys: string[]; deleted: boolean }[] }> => once('keys', async () => {
+  const held = [...pending].flatMap(([id, project]) => keysOf(project).map((key) => [key, id] as const));
+  const keys = [...new Set(held.map(([key]) => key))];
+  const rows = await db.collection('projects').find({ $or: [{ key: { $in: keys } }, { 'previousKeys.key': { $in: keys } }] }, { session, projection: { deletedAt: 1, key: 1, previousKeys: 1 } }).toArray();
+  return {
+    pending: new Map([...groupBy(held, ([key]) => key)].map(([key, pairs]) => [key, pairs.map(([, id]) => id)])),
+    stored: rows.filter((row) => !pending.has(String(row._id))).map((row) => ({ keys: keysOf(row), deleted: row.deletedAt != null })),
+  };
+});
+
+/** The plan names in use after the change set, by the projects it holds and by the others. */
+const planNames = ({ db, session, pending, once }: CheckArgs): Promise<{ pending: Map<string, string[]>; stored: Set<string> }> => once('plan names', async () => {
+  const held = [...pending].flatMap(([id, project]) => (project !== null && eligible(project) ? [[planNameOf(project), id] as const] : []));
+  const others = await db.collection('projects').find({ lifecycle: { $in: ['proposed', 'active', 'paused'] }, ...IN_THE_APP }, { session, projection: { title: 1, planTitle: 1 } }).toArray();
+  return { pending: new Map([...groupBy(held, ([name]) => name)].map(([name, pairs]) => [name, pairs.map(([, id]) => id)])), stored: new Set(others.filter((other) => !pending.has(String(other._id))).map(planNameOf)) };
+});
+
+const check: Check = async (args) => {
+  const { db, session, action, before, after, pending, pendingOf, today, state, reversal } = args;
+  if (action === 'delete' && after !== null && before !== null) return { errors: [], warnings: await dependentsWarning(args, String(after._id), 'deleted') }; // a soft delete is never refused by validation (DM-207)
   if (action === 'delete' || after === null) return { errors: [] };
   const doc = after as Loose;
   const errors: RuleError[] = [];
@@ -161,8 +184,13 @@ const check: Check = async ({ db, session, action, before, after, pending, pendi
 
   const goalIds = (doc.goalIds as string[]) ?? [];
   // OWN-D175: as the change set leaves them: one that it makes, or that an undo brings back, is known; one that it deletes is not
-  const goals = await docsAfter({ access, db, session, pendingOf }, 'goals', goalIds, { archived: 1 });
-  const groups = await docsAfter({ access, db, session, pendingOf }, 'groups', doc.groupId ? [String(doc.groupId)] : [], { _id: 1 });
+  const everyProject = (): Loose[] => [...pending.values()].filter((other) => other !== null);
+  const goals = new Map<string, Loose>();
+  for (const id of goalIds) {
+    const goal = await docAfter(args, 'goals', id, () => everyProject().flatMap((other) => (other.goalIds as string[] | undefined) ?? []), { archived: 1 });
+    if (goal) goals.set(id, goal);
+  }
+  const group = doc.groupId ? await docAfter(args, 'groups', String(doc.groupId), () => everyProject().flatMap((other) => (other.groupId ? [String(other.groupId)] : [])), { _id: 1 }) : null;
   const restricted = (doc.restrictedTo as string[]) ?? [];
   const users = restricted.length > 0 ? await db.collection('users').find({ _id: { $in: restricted as never[] } }, { ...read, projection: { _id: 1, role: 1 } }).toArray() : [];
 
@@ -177,7 +205,7 @@ const check: Check = async ({ db, session, action, before, after, pending, pendi
       knownGoalIds: new Set(goals.keys()),
       archivedGoalIds: new Set(reversal ? [] : [...goals].filter(([, goal]) => goal.archived === true).map(([id]) => id)), // an undo puts a goal back, it does not add it (OWN-D175)
       beforeGoalIds: (before?.goalIds as string[] | undefined) ?? [],
-      knownGroupIds: new Set(groups.keys()),
+      knownGroupIds: new Set(group ? [String(doc.groupId)] : []),
       ...(restricted.length > 0 ? { users: new Map(users.map((user) => [String(user._id), String(user.role)])) } : {}),
       beforeLifecycle: before ? String(before.lifecycle) : null,
       before: before ? { type: String(before.type), lifecycle: String(before.lifecycle), startDate: (before.startDate as string | null | undefined) ?? null, deletedAt: before.deletedAt ?? null, closureDate: ((before.closure as Loose | null | undefined)?.date as string | undefined) ?? null } : null, // P22 (OWN-D79)
@@ -187,16 +215,16 @@ const check: Check = async ({ db, session, action, before, after, pending, pendi
   const warnings = issues.filter((issue) => issue.severity === 'warning').map(asWarning);
 
   // OWN-D148: what an archive leaves behind: the open dependencies of other projects that wait on this one stay, pointing at a project the plan no longer has
-  if (before !== null && before.archived !== true && doc.archived === true) return { errors, warnings: [...warnings, ...(await dependentsWarning({ db, session, access, pendingOf }, String(doc._id), 'archived', '/archived'))] };
+  if (before !== null && before.archived !== true && doc.archived === true) return { errors, warnings: [...warnings, ...(await dependentsWarning(args, String(doc._id), 'archived', '/archived'))] };
   // an unarchived project is back in the plan: its plan name must still be free (DM-629, judged below with the other rules)
 
   // UC-19, UC-21 (OWN-D63): what a lifecycle change leaves behind
   const lifecycleChanged = before !== null && before.lifecycle !== doc.lifecycle;
-  if (lifecycleChanged && (doc.lifecycle === 'cancelled' || doc.lifecycle === 'deferred')) warnings.push(...(await dependentsWarning({ db, session, access, pendingOf }, String(doc._id), String(doc.lifecycle))));
+  if (lifecycleChanged && (doc.lifecycle === 'cancelled' || doc.lifecycle === 'deferred')) warnings.push(...(await dependentsWarning(args, String(doc._id), String(doc.lifecycle))));
   if (lifecycleChanged && doc.lifecycle === 'complete') {
     const closureDate = typeof (doc.closure as Loose | null)?.date === 'string' ? String((doc.closure as Loose).date) : today;
     const held = (entity: string): Loose[] => [...pendingOf(entity).values()].filter((row): row is StoredDoc => row !== null && (row as Loose).projectId === doc._id) as unknown as Loose[];
-    const stored = async (entity: string): Promise<Loose[]> => (await db.collection(entity).find({ projectId: doc._id, _id: { $nin: [...pendingOf(entity).keys()] as never[] } }, read).toArray()) as Loose[];
+    const stored = async (entity: string): Promise<Loose[]> => (await storedOf(args, entity, 'projectId', String(doc._id), () => pending.keys(), { status: 1, kind: 1, startDate: 1, days: 1 })) as Loose[];
     const tasks = [...(await stored('tasks')), ...held('tasks')].filter((task) => task.status !== 'done').length;
     const milestones = [...(await stored('milestones')), ...held('milestones')].filter((m) => m.kind === 'milestone' && m.status !== 'done').length;
     const waits = [...(await stored('waits')), ...held('waits')].filter((wait) => (waitSpan(String(wait.startDate), Number(wait.days))?.endDate ?? '') > closureDate).length;
@@ -208,8 +236,7 @@ const check: Check = async ({ db, session, action, before, after, pending, pendi
   // P5 (OWN-D76): a start moved without its waits can leave a wait that ends before it: the warning a write of the wait itself gives (UC-09)
   if (state.carry === false && before !== null && doc.type === 'work' && typeof doc.startDate === 'string' && before.startDate !== doc.startDate) {
     const start = doc.startDate;
-    const held = pendingOf('waits');
-    const waits = (await db.collection('waits').find({ projectId: doc._id, _id: { $nin: [...held.keys()] as never[] } }, { ...read, sort: { startDate: 1, _id: 1 } }).toArray()) as Loose[];
+    const waits = ((await storedOf(args, 'waits', 'projectId', String(doc._id), () => pending.keys(), { name: 1, startDate: 1, days: 1 })) as Loose[]).sort((a, b) => (`${String(a.startDate)} ${String(a._id)}` < `${String(b.startDate)} ${String(b._id)}` ? -1 : 1));
     for (const wait of waits) {
       const end = waitSpan(String(wait.startDate), Number(wait.days))?.endDate;
       if (end !== undefined && end < start) warnings.push({ code: 'wait.before_start', severity: 'warning', message: `The wait "${String(wait.name)}" ends on ${end}, before the project starts on ${start}; it pauses nothing.`, path: '/startDate', params: { endDate: end, projectStart: start } });
@@ -225,7 +252,7 @@ const check: Check = async ({ db, session, action, before, after, pending, pendi
   // Only a write that sets one of them is judged, so an untouched project is never blocked; null clears them and is always allowed.
   const sizeSet = (key: 'sizeDays' | 'remainingDays'): boolean => doc[key] !== null && doc[key] !== undefined && (action === 'create' || before === null || before[key] !== doc[key]);
   if (sizeSet('sizeDays') || sizeSet('remainingDays')) {
-    const total = await sizedTaskDays({ access, db, session, pendingOf }, String(doc._id));
+    const total = await sizedTaskDays(args, String(doc._id));
     if (total !== null) errors.push(bad('project.size_from_tasks', `The size comes from the task days (${total} days); remove the days from every task to enter a size.`, sizeSet('sizeDays') ? '/sizeDays' : '/remainingDays', 'validation', { taskDays: total }));
   }
 
@@ -248,32 +275,26 @@ const check: Check = async ({ db, session, action, before, after, pending, pendi
 
   // DM-008, DM-206: the key is unique among keys and retired keys, and soft-deleted projects keep theirs
   // OWN-D175: judged on every key this change set takes: the new one, and each that a second rename in the set only passed over (it is retired as well)
-  const keysOf = (project: Loose | null): string[] => (project === null ? [] : [String(project.key), ...((project.previousKeys as { key: string }[] | undefined) ?? []).map((retired) => retired.key)]);
   const had = new Set(keysOf(before));
   const taken = keysOf(doc).filter((key, index) => !had.has(key) || (index === 0 && before?.key !== key));
   if (taken.length > 0) {
-    for (const [id, other] of pending) if (id !== doc._id && keysOf(other).some((key) => taken.includes(key))) errors.push(bad('project.key_duplicate', 'This key is already used.', '/key', 'duplicate'));
-    const holder = await db.collection('projects').findOne({ _id: { $nin: [...pending.keys()] as never[] }, $or: [{ key: { $in: taken } }, { 'previousKeys.key': { $in: taken } }] }, { ...read, projection: { _id: 1, deletedAt: 1, key: 1 } });
+    const holders = await keyHolders(args);
+    const others = new Set(taken.flatMap((key) => holders.pending.get(key) ?? []).filter((id) => id !== doc._id));
+    for (let count = others.size; count > 0; count -= 1) errors.push(bad('project.key_duplicate', 'This key is already used.', '/key', 'duplicate'));
+    const holder = holders.stored.find((project) => project.keys.some((key) => taken.includes(key)));
     const own = keysOf(doc).lastIndexOf(String(doc.key)) > 0; // a retired key is not reused, not even by its own project
-    if (holder || own) {
+    if (holder !== undefined || own) {
       // V3: a soft-deleted holder is not identified; the code is generic
-      const hidden = holder !== null && holder.deletedAt != null;
+      const hidden = holder?.deleted === true;
       errors.push(hidden ? bad('value_unavailable', 'That value is unavailable.', '/key', 'duplicate') : bad('project.key_duplicate', 'This key is already used.', '/key', 'duplicate'));
     }
   }
 
   // DM-629, owner ruling R16: no two plan projects share a plan name (OWN-D22: a plan project is not deleted and in a plan lifecycle, ranked or not)
   if (eligible(doc)) {
-    const mine = planName({ title: doc.title, planTitle: doc.planTitle ?? null });
-    let clash = false;
-    for (const [id, other] of pending) {
-      const o = other as Loose | null;
-      if (id !== doc._id && o && eligible(o) && planName({ title: o.title, planTitle: o.planTitle ?? null }) === mine) clash = true;
-    }
-    if (!clash) {
-      const others = await db.collection('projects').find({ lifecycle: { $in: ['proposed', 'active', 'paused'] }, ...IN_THE_APP, _id: { $nin: [...pending.keys()] as never[] } }, { ...read, projection: { title: 1, planTitle: 1 } }).toArray();
-      clash = others.some((other) => planName({ title: String(other.title), planTitle: (other.planTitle as string | null) ?? null }) === mine);
-    }
+    const mine = planNameOf(doc);
+    const names = await planNames(args);
+    const clash = names.stored.has(mine) || (names.pending.get(mine) ?? []).some((id) => id !== doc._id);
     if (clash) errors.push(bad('project.plan_name_duplicate', 'Another plan project has the same plan name.', '/title'));
   }
   return { errors, warnings };
@@ -291,11 +312,23 @@ const check: Check = async ({ db, session, action, before, after, pending, pendi
  */
 async function startMoveCascade(ws: WorkingSet): Promise<{ errors: (RuleError & { slotId: string })[] }> {
   if (ws.channel === 'migration' || ws.reversal) return { errors: [] }; // an undo restores exactly what the original wrote
-  for (const slot of ws.slotsOf('projects')) {
-    if (!slot.before || !slot.after || slot.createdHere || slot.state.cascadeOnly || slot.state.carry === false) continue;
+  const moved = ws.slotsOf('projects').filter((slot) => {
+    if (!slot.before || !slot.after || slot.createdHere || slot.state.cascadeOnly || slot.state.carry === false) return false;
+    const [from, to] = [(slot.before as Loose).startDate, (slot.after as Loose).startDate];
+    return typeof from === 'string' && typeof to === 'string' && from !== to && slot.after.deletedAt == null;
+  });
+  // owner 2026-12-30: the dated items of all of them in one read
+  const rowsOf = async (entity: string, filter: Record<string, unknown>): Promise<Map<string, Loose[]>> => {
+    if (moved.length === 0) return new Map<string, Loose[]>();
+    const rows = (await ws.db.collection(entity).find({ projectId: { $in: moved.map((slot) => slot.id) }, ...filter }, { session: ws.session, projection: { projectId: 1, date: 1 } }).toArray()) as Loose[];
+    await ws.prefetch(entity, rows.map((row) => String(row._id)));
+    return groupBy(rows, (row) => String(row.projectId));
+  };
+  const milestones = await rowsOf('milestones', { kind: 'milestone', status: { $ne: 'done' }, date: { $type: 'string' } });
+  const waits = await rowsOf('waits', {});
+  for (const slot of moved) {
     const before = slot.before as Loose;
     const after = slot.after as Loose;
-    if (typeof before.startDate !== 'string' || typeof after.startDate !== 'string' || before.startDate === after.startDate || after.deletedAt != null) continue;
     if (after.type === 'event' && before.type === 'event') {
       // UC-24 (OWN-D64, owner: yes) as amended by OWN-D150 (a): an event keeps its length in working days and its milestones keep their place in it: the
       // finish and the milestones that are not done move by the same number of working days as the start (BR-MOVE-1: weekends and holidays skipped; a date
@@ -309,8 +342,7 @@ async function startMoveCascade(ws: WorkingSet): Promise<{ errors: (RuleError & 
         }
       }
       const held = new Set(ws.slotsOf('milestones').map((other) => other.id));
-      const rows = await ws.db.collection('milestones').find({ projectId: slot.id, kind: 'milestone', status: { $ne: 'done' }, date: { $type: 'string' } }, { session: ws.session, projection: { _id: 1, date: 1 } }).toArray();
-      for (const row of rows) {
+      for (const row of milestones.get(slot.id) ?? []) {
         if (held.has(String(row._id)) || shiftWorkingDays(String(row.date), days) === row.date) continue; // named by the change set, or it stays where it is
         const target = await ws.load('milestones', String(row._id));
         const doc = target?.after as Loose | null | undefined;
@@ -323,9 +355,8 @@ async function startMoveCascade(ws: WorkingSet): Promise<{ errors: (RuleError & 
     if (after.type !== 'work' || before.type !== 'work') continue;
     const shift = workingDayShift(before.startDate, after.startDate);
     if (shift === 0) continue;
-    const move = async (entity: 'milestones' | 'waits', filter: Record<string, unknown>, field: 'date' | 'startDate'): Promise<void> => {
+    const move = async (entity: 'milestones' | 'waits', rows: readonly Loose[], field: 'date' | 'startDate'): Promise<void> => {
       const held = new Set(ws.slotsOf(entity).map((other) => other.id));
-      const rows = await ws.db.collection(entity).find({ projectId: slot.id, ...filter }, { session: ws.session, projection: { _id: 1 } }).toArray();
       for (const row of rows) {
         const id = String(row._id);
         if (held.has(id)) continue; // named by the change set itself: the caller's value stands
@@ -335,8 +366,8 @@ async function startMoveCascade(ws: WorkingSet): Promise<{ errors: (RuleError & 
         target.after = { ...doc, [field]: shiftWorkingDays(doc[field] as string, shift) } as unknown as StoredDoc;
       }
     };
-    await move('milestones', { kind: 'milestone', status: { $ne: 'done' }, date: { $type: 'string' } }, 'date');
-    await move('waits', {}, 'startDate');
+    await move('milestones', milestones.get(slot.id) ?? [], 'date');
+    await move('waits', waits.get(slot.id) ?? [], 'startDate');
   }
   await followMilestoneDates(ws); // UC-23: a needed-by date that equalled a moved milestone follows it
   return { errors: [] };

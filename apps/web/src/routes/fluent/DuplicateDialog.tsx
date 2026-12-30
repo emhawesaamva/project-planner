@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Button, Dialog, LoadingState } from '../../components/index.ts';
-import { EntryForm, listLoad, secretErrors, useEntryWrite } from '../../components/entry/index.ts';
+import { CutLine, EntryForm, listLoad, secretErrors, useEntryWrite } from '../../components/entry/index.ts';
 import type { FormField } from '../../components/entry/index.ts';
 import { LIMITED_TEXT, usePreviewAnswer } from '../../components/entry/usePreview.ts';
 import { useGoalOptions } from '../../api/queries.ts';
@@ -12,7 +12,7 @@ import { settleNew } from '../projects/newProjectForm.ts';
 import type { NewValues } from '../projects/newProjectForm.ts';
 import { freeKey } from '../split/split.ts';
 import { applyOperations } from './changes.ts';
-import { copyFailure, copyLines, copyOperations, copyRefusal, copyResult, copyValues, tooMany, validateCopy } from './duplicate.ts';
+import { copyCut, copyFailure, copyLines, copyOperations, copyRefusal, copyResult, copyValues, tooMany, validateCopy } from './duplicate.ts';
 import type { CopyField, CopySource, CopyValues } from './duplicate.ts';
 import { NO_KEYS, useTakenKeys } from './reads.ts';
 import './fluent.css';
@@ -46,6 +46,7 @@ function DuplicateForm({ source: live, taken, onClose }: { source: CopySource; t
   const over = tooMany(operations);
   // OWN-D126, OWN-D170: the form marks text shaped like a secret and holds Save; nothing is asked of the server with it either
   const wrong = Object.keys(validateCopy(values)).length > 0 || Object.keys(secretErrors(['title', 'key'], {}, values)).length > 0;
+  const cut = copyCut(source, archived);
   const ready = goals.data !== undefined && over === null && !wrong;
   const answer = usePreviewAnswer(ready ? operations : null);
   const refusal = answer.state === 'ready' && !write.pending && sent !== JSON.stringify(operations) ? copyRefusal(answer.data) : null;
@@ -73,7 +74,7 @@ function DuplicateForm({ source: live, taken, onClose }: { source: CopySource; t
           void write.run('save', async () => { const written = await applyOperations(copy); made.key = next.key.trim(); return written; }, `Project "${next.title.trim()}" created as a copy of "${source.project.title}".`, 'toast-project-copy');
         }}
       >
-        <div className="fluent-result" data-testid="project-copyform-about">{copyLines(source, archived).map((line) => <p key={line}>{line}</p>)}</div>
+        <div className="fluent-result" data-testid="project-copyform-about">{copyLines(source, archived).map((line) => <p key={line}>{line}</p>)}<CutLine text={cut} testId="project-copyform-cut" /></div>
         {over ? <p role="alert" className="field-error" data-testid="project-copyform-toomany">{over}</p> : null}
         <div role="status" className="fluent-result" data-testid="project-copyform-result">{answer.state === 'ready' && answer.data.valid ? copyResult(answer.data, source).map((line) => <p key={line}>{line}</p>) : answer.state === 'failed' && answer.limited ? <p>{LIMITED_TEXT}</p> : null}</div>
       </EntryForm>

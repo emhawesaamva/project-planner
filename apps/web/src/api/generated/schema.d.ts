@@ -184,7 +184,7 @@ export interface paths {
         };
         /**
          * List change sets
-         * @description Change sets newest first (`sort=-at`; `at` is the only sort key); those of one instant in the order they were committed, the later one first. Filters `actorId`, `tokenId`, `channel`, `projectId` (an id), `proposalId`, `at` (with `.gte` and `.lte`) and `undoable=true`, which keeps the change sets `changes.undo` may still consider: not undone, not an undo, not a migration run (version and reference blockers are checked by the undo itself). `expand=labels` adds to each of the `entities` its `label` (the name after the change, before it for a delete; an allocation is named for the person it had in that change; null when it is not known), `labelBefore` (only when the change moved an allocation from one person to another: who had it before), `projectKey`, `projectTitle` and `changedPaths` (JSON pointers; empty for a create or a delete); an update of a project that changed its lifecycle or archived it also has `lifecycle` or `archived` with the value `before` and `after` (absent when the audit does not hold them). Never part of the presentation audience (403).
+         * @description Change sets newest first (`sort=-at`; `at` is the only sort key), in the order they were committed: of two writes that overlapped, or of one instant, the one committed later comes first. Filters `actorId`, `tokenId`, `channel`, `projectId` (an id), `proposalId`, `at` (with `.gte` and `.lte`) and `undoable=true`, which keeps the change sets `changes.undo` may still consider: not undone, not an undo, not a migration run (version and reference blockers are checked by the undo itself). `expand=labels` adds to each of the `entities` its `label` (the name after the change, before it for a delete; an allocation is named for the person it had in that change; null when it is not known), `labelBefore` (only when the change moved an allocation from one person to another: who had it before), `projectKey`, `projectTitle` and `changedPaths` (JSON pointers; empty for a create or a delete); an update of a project that changed its lifecycle or archived it also has `lifecycle` or `archived` with the value `before` and `after` (absent when the audit does not hold them). Never part of the presentation audience (403).
          */
         get: operations["changes.list"];
         put?: never;
@@ -230,7 +230,7 @@ export interface paths {
         put?: never;
         /**
          * Preview a change set
-         * @description Applies the operations to the current data without writing anything and returns the validation members of `ChangePreview`: `valid`, `errors`, `warnings`, `results`, `records`, `idMap`, `sideEffects`, `requiredScopes` and the `previewHash` that `changes.apply` accepts. `valid: false` is still 200; a malformed list is 422 and a stale `expectedVersion` is 409. `impact` is the engine before-and-after of the change (finish changes, schedule notes, health, tracker counts, load cells with whether each is over-allocated before and after, project work, size bands; API-141, API-188), null when `valid` is false. `settings` operations, project and person deletes, the restore form and the archive form of a project (`update` with `archived`, OWN-D148) may be previewed here and are applied only by their dedicated operations.
+         * @description Applies the operations to the current data without writing anything and returns the validation members of `ChangePreview`: `valid`, `errors`, `warnings`, `results`, `records`, `idMap`, `sideEffects`, `requiredScopes` and the `previewHash` that `changes.apply` accepts. `valid: false` is still 200; a malformed list is 422 and a stale `expectedVersion` is 409. `impact` is the engine before-and-after of the change (finish changes, schedule notes, health, tracker counts, load cells with whether each is over-allocated before and after, project work, size bands; API-141, API-188), null when `valid` is false. The schedule notes, the health and the load cells cover every month in which anyone has load, not only the default window. `expand=load` adds `impact.loadAfter`: what the change makes of the lines of `plan.load` in the default window (the cells that differ, with their new or changed lines and pauses and the ones that are gone; anything else stays as `plan.load` gives it). `settings` operations, project and person deletes, the restore form and the archive form of a project (`update` with `archived`, OWN-D148) may be previewed here and are applied only by their dedicated operations.
          */
         post: operations["changes.preview"];
         delete?: never;
@@ -270,7 +270,7 @@ export interface paths {
         put?: never;
         /**
          * Redo an undone change set
-         * @description Re-submits the stored operations of an undone change set as a new change set (`redoes` names the original) when the original has an undo and no redo, no other change stands on what the undo wrote and no project it touches is deleted. A touched document may have changed since only when every later change set that wrote it has come to nothing (for an undone one: redone) and the fields still hold what the undo wrote: so changes of one record are redone oldest first (OWN-D164). Each `expectedVersion` becomes the current version, created records get fresh ids, and an operation that names a record an earlier redo made again is repeated on that one; `"@tempId"` references resolve afresh. Otherwise 409 `redo_blocked`. A token must send a `reason` of 5 to 500 characters. The redo is an ordinary change set and can be undone. Send an `Idempotency-Key`.
+         * @description Re-submits the stored operations of an undone change set as a new change set (`redoes` names the original) when the original has an undo and no redo, no other change stands on a field the undo wrote or the redo would write and no project it touches is deleted. A touched document may have changed since in other fields, which stay as they are; a later change of the same field must have come to nothing (for an undone one: redone), so changes of one field are redone oldest first (OWN-D164). Each `expectedVersion` becomes the current version, a project or a person whose add was undone comes out of the trash with the id, key and name it had, other created records get fresh ids, and an operation that names a record an earlier redo made again is repeated on that one; `"@tempId"` references resolve afresh. Otherwise 409 `redo_blocked`. A token must send a `reason` of 5 to 500 characters. The redo is an ordinary change set and can be undone. Send an `Idempotency-Key`.
          */
         post: operations["changes.redo"];
         delete?: never;
@@ -290,7 +290,7 @@ export interface paths {
         put?: never;
         /**
          * Undo a change set
-         * @description Reverses a change set as a new change set (`undoes` names the original) when no later change stands on what it wrote, no document outside it refers to one the undo would delete, no project it touches is deleted (restore the project first; undoing the delete of a project is the exception), the original is not itself an undo, not already undone and not a migration run. A document it touched may have changed since only when every later change set that wrote it has come to nothing (undone, or redone and undone again) and the fields to put back still hold what this change set wrote: so changes of one record are undone newest first. A milestone or project whose number only made room for another milestone does not count (OWN-D164). Otherwise 409 `undo_blocked` with `blockers` or a `reason` (`already_undone`, `is_undo`, `migration_channel`). Created children are deleted, a created project or person is soft-deleted, deleted children come back with their ids, a soft-deleted project is restored exactly as it was (its old position in the ranking, then renumbered 1..n), an update gets its previous values back; a milestone comes back at its number and the others make room, so numbers stay 1 to N (OWN-D85). A token must send a `reason` of 5 to 500 characters; a session may leave it out. No preview and no dry run. Send an `Idempotency-Key`.
+         * @description Reverses a change set as a new change set (`undoes` names the original) when no later change stands on a field it wrote, no document outside it refers to one the undo would delete, no project it touches is deleted (restore the project first; undoing the delete of a project is the exception), the original is not itself an undo, not already undone and not a migration run. A document it touched may have changed since: a later change of other fields stays as it is, and only the fields this change set wrote get their previous values back, on top of the record as it is now. A later change of the same field must have come to nothing first (undone, or redone and undone again), so changes of one field are undone newest first; any later change of a record stands in the way when the undo would take that record away. It is also refused when the older value would break a rule beside the newer ones (a done milestone would lose its date). A milestone or project whose number only made room for another milestone does not count (OWN-D164). Otherwise 409 `undo_blocked` with `blockers` or a `reason` (`already_undone`, `is_undo`, `migration_channel`). Created children are deleted, a created project or person is soft-deleted, deleted children come back with their ids, a soft-deleted project is restored exactly as it was (its old position in the ranking, then renumbered 1..n), an update gets its previous values back; a milestone comes back at its number and the others make room, so numbers stay 1 to N (OWN-D85). A token must send a `reason` of 5 to 500 characters; a session may leave it out. No preview and no dry run. Send an `Idempotency-Key`.
          */
         post: operations["changes.undo"];
         delete?: never;
@@ -778,7 +778,7 @@ export interface paths {
         head?: never;
         /**
          * Change a person
-         * @description Patches the person. `kind` `project-manager` changes no allocation, work or End date: it only takes the person out of the load bands and the over-allocation checks. `kind` `stakeholder` means no capacity: the capacity rows are removed in the same change (warning `person.capacity_removed`), their assignments count for nothing (warning `person.stakeholder_assigned` names the projects), and `capacity` rows are refused (`person.stakeholder_capacity`). `capacity` replaces the whole availability history (the server sorts it). `include=loadImpact` adds `meta.loadImpact`: the load cells the change moved (API-183).
+         * @description Patches the person. `kind` `project-manager` changes no allocation, work or End date: it only takes the person out of the load bands and the over-allocation checks. `kind` `stakeholder` means no capacity: the capacity rows are removed in the same change, their assignments count for nothing (warning `person.stakeholder_assigned` names the projects), and `capacity` rows are refused (`person.stakeholder_capacity`). `capacity` replaces the whole availability history (the server sorts it). `include=loadImpact` adds `meta.loadImpact`: the load cells the change moved (API-183).
          */
         patch: operations["people.update"];
         trace?: never;
@@ -920,7 +920,7 @@ export interface paths {
         };
         /**
          * The plan health report
-         * @description The checks of BR-HEALTH in their fixed order, each with its findings; `check` narrows them and `itemsPerCheck` (1 to 200) cuts each list and adds `findingCount` and `truncated` (API-104). Info findings never make `ok` false. Every `plan.*` response is `{data, meta}` with `meta.today`, `asOf`, `audience`, `generatedAt` and `engineVersion` (API-094); one database snapshot serves the whole response (API-106); a parameter the model does not use is 422 `unknown_parameter` (API-085). `asOf` is for owners and planners (403 otherwise).
+         * @description The checks of BR-HEALTH in their fixed order, each with its findings; with no `from` and `to` the load check reads every month in which anyone has load (`window` of the answer says which); `check` narrows them and `itemsPerCheck` (1 to 200) cuts each list and adds `findingCount` and `truncated` (API-104). Info findings never make `ok` false. Every `plan.*` response is `{data, meta}` with `meta.today`, `asOf`, `audience`, `generatedAt` and `engineVersion` (API-094); one database snapshot serves the whole response (API-106); a parameter the model does not use is 422 `unknown_parameter` (API-085). `asOf` is for owners and planners (403 otherwise).
          */
         get: operations["plan.health"];
         put?: never;
@@ -940,7 +940,7 @@ export interface paths {
         };
         /**
          * The load model: allocation per person and month
-         * @description A cell is the percentage of a person's available time that their allocations claim in the month (BR-LOAD). `band` and `qBand` name the colour range of a cell, from the five thresholds in `bands` (`none`, `light`, `under`, `full`, `heavy`, `over`, `critical`; BR-LOAD-9); over-allocated is `over` and `qOver` (above 110.05), not the band. A person of kind `project-manager` is not measured: every `band` and `qBand` is `light` and no `over` is true, while the figures, the work and `team` count as for everyone. A stakeholder has no capacity: no row, no work and no part of `team`. `person` restricts rows only; `team` still sums every row of the kept projects (API-099). `detail=matrix` omits the contributions and the cell strings; `kinds` filters person rows by kind. Restricted work is summed into one contribution per cell, labelled "Restricted project" ("Other work" under the presentation audience). Every `plan.*` response is `{data, meta}` with `meta.today`, `asOf`, `audience`, `generatedAt` and `engineVersion` (API-094); one database snapshot serves the whole response (API-106); a parameter the model does not use is 422 `unknown_parameter` (API-085). `asOf` is for owners and planners (403 otherwise).
+         * @description A cell is what a person's allocations claim in the month, in percent (BR-LOAD): each allocation times the working days it is worked on, divided by the working days of the month on which the person is available (capacity above 0; `availableWeekdays` of a contribution). A day at any other capacity counts whole, so the figure is not weighted by capacity; a month with no available day is 0. `band` and `qBand` name the colour range of a cell, from the five thresholds in `bands` (`none`, `light`, `under`, `full`, `heavy`, `over`, `critical`; BR-LOAD-9); over-allocated is `over` and `qOver` (above 110.05), not the band. With a filter that leaves projects out (`goal`, `group`, `lifecycle`, `q`) the figures count the kept projects only, while the bands, `over`, `qOver`, `overMonths` and `overAllocated` stay those of the person's whole load, which `allocatedAll` then gives per month. A person of kind `project-manager` is not measured: every `band` and `qBand` is `light` and no `over` is true, while the figures, the work and `team` count as for everyone. A stakeholder has no capacity: no row, no work and no part of `team`. `person` restricts rows only; `team` still sums every row of the kept projects (API-099). `detail=matrix` omits the contributions and the cell strings; `kinds` filters person rows by kind. Restricted work is summed into one contribution per cell, labelled "Restricted project" ("Other work" under the presentation audience). Every `plan.*` response is `{data, meta}` with `meta.today`, `asOf`, `audience`, `generatedAt` and `engineVersion` (API-094); one database snapshot serves the whole response (API-106); a parameter the model does not use is 422 `unknown_parameter` (API-085). `asOf` is for owners and planners (403 otherwise).
          */
         get: operations["plan.load"];
         put?: never;
@@ -960,7 +960,7 @@ export interface paths {
         };
         /**
          * The person page: availability, assignments and load
-         * @description `include` (any of capacity, assignments, load; default all) and `from`, `to` (default the next six months) shape the page. Assignments, milestones and dependencies of hidden projects are omitted; their allocation still counts in `load`. Every `plan.*` response is `{data, meta}` with `meta.today`, `asOf`, `audience`, `generatedAt` and `engineVersion` (API-094); one database snapshot serves the whole response (API-106); a parameter the model does not use is 422 `unknown_parameter` (API-085). `asOf` is for owners and planners (403 otherwise).
+         * @description `include` (any of capacity, assignments, load; default all) and `from`, `to` (default the plan window, as in `plan.load`) shape the page. Assignments, milestones and dependencies of hidden projects are omitted; their allocation still counts in `load`. Every `plan.*` response is `{data, meta}` with `meta.today`, `asOf`, `audience`, `generatedAt` and `engineVersion` (API-094); one database snapshot serves the whole response (API-106); a parameter the model does not use is 422 `unknown_parameter` (API-085). `asOf` is for owners and planners (403 otherwise).
          */
         get: operations["plan.person"];
         put?: never;
@@ -1080,7 +1080,7 @@ export interface paths {
         };
         /**
          * Schedule notes
-         * @description The schedule notes of BR-SCHEDNOTES in the engine's order, each with a stable `key`, its entity (milestone, project or person) with id and version, and the counts by code (API-103). `limit` (1 to 500, default 200) and `cursor` page the notes; the counts cover every note of the filter. Every `plan.*` response is `{data, meta}` with `meta.today`, `asOf`, `audience`, `generatedAt` and `engineVersion` (API-094); one database snapshot serves the whole response (API-106); a parameter the model does not use is 422 `unknown_parameter` (API-085). `asOf` is for owners and planners (403 otherwise).
+         * @description The schedule notes of BR-SCHEDNOTES in the engine's order, each with a stable `key`, its entity (milestone, project or person) with id and version, and the counts by code (API-103). `person.over_allocated` covers every month in which anyone has load. `limit` (1 to 500, default 200) and `cursor` page the notes; the counts cover every note of the filter. Every `plan.*` response is `{data, meta}` with `meta.today`, `asOf`, `audience`, `generatedAt` and `engineVersion` (API-094); one database snapshot serves the whole response (API-106); a parameter the model does not use is 422 `unknown_parameter` (API-085). `asOf` is for owners and planners (403 otherwise).
          */
         get: operations["plan.scheduleNotes"];
         put?: never;
@@ -1120,7 +1120,7 @@ export interface paths {
         };
         /**
          * The plan summary (counts, order, gaps, load, tracker, health)
-         * @description The "sync plan" report: counts, the plan order with each project's schedule, gaps, load, the dependency tracker, schedule notes, health and standing warnings. Counts, order, gaps, notes and health omit restricted projects; load still counts their work (API-097). Every `plan.*` response is `{data, meta}` with `meta.today`, `asOf`, `audience`, `generatedAt` and `engineVersion` (API-094); one database snapshot serves the whole response (API-106); a parameter the model does not use is 422 `unknown_parameter` (API-085). `asOf` is for owners and planners (403 otherwise).
+         * @description The "sync plan" report: counts, the plan order with each project's schedule, gaps, load, the dependency tracker, schedule notes, health and standing warnings. Who is over-allocated (`overAllocated`, `load.overAllocatedPeople`) is of every month in which anyone has load, as in the notes and the health check, unless `from` or `to` is given; `load.months`, `team` and `peakTeamWork` are of the window. Counts, order, gaps, notes and health omit restricted projects; load still counts their work (API-097). Every `plan.*` response is `{data, meta}` with `meta.today`, `asOf`, `audience`, `generatedAt` and `engineVersion` (API-094); one database snapshot serves the whole response (API-106); a parameter the model does not use is 422 `unknown_parameter` (API-085). `asOf` is for owners and planners (403 otherwise).
          */
         get: operations["plan.summary"];
         put?: never;
@@ -1718,7 +1718,7 @@ export interface paths {
         head?: never;
         /**
          * Change a task
-         * @description Patches the task. `projectId` never changes. `actualFinish` is written only when sent and needs status `done`: moving to `done` without it records no date; leaving `done` clears it. With a token, a `reason` is needed unless only `status`, `actualFinish` and `externalRefs` are sent: `effortDays` without one is 422 `reason_required` and writes nothing (API-162, API-163).
+         * @description Patches the task. `projectId` never changes. `actualFinish` is written only when sent and needs status `done`: moving to `done` without it records no date, but for the last open task of a project in the plan, which gets today; leaving `done` clears it. With a token, a `reason` is needed unless only `status`, `actualFinish` and `externalRefs` are sent: `effortDays` without one is 422 `reason_required` and writes nothing (API-162, API-163).
          */
         patch: operations["tasks.update"];
         trace?: never;
@@ -1734,7 +1734,7 @@ export interface paths {
         put?: never;
         /**
          * Set the status of a task
-         * @description Moving to `done` records `actualFinish` when it is sent and no date when it is not; moving to any other status clears it. A date after today is 422 `task.actual_finish_future`. The status group needs no `reason`: with none, the service writes "Task <name> marked done". A request for the status the task holds is a no-op (`changeSetId` null). `upsertExternalRefs` updates or appends references in the same write.
+         * @description Moving to `done` records `actualFinish` when it is sent and no date when it is not, but for the last open task of a project in the plan, which gets today; moving to any other status clears it. A date after today is 422 `task.actual_finish_future`. The status group needs no `reason`: with none, the service writes "Task <name> marked done". A request for the status the task holds is a no-op (`changeSetId` null). `upsertExternalRefs` updates or appends references in the same write.
          */
         post: operations["tasks.setStatus"];
         delete?: never;
@@ -2398,6 +2398,42 @@ export interface components {
                     months: string[];
                     overAllocatedAfter: string[];
                     overAllocatedBefore: string[];
+                };
+                loadAfter?: {
+                    cells: {
+                        allocated: number;
+                        assigned: boolean;
+                        availableDays: number;
+                        availableWeekdays: number;
+                        gone: (string | null)[];
+                        lines: {
+                            activeDays: number | null;
+                            allocated: number;
+                            allocationPercent: number | null;
+                            assignmentId: string | null;
+                            noSchedule: boolean;
+                            projectId: string | null;
+                            workDays: number;
+                        }[];
+                        over: boolean;
+                        pauses: {
+                            assignmentId: string | null;
+                            awayDays?: number;
+                            doneDays?: number;
+                            pausedDays: number;
+                            projectId: string;
+                        }[];
+                        pausesGone: (string | null)[];
+                        rowKey: string;
+                        weekdays: number;
+                        workDays: number;
+                        ym: string;
+                    }[];
+                    projects: {
+                        label: string;
+                        projectId: string | null;
+                        projectKey?: string;
+                    }[];
                 };
                 milestoneChanges: {
                     beforeTaskEnd: boolean;
@@ -4143,6 +4179,7 @@ export interface components {
                 allocationPercent: number | null;
                 assignmentId: string | null;
                 assignmentVersion: number | null;
+                availableWeekdays: number;
                 from: string | null;
                 label: string;
                 noSchedule: boolean;
@@ -4170,6 +4207,8 @@ export interface components {
             overAllocated: string[];
             pauses?: {
                 assignmentId: string | null;
+                awayDays?: number;
+                doneDays?: number;
                 label: string;
                 pausedDays: number;
                 projectId: string;
@@ -4188,6 +4227,7 @@ export interface components {
             }[];
             rows: {
                 allocated: number[];
+                allocatedAll?: number[];
                 assigned: boolean[];
                 availability: (number | null)[];
                 availabilityChanges: {
@@ -4246,6 +4286,7 @@ export interface components {
             }[];
             load?: {
                 allocated: number[];
+                allocatedAll?: number[];
                 assigned: boolean[];
                 availability: (number | null)[];
                 availabilityChanges: {
@@ -4262,6 +4303,7 @@ export interface components {
                     allocationPercent: number | null;
                     assignmentId: string | null;
                     assignmentVersion: number | null;
+                    availableWeekdays: number;
                     from: string | null;
                     label: string;
                     noSchedule: boolean;
@@ -4282,6 +4324,8 @@ export interface components {
                 overMonths: string[];
                 pauses?: {
                     assignmentId: string | null;
+                    awayDays?: number;
+                    doneDays?: number;
                     label: string;
                     pausedDays: number;
                     projectId: string;
@@ -6854,6 +6898,16 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description Took too long */
+        Problem504: {
+            headers: {
+                "X-Request-Id": components["headers"]["X-Request-Id"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
     };
     parameters: {
         /** @description Evaluate relative to this plan date, `YYYY-MM-DD` (API-084). */
@@ -7751,7 +7805,9 @@ export interface operations {
     };
     "changes.preview": {
         parameters: {
-            query?: never;
+            query?: {
+                expand?: "load";
+            };
             header?: {
                 /** @description A client request id, echoed on the response (API-013). */
                 "X-Request-Id"?: components["parameters"]["XRequestId"];

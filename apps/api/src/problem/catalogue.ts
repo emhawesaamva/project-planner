@@ -44,6 +44,7 @@ export const PROBLEM_CATALOGUE = {
   rate_limited: { status: 429, title: "Too many requests" },
   write_budget_exceeded: { status: 429, title: "Write budget exceeded" },
   internal: { status: 500, title: "Internal error" },
+  time_limit_exceeded: { status: 504, title: "Took too long" },
   setup_required: { status: 503, title: "Setup required" },
   mcp_disabled: { status: 503, title: "MCP disabled" },
   read_only_mode: { status: 503, title: "MCP is read-only" },

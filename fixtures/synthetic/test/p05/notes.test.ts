@@ -59,12 +59,12 @@ describe('P5b schedule notes', () => {
       expect(deadlineCodes(scheduleNotes(d.snapshot, '2027-03-01'))).toEqual([]); // the date has passed, not met
     }
 
-    // ---- BR-SCHEDNOTES-11: the section 7 fixture gives "Avery is allocated over 110% in Feb 27 (peak 115.4%)" on 2027-01-15
+    // ---- BR-SCHEDNOTES-11: the section 7 fixture gives "Avery is allocated over 110% in Feb 27 (peak 115%)" on 2027-01-15
     // (OWN-D38, OWN-D99: February has 19 working days; Gamma 40 + Alpha 50 x 17 6/7 / 19 = 46.992481 (its 18th day is 6/7 used) + the event Beta 60 x 9 / 19 = 28.421053 = 115.413534)
     {
       const { today, snapshot } = goldenPlan('load-7', 'load');
       const over = of(scheduleNotes(snapshot, today), 'person.over_allocated');
-      expect(over).toEqual([{ code: 'person.over_allocated', projectId: null, personId: 'per_avery', milestoneId: null, text: 'Avery is allocated over 110% in Feb 27 (peak 115.4%)', params: { months: 'Feb 27', peak: '115.4%' } }]);
+      expect(over).toEqual([{ code: 'person.over_allocated', projectId: null, personId: 'per_avery', milestoneId: null, text: 'Avery is allocated over 110% in Feb 27 (peak 115%)', params: { months: 'Feb 27', peak: '115%' } }]);
       // hidden allocation still counts: the note stays when a project is hidden (BR-GEN-11)
       expect(of(scheduleNotes(snapshot, today, { hiddenProjectIds: ['prj_gamma'] }), 'person.over_allocated')).toHaveLength(1);
     }

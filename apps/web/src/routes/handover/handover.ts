@@ -2,8 +2,9 @@
 // allocation, the role and the open dependencies the person owns; the person leaves the project. When the other person is on the project already the two
 // allocations are added up, capped at 100%. Pure logic only (no React, no I/O): the operations of the one change set and the words of the dialog. What
 // the hand-over does to the End date and to the load is the server's dry run of the same operations, never worked out here.
-import { copyOfStored } from '@pp/schema/sent-text';
+import { copyOfStored, membersCut } from '@pp/schema/sent-text';
 import { formatMonth, serverText } from '../../dates.ts';
+import { cutLine } from '../../components/entry/cutLine.ts';
 import type { PreviewData, PreviewOp } from '../../components/entry/preview.ts';
 import { previewText } from '../../components/entry/preview.ts';
 import { allocationText } from '../project/assignmentForm.ts';
@@ -35,6 +36,8 @@ export interface HandoverPlan {
   dependencies: Pick<Dependency, 'id' | 'title'>[];
   /** The leaver's dependencies that are resolved or superseded: they keep their owner. */
   kept: number;
+  /** Owner 2026-12-30: said when the role that is sent for the receiver loses characters (`cutLine`); a role that stays on its row is not sent. */
+  cut: string | null;
 }
 
 /**
@@ -84,6 +87,7 @@ export function handoverPlan(source: HandoverSource, leaverId: string, receiverI
     role,
     dependencies: moving.map(({ id, title }) => ({ id, title })),
     kept: owned.length - moving.length,
+    cut: operations.some((operation) => operation.op === 'update' && 'role' in operation.data) ? cutLine(membersCut({ role: leaverRole }).map(() => 'the role')) : null,
   };
 }
 

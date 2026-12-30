@@ -52,7 +52,7 @@ export function GoalsSection() {
     {
       key: 'name', header: 'Name',
       render: (goal) => <>{writer ? (
-        <InlineEdit<string> name={`name-${goal.id}`} label={`name of ${goal.name}`} testId={`settings-goal-${goal.id}-name`} display={goal.name} initial={goal.name} parse={parseName} same={(value) => value === goal.name} save={(value) => thenReread(updateGoal(goal, { name: value }), 'filter-options')} failure={failure} currentText={(current) => String(current.name ?? '')} keepMine />
+        <InlineEdit<string> name={`name-${goal.id}`} holds="name" label={`name of ${goal.name}`} testId={`settings-goal-${goal.id}-name`} display={goal.name} initial={goal.name} parse={parseName} same={(value) => value === goal.name} save={(value) => thenReread(updateGoal(goal, { name: value }), 'filter-options')} failure={failure} currentText={(current) => String(current.name ?? '')} keepMine />
       ) : <span data-testid={`settings-goal-${goal.id}-name`}>{goal.name}</span>}{goal.archived ? <> <Chip>Archived</Chip></> : null}</>,
     },
     {

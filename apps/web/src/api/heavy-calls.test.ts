@@ -74,6 +74,39 @@ describe('the re-read of the figures after quick saves (OWN-D161)', () => {
     client.clear();
   });
 
+  it('owner 2026-12-30 [unit] the first read of the figures, slower than the saves that go on every second, comes in and is shown; the figures after the last save follow, and no save waits for them', async () => {
+    heavyReady(1); // the clock of this test starts again at 0
+    await vi.advanceTimersByTimeAsync(60_000);
+    const client = createQueryClient();
+    let saves = 0;
+    let sent = 0;
+    const sizing = new QueryObserver(client, { queryKey: ['project-sizing', 'z'], queryFn: async ({ signal }) => {
+      await heavyTurn({ signal });
+      sent += 1;
+      const seen = saves;
+      await new Promise((resolve) => { setTimeout(resolve, 1_500); });
+      return seen;
+    } });
+    const leave = sizing.subscribe(() => undefined);
+    let firstShown: number | null = null;
+    for (let at = 0; at < 10; at += 1) {
+      await vi.advanceTimersByTimeAsync(1_000);
+      saves += 1;
+      let over = false;
+      void refreshAfterWrite(client).then(() => { over = true; });
+      await vi.advanceTimersByTimeAsync(50);
+      if (sizing.getCurrentResult().data === undefined) expect(over, `save ${saves}`).toBe(true);
+      else firstShown ??= saves;
+    }
+    expect(firstShown, 'the figures are on screen by the second save').toBeLessThanOrEqual(2);
+    expect(sizing.getCurrentResult().isFetching).toBe(true); // marked as old while newer ones are read (`Behind`)
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(sizing.getCurrentResult()).toMatchObject({ data: 10, isFetching: false });
+    expect(sent).toBeLessThanOrEqual(12);
+    leave();
+    client.clear();
+  });
+
   it('OWN-D161-AC-02 [unit] figures whose re-read failed are asked for again by themselves until they are in; a refusal that would be the same again is not', async () => {
     heavyReady(1); // the clock of this test starts again at 0
     await vi.advanceTimersByTimeAsync(60_000);

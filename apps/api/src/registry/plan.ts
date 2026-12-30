@@ -51,7 +51,7 @@ const model = (def: Omit<OperationDef, 'area' | 'mcp' | 'planWrite' | 'audience'
 
 export const planSummary = model({
   name: 'plan.summary', summary: 'The plan summary (counts, order, gaps, load, tracker, health)',
-  description: `The "sync plan" report: counts, the plan order with each project's schedule, gaps, load, the dependency tracker, schedule notes, health and standing warnings. Counts, order, gaps, notes and health omit restricted projects; load still counts their work (API-097).${MODEL_NOTE}`,
+  description: `The "sync plan" report: counts, the plan order with each project's schedule, gaps, load, the dependency tracker, schedule notes, health and standing warnings. Who is over-allocated (\`overAllocated\`, \`load.overAllocatedPeople\`) is of every month in which anyone has load, as in the notes and the health check, unless \`from\` or \`to\` is given; \`load.months\`, \`team\` and \`peakTeamWork\` are of the window. Counts, order, gaps, notes and health omit restricted projects; load still counts their work (API-097).${MODEL_NOTE}`,
   input: { query: z.strictObject({ ...range, ...variant, ...fields, ...shared }) }, output: PlanSummaryView,
   rest: { method: 'GET', path: '/plan/summary', successStatus: 200 },
   examples: example({
@@ -82,7 +82,7 @@ export const planRoadmap = model({
 
 export const planLoad = model({
   name: 'plan.load', summary: 'The load model: allocation per person and month',
-  description: `A cell is the percentage of a person's available time that their allocations claim in the month (BR-LOAD). \`band\` and \`qBand\` name the colour range of a cell, from the five thresholds in \`bands\` (\`none\`, \`light\`, \`under\`, \`full\`, \`heavy\`, \`over\`, \`critical\`; BR-LOAD-9); over-allocated is \`over\` and \`qOver\` (above 110.05), not the band. A person of kind \`project-manager\` is not measured: every \`band\` and \`qBand\` is \`light\` and no \`over\` is true, while the figures, the work and \`team\` count as for everyone. A stakeholder has no capacity: no row, no work and no part of \`team\`. \`person\` restricts rows only; \`team\` still sums every row of the kept projects (API-099). \`detail=matrix\` omits the contributions and the cell strings; \`kinds\` filters person rows by kind. Restricted work is summed into one contribution per cell, labelled "Restricted project" ("Other work" under the presentation audience).${MODEL_NOTE}`,
+  description: `A cell is what a person's allocations claim in the month, in percent (BR-LOAD): each allocation times the working days it is worked on, divided by the working days of the month on which the person is available (capacity above 0; \`availableWeekdays\` of a contribution). A day at any other capacity counts whole, so the figure is not weighted by capacity; a month with no available day is 0. \`band\` and \`qBand\` name the colour range of a cell, from the five thresholds in \`bands\` (\`none\`, \`light\`, \`under\`, \`full\`, \`heavy\`, \`over\`, \`critical\`; BR-LOAD-9); over-allocated is \`over\` and \`qOver\` (above 110.05), not the band. With a filter that leaves projects out (\`goal\`, \`group\`, \`lifecycle\`, \`q\`) the figures count the kept projects only, while the bands, \`over\`, \`qOver\`, \`overMonths\` and \`overAllocated\` stay those of the person's whole load, which \`allocatedAll\` then gives per month. A person of kind \`project-manager\` is not measured: every \`band\` and \`qBand\` is \`light\` and no \`over\` is true, while the figures, the work and \`team\` count as for everyone. A stakeholder has no capacity: no row, no work and no part of \`team\`. \`person\` restricts rows only; \`team\` still sums every row of the kept projects (API-099). \`detail=matrix\` omits the contributions and the cell strings; \`kinds\` filters person rows by kind. Restricted work is summed into one contribution per cell, labelled "Restricted project" ("Other work" under the presentation audience).${MODEL_NOTE}`,
   input: { query: z.strictObject({ ...range, ...variant, ...FILTERS, detail: z.enum(['cells', 'matrix']).optional(), kinds: z.string().max(200).optional(), ...fields, ...shared }) }, output: LoadView,
   rest: { method: 'GET', path: '/plan/load', successStatus: 200 },
   examples: example({ months: [MONTH], variant: 'mid', bands: [0.75, 0.9, 1.1, 1.3, 1.5], rows: [], team: [0], teamAvailableDays: [0], overAllocated: [], contributions: [], quarters: [], teamQ: [], unownedProjectIds: [] }, { variant: 'mid' }),
@@ -118,7 +118,7 @@ export const planEvents = model({
 
 export const planScheduleNotes = model({
   name: 'plan.scheduleNotes', summary: 'Schedule notes',
-  description: `The schedule notes of BR-SCHEDNOTES in the engine's order, each with a stable \`key\`, its entity (milestone, project or person) with id and version, and the counts by code (API-103). \`limit\` (1 to 500, default 200) and \`cursor\` page the notes; the counts cover every note of the filter.${MODEL_NOTE}`,
+  description: `The schedule notes of BR-SCHEDNOTES in the engine's order, each with a stable \`key\`, its entity (milestone, project or person) with id and version, and the counts by code (API-103). \`person.over_allocated\` covers every month in which anyone has load. \`limit\` (1 to 500, default 200) and \`cursor\` page the notes; the counts cover every note of the filter.${MODEL_NOTE}`,
   input: { query: z.strictObject({ projectId: z.string().max(3000).optional(), code: z.string().max(500).optional(), person: filterList.optional(), goal: filterList.optional(), group: filterList.optional(), limit: z.string().regex(/^\d{1,3}$/).optional(), cursor: z.string().max(200).optional(), ...shared }) }, output: ScheduleNotesView,
   rest: { method: 'GET', path: '/plan/schedule-notes', successStatus: 200 },
   examples: [{ name: 'ok', response: { data: { counts: { total: 0, byCode: {} }, notes: [] }, meta: META, page: { limit: 200, nextCursor: null, hasMore: false } } }],
@@ -127,7 +127,7 @@ export const planScheduleNotes = model({
 
 export const planHealth = model({
   name: 'plan.health', summary: 'The plan health report',
-  description: `The checks of BR-HEALTH in their fixed order, each with its findings; \`check\` narrows them and \`itemsPerCheck\` (1 to 200) cuts each list and adds \`findingCount\` and \`truncated\` (API-104). Info findings never make \`ok\` false.${MODEL_NOTE}`,
+  description: `The checks of BR-HEALTH in their fixed order, each with its findings; with no \`from\` and \`to\` the load check reads every month in which anyone has load (\`window\` of the answer says which); \`check\` narrows them and \`itemsPerCheck\` (1 to 200) cuts each list and adds \`findingCount\` and \`truncated\` (API-104). Info findings never make \`ok\` false.${MODEL_NOTE}`,
   input: { query: z.strictObject({ check: z.string().max(300).optional(), projectId: z.string().max(3000).optional(), ...range, itemsPerCheck: z.string().regex(/^\d{1,3}$/).optional(), ...shared }) }, output: HealthView,
   rest: { method: 'GET', path: '/plan/health', successStatus: 200 },
   examples: example({ today: '2026-12-04', window: { from: '2026-12-01', to: '2027-11-30' }, checks: [], counts: { warning: 0, info: 0 }, ok: true }),
@@ -193,7 +193,7 @@ export const planProject = model({
 
 export const planPerson = model({
   name: 'plan.person', summary: 'The person page: availability, assignments and load',
-  description: `\`include\` (any of capacity, assignments, load; default all) and \`from\`, \`to\` (default the next six months) shape the page. Assignments, milestones and dependencies of hidden projects are omitted; their allocation still counts in \`load\`.${MODEL_NOTE}`,
+  description: `\`include\` (any of capacity, assignments, load; default all) and \`from\`, \`to\` (default the plan window, as in \`plan.load\`) shape the page. Assignments, milestones and dependencies of hidden projects are omitted; their allocation still counts in \`load\`.${MODEL_NOTE}`,
   input: { path: z.strictObject({ personId: PerId }), query: z.strictObject({ include: z.string().max(100).optional(), ...range, ...variant, ...fields, ...shared }) }, output: PlanPersonView,
   rest: { method: 'GET', path: '/plan/people/{personId}', successStatus: 200 }, problemStatuses: [404, 422],
   examples: example({ person: { id: PERSON_ID, version: 1, name: 'Avery' } }),

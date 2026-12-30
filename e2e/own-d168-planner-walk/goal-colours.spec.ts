@@ -50,6 +50,15 @@ for (const width of [1440, 900, 390]) {
   });
 }
 
+const seriesColour = (page: Page) => page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--pp-s2').trim().toLowerCase()");
+
+test('owner 2026-12-30 [e2e] the colours are there on every page that is opened first, also one that draws no goal', async ({ page, entrySite }) => {
+  for (const [path, ready] of [['/settings/goals', 'settings-ready'], ['/history', 'shell-title']] as const) {
+    await visit(page, entrySite, path, ready);
+    await expect.poll(() => seriesColour(page), path).toBe(SECOND);
+  }
+});
+
 test('OWN-D168 [e2e] a colour changed in Settings is the colour of the next screen, without a reload', async ({ page, entrySite }) => {
   await visit(page, entrySite, '/', 'projects-ready');
   await expect(page.getByTestId(`projects-card-${KEY}`)).toHaveCSS('border-left-color', rgb(SECOND));
@@ -60,6 +69,8 @@ test('OWN-D168 [e2e] a colour changed in Settings is the colour of the next scre
   await page.getByTestId('settings-goalform-color-value').fill('#334455');
   await page.getByTestId('settings-goalform-save').click();
   await expect(page.getByTestId(`settings-goal-${goalIds[1]}-colour`)).toContainText('#334455');
+  // owner 2026-12-30: at once, on this page, which reads the goals for its own table only
+  await expect.poll(() => seriesColour(page)).toBe('#334455');
   await page.getByTestId('nav-link-home').click();
   await expect(page.getByTestId(`projects-card-${KEY}`)).toHaveCSS('border-left-color', rgb('#334455'));
   await page.getByTestId('nav-link-roadmap').click();

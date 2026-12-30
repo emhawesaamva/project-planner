@@ -9,7 +9,7 @@ import type { ProjectBundle } from '../project/queries.ts';
 import { loadSentence } from '../project/statusInfo.ts';
 import { NEW_VALUES, TITLE_MAX, keyFromTitle, newFailure, previewRefusal, validateNew } from '../projects/newProjectForm.ts';
 import { freeKey } from '../split/split.ts';
-import { MAX_OPERATIONS, count } from './changes.ts';
+import { MAX_OPERATIONS, count, cutText } from './changes.ts';
 
 export interface CopyValues extends Record<string, string> { title: string; key: string; /** `yes` once the key was typed: it then no longer follows the title. */ keyTyped: string }
 export type CopySource = Pick<ProjectBundle, 'project' | 'milestones' | 'tasks' | 'waits' | 'assignments' | 'dependencies'>;
@@ -40,13 +40,23 @@ function parts(source: CopySource) {
  * Every text that is copied goes through `copyOfStored` (OWN-D176): an old one may hold characters that nobody sees and the server refuses.
  */
 export function copyOperations(source: CopySource, values: CopyValues, archivedGoals: ReadonlySet<string>): PreviewOp[] {
-  const { project, milestones, assignments, tasks, waits } = copyOfStored({ project: source.project, ...parts(source) });
+  const typed = { title: values.title.normalize('NFC').trim(), key: values.key.trim() }; // judged by the server, not changed here
+  return storedCreates(source, archivedGoals).map((operation, at) => (operation.op === 'create' ? { ...operation, data: { ...(at === 0 ? typed : {}), ...copyOfStored(operation.data) } } : operation));
+}
+
+/** Owner 2026-12-30: which of the copied texts lose characters, for the dialog; null when none does. */
+export const copyCut = (source: CopySource, archivedGoals: ReadonlySet<string>): string | null => cutText(storedCreates(source, archivedGoals), source.project.title);
+
+/** The creates with the texts as they are stored; the title and the key of the copy are typed. */
+function storedCreates(source: CopySource, archivedGoals: ReadonlySet<string>): PreviewOp[] {
+  const { project } = source;
+  const { milestones, assignments, tasks, waits } = parts(source);
   const own = { projectId: '@copy' };
   const temp = new Map(milestones.map((m, at) => [m.id, `m${at + 1}`] as const));
   const sized = tasks.some((task) => task.effortDays !== null); // OWN-D50: the size is then the sum of the tasks, and an entered one is refused
   const goalIds = project.goalIds.filter((id) => !archivedGoals.has(id));
   const data: Record<string, unknown> = {
-    title: values.title.normalize('NFC').trim(), key: values.key.trim(), type: project.type,
+    type: project.type,
     ...(project.summary === null ? {} : { summary: project.summary }), ...(project.brief === null ? {} : { brief: project.brief }),
     ...(project.groupId === null ? {} : { groupId: project.groupId }), ...(goalIds.length === 0 ? {} : { goalIds }), ...(project.tags.length === 0 ? {} : { tags: project.tags }),
     ...(project.startDate === null ? {} : { startDate: project.startDate }), ...(project.type !== 'event' || project.finishDate === null ? {} : { finishDate: project.finishDate }),

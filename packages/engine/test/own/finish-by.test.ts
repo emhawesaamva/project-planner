@@ -46,6 +46,18 @@ function withStart(snapshot: PlanCalcSnapshot, id: string, startDate: string): P
 const dayBefore = (date: string): string => fromDayNumber(lastWorkingNumber(dayNumber(date) - 1));
 
 describe('finishBy: the worked examples', () => {
+  it('owner 2026-12-30 [unit] the room a person has is measured as the load is: on the days they are there, up to 110.05 %', () => {
+    // P: Feb 1 to Fri Feb 12 are 10 working days. Avery is away from Sat Feb 13 and holds 60 % on an event of all February: 60 % on each of the 10 days there, so
+    // 50 % is left (it was measured over February's 19 days as 31.6 %, which left room for 100 %)
+    const snapshot = (sizeDays: number): PlanCalcSnapshot => plan({
+      people: [person('per_a', [{ from: null, percent: 100 }, { from: '2027-02-13', percent: 0 }])], projects: [project({ sizeDays }), project({ id: 'prj_e', key: 'e', type: 'event', startDate: '2027-02-01', finishDate: '2027-02-28', sizeDays: null })],
+      assignments: [asg('asg_a', 'per_a', 20), asg('asg_e', 'per_a', 60, 'prj_e')],
+    });
+    expect(answer(snapshot(5), BEFORE, '2027-02-12').morePeople).toMatchObject({ possible: true, withinLimit: true });
+    expect(answer(snapshot(5.1), BEFORE, '2027-02-12').morePeople).toMatchObject({ possible: true, withinLimit: false });
+    expect(answer(snapshot(7), BEFORE, '2027-02-12').morePeople).toMatchObject({ possible: true, withinLimit: false });
+  });
+
   it('P05-AC-18 [unit] the slipped project of Y21 (d) by 2027-02-26: 0.75 people instead of 0.56, 4.48 of 6 days, no earlier start; before its start by 2027-02-19 all three; held by a dated milestone; no deadline is read', () => {
     const slipped = goldenPlan('y21-d', 'd');
     // Feb 17 to 26 is 8 working days: 6 / 8 = 0.75 people; the people deliver 8 x 0.56 = 4.48; 70 x 6 / 4.48 = 93.75, up to 93.8

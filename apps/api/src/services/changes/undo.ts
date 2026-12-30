@@ -10,11 +10,13 @@ import { DomainError } from '../../problem/problem.ts';
 import type { ProblemError } from '../../problem/problem.ts';
 import { authorize } from '../authorize.ts';
 import { canonicalJson } from '../idempotency.ts';
-import type { CascadeReview, ChangeContext, ChangeService, ChangeSetResult, ReversalSlot } from './change-set.ts';
+import type { UpdateReview, ChangeContext, ChangeService, ChangeSetResult, ReversalSlot } from './change-set.ts';
 import type { AuditRecord } from './audit-repository.ts';
 import { diffUpdate, toJson } from './diff.ts';
 import type { DiffItem } from './diff.ts';
 import type { EntityDef, EntityRegistry, StoredDoc } from './entity-def.ts';
+import { groupBy, storedDocs } from './stored.ts';
+import type { StoredDocs } from './stored.ts';
 
 interface StoredEntity {
   entityType: string;
@@ -293,8 +295,21 @@ function stillHolds(record: AuditRecord, current: StoredDoc | null, lineages: Li
   });
 }
 
+/** Owner 2026-12-30: the fields a record wrote, by their current names; one that is worked out again is left out. A whole-document change has the path ''. */
+const pathsOf = (record: AuditRecord): string[] => withoutLegacyBrief(record.entityType, record.diff).map((item) => item.path).filter((path) => !recalculated(record, path));
+/** The same field, or one inside the other: `/closure` and `/closure/date`, and '' (the whole document) with every field. */
+const sameField = (a: string, b: string): boolean => a === b || a.startsWith(`${b}/`) || b.startsWith(`${a}/`);
+/** By `entityType/id`: the fields of a record that newer changes wrote and that an undo or a redo of an older one leaves as they are. */
+type Since = Map<string, ReadonlySet<string>>;
+
 export function createUndoService(deps: UndoDeps): UndoService {
   const { db, changes, entities } = deps;
+
+  /** Owner 2026-12-30: the records of `entityList` as they are, read in one call per collection. */
+  const readAll = async (stored: StoredDocs, entityList: readonly { entityType: string; entityId: string }[], idOf: (id: string) => string = (id) => id): Promise<void> => {
+    for (const [name, list] of groupBy(entityList, (entity) => collectionOf(entity.entityType))) await stored.read(name, list.map((entity) => idOf(entity.entityId)));
+  };
+  const collectionOf = (entityType: string): string => entities.get(entityType)?.collection ?? entityType;
 
   const defOf = (entityType: string): EntityDef => {
     const def = entities.get(entityType);
@@ -314,12 +329,13 @@ export function createUndoService(deps: UndoDeps): UndoService {
    */
   async function keyDateIds(_access: AccessContext, session: ClientSession | undefined, entityList: readonly { entityType: string; entityId: string }[]): Promise<Set<string>> {
     const out = new Set<string>();
-    for (const entity of entityList) {
-      if (entity.entityType !== 'milestones') continue;
-      const first = (await db.collection('auditLog').find({ entityType: 'milestones', entityId: entity.entityId }, session ? { session } : {}).sort({ at: 1, _id: 1 }).limit(1).toArray()) as unknown as AuditRecord[];
-      const whole = first[0]?.diff.find((item) => item.path === '');
+    const ids = [...new Set(entityList.flatMap((entity) => (entity.entityType === 'milestones' ? [entity.entityId] : [])))];
+    if (ids.length === 0) return out;
+    const firsts = (await db.collection('auditLog').aggregate([{ $match: { entityType: 'milestones', entityId: { $in: ids } } }, { $sort: { at: 1, _id: 1 } }, { $group: { _id: '$entityId', diff: { $first: '$diff' } } }], session ? { session } : {}).toArray()) as unknown as { _id: string; diff: DiffItem[] }[];
+    for (const first of firsts) {
+      const whole = first.diff.find((item) => item.path === '');
       const image = (whole?.after ?? whole?.before) as { kind?: unknown } | null | undefined;
-      if (image && image.kind === REMOVED_MILESTONE_KIND) out.add(entity.entityId);
+      if (image && image.kind === REMOVED_MILESTONE_KIND) out.add(first._id);
     }
     return out;
   }
@@ -340,19 +356,25 @@ export function createUndoService(deps: UndoDeps): UndoService {
   }
 
   /**
-   * DM-541, DM-543: every document `producer` touched is as `producer` left it: at the version it produced, or changed since only in ways that cancel
-   * (`laterChangesCancel`). `producer` is the original of an undo, and the undo of a redo. A blocker has the id the change set knows the record by.
+   * DM-541, DM-543: every document `producer` touched is as `producer` left it: at the version it produced, or changed since only in ways that cancel or that
+   * wrote other fields (`laterChanges`); those fields are put in `since`. `producer` is the original of an undo, and the undo of a redo. A blocker has the id the
+   * change set knows the record by.
    */
-  async function versionBlockers(access: AccessContext, session: ClientSession, producer: StoredChangeSet, tolerated: ReadonlySet<string>, lineages: Lineages = new Map()): Promise<Record<string, unknown>[]> {
+  async function versionBlockers(access: AccessContext, session: ClientSession, stored: StoredDocs, producer: StoredChangeSet, tolerated: ReadonlySet<string>, since: Since, lineages: Lineages = new Map()): Promise<Record<string, unknown>[]> {
     const found: Record<string, unknown>[] = [];
+    await readAll(stored, producer.entities, (id) => lineages.get(id)?.at(-1) ?? id);
     for (const entity of producer.entities) {
       if (tolerated.has(`${entity.entityType}/${entity.entityId}`)) continue; // UC-28: a cascade whose own fields are untouched
       const expected = entity.versionAfter;
       const lineage = lineages.get(entity.entityId) ?? [entity.entityId];
-      const doc = (await db.collection(entities.get(entity.entityType)?.collection ?? entity.entityType).findOne({ _id: lineage.at(-1) as never }, { session })) as StoredDoc | null;
+      const doc = await stored.get(collectionOf(entity.entityType), lineage.at(-1) as string);
       const current = doc ? doc.version : null;
       if (current === expected && lineage.length === 1) continue;
-      if (doc && expected !== null && (await laterChangesCancel(access, session, producer, entity, doc, lineages))) continue;
+      const others = doc && expected !== null ? await laterChanges(access, session, producer, entity, doc, lineages) : null;
+      if (others !== null) {
+        if (others.size > 0) since.set(`${entity.entityType}/${String(doc?._id)}`, others);
+        continue;
+      }
       found.push({ entityType: entity.entityType, entityId: entity.entityId, producedVersion: expected, currentVersion: current });
     }
     return found;
@@ -368,12 +390,16 @@ export function createUndoService(deps: UndoDeps): UndoService {
    * OWN-D164 (it replaces the pairing of finding F-14, 2026-12-20): do the changes made to a record after `producer` leave it as `producer` did?
    * - Later means a higher `seq` (DM-545), not a higher version: a hard delete has no version after it.
    * - Every version since is accounted for by an audit record; a write outside the history blocks.
-   * - An undo takes its original back and a redo puts it in again, so each change counts +1 when made or redone and -1 when undone. All must come to 0:
-   *   an edit that stands, an undo not redone (when a redo is judged: a change before this one that is still undone) or a redo that stands blocks.
+   * - An undo takes its original back and a redo puts it in again, so each change counts +1 when made or redone and -1 when undone. One that comes to 0 is as if
+   *   never made. Any other stands: an edit, an undo not redone (when a redo is judged: a change before this one that is still undone) or a redo.
+   * - Owner 2026-12-30: one that stands blocks when it wrote a field that `producer` wrote too, and always when `producer` made the record or brought it back (the
+   *   undo would take the record away with what was entered since) or when the record is in the trash. One that wrote other fields only does not block: those
+   *   fields are answered, and stay as they are.
    * - A record that only made room for another milestone is left out (`onlyRenumbered`).
    * - Last, the fields `producer` wrote must still hold what it wrote, so that nothing else is overwritten: a number it set itself is compared here.
+   * Null: it blocks.
    */
-  async function laterChangesCancel(_access: AccessContext, session: ClientSession, producer: StoredChangeSet, entity: StoredEntity, current: StoredDoc, lineages: Lineages): Promise<boolean> {
+  async function laterChanges(_access: AccessContext, session: ClientSession, producer: StoredChangeSet, entity: StoredEntity, current: StoredDoc, lineages: Lineages): Promise<ReadonlySet<string> | null> {
     const ids = lineages.get(entity.entityId) ?? [entity.entityId];
     const records = (await db.collection('auditLog').find({ entityType: entity.entityType, entityId: { $in: ids as string[] } }, { session }).toArray()) as unknown as (AuditRecord & { changeSetId: string | null })[];
     const sets = new Map<string, Pick<StoredChangeSet, '_id' | 'seq' | 'undoes' | 'redoes'>>();
@@ -389,12 +415,12 @@ export function createUndoService(deps: UndoDeps): UndoService {
     let at = { id: entity.entityId, version: entity.versionAfter as number };
     for (const record of later) {
       if (record.versionAfter === null) continue; // a hard delete; the undo that brings the record back goes on from its version
-      if (record.versionAfter !== at.version + 1 && !(record.entityId !== at.id && record.action === 'create')) return false;
+      if (record.versionAfter !== at.version + 1 && !(record.entityId !== at.id && record.action === 'create')) return null;
       at = { id: record.entityId, version: record.versionAfter };
     }
-    if (at.id !== current._id || at.version !== current.version) return false;
+    if (at.id !== current._id || at.version !== current.version) return null;
 
-    const standing = new Map<string, number>();
+    const standing = new Map<string, { count: number; paths: Set<string> }>();
     for (const record of later) {
       if (onlyRenumbered(record)) continue;
       let root = sets.get(record.changeSetId as string) as Pick<StoredChangeSet, '_id' | 'undoes' | 'redoes'>;
@@ -402,29 +428,42 @@ export function createUndoService(deps: UndoDeps): UndoService {
       for (let origin = root.undoes ?? root.redoes; origin !== null; origin = root.redoes) {
         await load([origin]);
         const next = sets.get(origin);
-        if (!next) return false;
+        if (!next) return null;
         root = next;
       }
-      standing.set(root._id, (standing.get(root._id) ?? 0) + sign);
+      const entry = standing.get(root._id) ?? { count: 0, paths: new Set<string>() };
+      entry.count += sign;
+      for (const path of pathsOf(record)) entry.paths.add(path);
+      standing.set(root._id, entry);
     }
-    if ([...standing.values()].some((count) => count !== 0)) return false;
     const own = records.find((record) => record.changeSetId === producer._id && record.entityId === entity.entityId);
-    return own !== undefined && stillHolds(own, current, lineages);
+    if (own === undefined || !stillHolds(own, current, lineages)) return null;
+    const newer = [...standing.values()].filter((entry) => entry.count !== 0);
+    if (newer.length === 0) return new Set();
+    const mine = pathsOf(own);
+    if (own.action === 'create' || own.action === 'restore' || (current.deletedAt != null && !mine.includes('/deletedAt'))) return null;
+    const theirs = new Set(newer.flatMap((entry) => [...entry.paths]));
+    return [...theirs].some((path) => mine.some((one) => sameField(one, path))) ? null : theirs;
   }
 
   /**
    * OWN-D164: a redo of a create makes the record under a fresh id (DM-543), so a later change set that is redone after it still names the old one. For each
    * of the ids whose record is gone because its creation was undone, and made again by the redo of that creation: all its ids. The records one redo made are
-   * matched to those of its original by type and order; when their number differs nothing is guessed. (A project or a person is never made again: its key or
-   * name stays taken in the trash, so that redo is refused.)
+   * matched to those of its original by type and order; when their number differs nothing is guessed. (A project or a person keeps its id: its redo takes the
+   * record itself out of the trash, `revived`.)
    */
   async function lineagesOf(_access: AccessContext, session: ClientSession | undefined, ids: Iterable<string>): Promise<Lineages> {
     const options = session ? { session } : {};
     const defs = new Map(entities.names().flatMap((name) => { const def = entities.get(name); return def?.idPrefix ? [[def.idPrefix as string, def] as const] : []; }));
     const out = new Map<string, readonly string[]>();
+    const defOfId = (id: string) => defs.get(id.split('_')[0] as string);
+    const living = new Set<string>();
+    for (const [def, list] of groupBy(new Set(ids), defOfId)) {
+      if (def) for (const doc of await db.collection(def.collection).find({ _id: { $in: list as never[] } }, { ...options, projection: { _id: 1 } }).toArray()) living.add(String(doc._id));
+    }
     for (const id of new Set(ids)) {
-      const def = defs.get(id.split('_')[0] as string);
-      if (!def) continue;
+      const def = defOfId(id);
+      if (!def || living.has(id)) continue; // its own record is there: one id
       const lineage = [id];
       for (;;) {
         const last = lineage.at(-1) as string;
@@ -453,13 +492,13 @@ export function createUndoService(deps: UndoDeps): UndoService {
    * puts back those fields only. A field that is worked out again (`recalculated`) is not compared, so a record that wrote nothing else never blocks, also
    * when the document is gone. OWN-D164: a redo asks the same of the undo it follows; its operations work the cascade out again.
    */
-  async function untouchedCascades(_access: AccessContext, session: ClientSession, producer: StoredChangeSet): Promise<Set<string>> {
+  async function untouchedCascades(_access: AccessContext, session: ClientSession, stored: StoredDocs, producer: StoredChangeSet): Promise<Set<string>> {
     const out = new Set<string>();
     const records = (await db.collection('auditLog').find({ changeSetId: producer._id, cascade: true }, { session }).toArray()) as unknown as AuditRecord[];
+    await readAll(stored, records);
     for (const record of records) {
       if (record.action !== 'update' || record.diff.some((item) => item.path === '')) continue;
-      const def = entities.get(record.entityType);
-      const current = (await db.collection(def?.collection ?? record.entityType).findOne({ _id: record.entityId as never }, { session })) as StoredDoc | null;
+      const current = await stored.get(collectionOf(record.entityType), record.entityId);
       if (stillHolds(record, current)) out.add(`${record.entityType}/${record.entityId}`);
     }
     return out;
@@ -468,11 +507,17 @@ export function createUndoService(deps: UndoDeps): UndoService {
   /**
    * OWN-D164: the side effects of an undo or a redo are worked out afresh on the plan of now, so they may reach what was entered since: a start move would
    * carry a milestone added later, a task with days would clear a Scope typed later. Each must be one the original had: the same record and the same fields.
+   * Owner 2026-12-30: and nothing it writes, side effect or not, is a field that a newer change wrote (`since`): an operation repeats every field it was sent with,
+   * also one it did not change then.
    */
-  function reviewOf(code: 'undo_blocked' | 'redo_blocked', records: readonly AuditRecord[], lineages: Lineages = new Map()): CascadeReview {
+  function reviewOf(code: 'undo_blocked' | 'redo_blocked', records: readonly AuditRecord[], since: Since, lineages: Lineages = new Map()): UpdateReview {
     const had = new Map(records.map((record) => [livingId(lineages, record.entityId), new Set(withoutLegacyBrief(record.entityType, record.diff).map((item) => item.path))] as const));
-    return (cascades) => {
-      const reached = cascades.filter((one) => one.diff.some((item) => !recalculated({ cascade: true, entityType: one.entityType }, item.path) && had.get(one.entityId)?.has(item.path) !== true));
+    return (updates) => {
+      const reached = updates.filter((one) => {
+        const newer = [...(since.get(`${one.entityType}/${one.entityId}`) ?? [])];
+        const paths = one.diff.map((item) => item.path).filter((path) => !recalculated(one, path));
+        return paths.some((path) => (one.cascade && had.get(one.entityId)?.has(path) !== true) || newer.some((other) => sameField(other, path)));
+      });
       if (reached.length === 0) return;
       const names = reached.slice(0, MAX_BLOCKERS).map(nameOf).join(', ');
       throw blocked(code, `It would also change what was entered or changed since: ${names}.`, { blockers: reached.slice(0, MAX_BLOCKERS).map((one) => ({ entityType: one.entityType, entityId: one.entityId, producedVersion: null, currentVersion: one.version })) });
@@ -607,18 +652,20 @@ export function createUndoService(deps: UndoDeps): UndoService {
   }
 
   /** DM-542: the documents of the reversal, built from the audit records of the original. */
-  async function buildSlots(session: ClientSession, ctx: ChangeContext, original: StoredChangeSet, now: Date, skipped: { count: number }, dropped: ReadonlySet<string>): Promise<ReversalSlot[]> {
+  async function buildSlots(session: ClientSession, docs: StoredDocs, ctx: ChangeContext, original: StoredChangeSet, now: Date, skipped: { count: number }, dropped: ReadonlySet<string>, since: Since): Promise<ReversalSlot[]> {
     const records = (await db.collection('auditLog').find({ changeSetId: original._id }, { session }).sort({ _id: 1 }).toArray()) as unknown as AuditRecord[];
     const slots: ReversalSlot[] = [];
+    await readAll(docs, records.filter((record) => !isRetired(record.entityType)));
     for (const record of [...records].reverse()) {
       if (isRetired(record.entityType) || (record.entityType === 'milestones' && dropped.has(record.entityId))) {
         skipped.count += 1;
         continue;
       }
       const def = defOf(record.entityType);
-      const current = (await db.collection(def.collection).findOne({ _id: record.entityId as never }, { session })) as StoredDoc | null;
+      const current = await docs.get(def.collection, record.entityId);
       const stored = original.entities.find((entity) => entity.entityType === record.entityType && entity.entityId === record.entityId);
-      const state: Record<string, unknown> = record.cascade ? { cascadeOnly: true } : {};
+      // owner 2026-12-30: the older values stand beside newer ones now, so the core judges the record by every rule (`mixed`)
+      const state: Record<string, unknown> = { ...(record.cascade ? { cascadeOnly: true } : {}), ...(since.has(`${record.entityType}/${record.entityId}`) ? { mixed: true } : {}) };
       const whole = record.diff.length === 1 && record.diff[0]?.path === '' ? (record.diff[0] as DiffItem) : null;
 
       if (whole && whole.before === null && current) {
@@ -676,18 +723,20 @@ export function createUndoService(deps: UndoDeps): UndoService {
         // the soft-deleted project comes first: its instruction ("restore the project first") is the useful one (ruling Q5)
         const deleted = await deletedProjectBlockers(ctx.access, session, original, false);
         if (deleted.length > 0) throw blocked('undo_blocked', 'The project is deleted. Restore the project first.', { blockers: deleted });
-        const versions = await versionBlockers(ctx.access, session, original, await untouchedCascades(ctx.access, session, original));
+        const since: Since = new Map();
+        const stored = storedDocs(ctx.access, db, session);
+        const versions = await versionBlockers(ctx.access, session, stored, original, await untouchedCascades(ctx.access, session, stored, original), since);
         if (versions.length > 0) throw blocked('undo_blocked', 'A document changed after this change set.', { blockers: versions.slice(0, MAX_BLOCKERS) });
         const references = await referenceBlockers(ctx.access, session, original);
         if (references.length > 0) throw blocked('undo_blocked', 'A document outside the change set still refers to one that the undo would delete.', { blockers: references.slice(0, MAX_BLOCKERS) });
         const records = await recordsOf(ctx.access, session, changeSetId);
         await requireOrder(ctx.access, session, 'undo_blocked', original, records);
         const skipped = { count: 0 };
-        const slots = await buildSlots(session, ctx, original, now, skipped, keyDates);
+        const slots = await buildSlots(session, stored, ctx, original, now, skipped, keyDates, since);
         // the same refusal whatever was dropped: an undo that would write an empty change set is `undo_blocked`, never a silent no-op
         if (slots.length === 0 && skipped.count > 0) throw blocked('undo_blocked', 'Nothing of this change set remains to undo: it only changed fields or records of a kind that no longer exists.', { reason: 'nothing_to_undo' });
         await placeRestored(ctx.access, session, original, slots);
-        return { slots, review: reviewOf('undo_blocked', records) };
+        return { slots, review: reviewOf('undo_blocked', records, since) };
       },
     });
   }
@@ -707,6 +756,7 @@ export function createUndoService(deps: UndoDeps): UndoService {
       const restore = original.operations.length === 1 && original.operations[0]?.op === 'update' && original.operations[0].data !== undefined && 'deletedAt' in original.operations[0].data && original.operations[0].data.deletedAt === null;
 
       const operations: Record<string, unknown>[] = [];
+      const revive = new Map<number, string>();
       let skippedOps = 0;
       const keyDates = await keyDateIds(ctx.access, ctx.session, original.entities);
       const droppedTemp = new Set<string>();
@@ -717,6 +767,11 @@ export function createUndoService(deps: UndoDeps): UndoService {
         mapReferences(stored.data, (id) => { named.add(id); return id; });
       }
       const lineages = await lineagesOf(ctx.access, ctx.session, named);
+      const versions = new Map<string, number>();
+      for (const [name, list] of groupBy(original.operations.filter((op) => op.op !== 'create' && typeof op.id === 'string'), (op) => collectionOf(op.entity))) {
+        const docs = await db.collection(name).find({ _id: { $in: list.map((op) => livingId(lineages, op.id as string)) as never[] } }, { ...(ctx.session ? { session: ctx.session } : {}), projection: { version: 1 } }).toArray();
+        for (const doc of docs) versions.set(`${name}/${String(doc._id)}`, Number(doc.version));
+      }
       for (const stored of original.operations) {
         if (isRetired(stored.entity)) { // OWN-D120
           skippedOps += 1;
@@ -744,12 +799,20 @@ export function createUndoService(deps: UndoDeps): UndoService {
         }
         delete next.expectedVersion;
         if (op.op !== 'create' && typeof op.id === 'string' && !op.id.startsWith('@')) {
-          const def = entities.get(op.entity);
-          const doc = (await db.collection(def?.collection ?? op.entity).findOne({ _id: next.id as never }, ctx.session ? { session: ctx.session, projection: { version: 1 } } : { projection: { version: 1 } })) as { version: number } | null;
+          const version = versions.get(`${collectionOf(op.entity)}/${String(next.id)}`);
           // a restore needs no version (API-173); anything else is stamped with the current one, so a document that is gone fails its own lookup
-          if (doc && !restore) next.expectedVersion = doc.version;
+          if (version !== undefined && !restore) next.expectedVersion = version;
         }
         operations.push(next);
+      }
+
+      // owner 2026-12-30: a project or a person whose add was undone is in the trash and keeps its key or name there, so the redo takes that record out again; it
+      // never makes a second one. The records are matched to the operations by type and order; when their number differs nothing is guessed (the add is refused).
+      for (const name of new Set(operations.filter((op) => op.op === 'create').map((op) => String(op.entity)))) {
+        if (entities.get(name)?.softDelete !== true) continue;
+        const adds = operations.flatMap((op, index) => (op.op === 'create' && op.entity === name ? [index] : []));
+        const made = original.entities.filter((entity) => entity.entityType === name && entity.action === 'create');
+        if (adds.length === made.length) for (const [at, index] of adds.entries()) revive.set(index, (made[at] as StoredEntity).entityId);
       }
 
       if (operations.length === 0 && skippedOps > 0) throw blocked('redo_blocked', 'Nothing of this change set remains to redo: it only changed fields or records of a kind that no longer exists.', { reason: 'nothing_to_redo' });
@@ -757,6 +820,7 @@ export function createUndoService(deps: UndoDeps): UndoService {
         return await changes.redo(ctx, { operations, reason }, {
           redoes: changeSetId,
           restore,
+          revive,
           async precheck(session) {
             const fresh = await loadOriginal(ctx.access, session, changeSetId);
             if (fresh.redoneBy) throw blocked('redo_blocked', 'The change set was already redone.', { reason: 'already_redone' });
@@ -773,11 +837,13 @@ export function createUndoService(deps: UndoDeps): UndoService {
             // OWN-D164: or changed since only in ways that cancel, as for an undo
             const left: StoredChangeSet = { ...undo, entities: without(undo.entities) };
             const again = await lineagesOf(ctx.access, session, left.entities.flatMap((entity) => (entity.versionAfter === null ? [] : [entity.entityId, ...named])));
-            const versions = await versionBlockers(ctx.access, session, left, await untouchedCascades(ctx.access, session, undo), again);
+            const since: Since = new Map();
+            const stored = storedDocs(ctx.access, db, session);
+            const versions = await versionBlockers(ctx.access, session, stored, left, await untouchedCascades(ctx.access, session, stored, undo), since, again);
             if (versions.length > 0) throw blocked('redo_blocked', changedAfter('the undo', versions, again), { blockers: versions.slice(0, MAX_BLOCKERS) });
             await requireOrder(ctx.access, session, 'redo_blocked', undo, await recordsOf(ctx.access, session, undo._id), fresh.operations);
             const records = await recordsOf(ctx.access, session, changeSetId);
-            return reviewOf('redo_blocked', records, await lineagesOf(ctx.access, session, records.map((record) => record.entityId)));
+            return reviewOf('redo_blocked', records, since, await lineagesOf(ctx.access, session, records.map((record) => record.entityId)));
           },
         });
       } catch (error) {

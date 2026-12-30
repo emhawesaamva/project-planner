@@ -1,13 +1,13 @@
 // BR-HEALTH-1..5: the plan-health routine as a machine-checkable report of five checks (Y19; OWN-D37 and OWN-D51 removed five). Check ids, finding codes and labels are
 // the registry of Part 4 sections 26.4 and 26.5. Pure: `today` is an argument (BR-GEN-1a).
-import { monthLabel } from './dates.ts';
 import type { PlanDate } from './dates.ts';
 import { computeSchedules, milestoneTaskEnds, shownDates } from './finish.ts';
-import { computeLoad } from './load.ts';
+import { computeLoad, loadWindow, monthsText } from './load.ts';
+import type { LoadResult } from './load.ts';
 import { dependencyTracker } from './tracker.ts';
 import { startDateOrder } from './projects.ts';
 import { computeWindow } from './window.ts';
-import { percent1Text } from './rounding.ts';
+import { loadText } from './rounding.ts';
 import { compareText, isLive, planName, viewKeeper } from './calc-types.ts';
 import type { Id, PlanCalcSnapshot, PlanMilestone, PlanProject, ViewLike } from './calc-types.ts';
 
@@ -18,7 +18,9 @@ export interface HealthFinding {
 }
 export interface HealthCheck { id: HealthCheckId; label: string; status: 'pass' | 'fail' | 'info'; findings: HealthFinding[] }
 export interface HealthReport { today: PlanDate; window: { from: PlanDate; to: PlanDate }; checks: HealthCheck[]; counts: { warning: number; info: number }; ok: boolean }
-export interface HealthOptions { fromMonth?: string; toMonth?: string; view?: ViewLike }
+export interface HealthOptions { fromMonth?: string; toMonth?: string; view?: ViewLike;
+  /** The load of every month that has load, when the caller has it already; `fromMonth` and `toMonth` are not read then. */
+  load?: LoadResult }
 
 /** §26.4: the exact label of each check. */
 export const HEALTH_LABELS: Readonly<Record<HealthCheckId, string>> = {
@@ -40,7 +42,6 @@ const milestoneOrder = (a: PlanMilestone, b: PlanMilestone): number =>
 export function planHealth(snapshot: PlanCalcSnapshot, today: PlanDate, opts: HealthOptions = {}): HealthReport {
   const settings = snapshot.settings;
   const shown = shownDates(snapshot, today);
-  const window = computeWindow(today, settings, opts);
   const schedules = computeSchedules(snapshot, today);
   const live = snapshot.projects.filter(isLive);
   const projectById = new Map(live.map((p) => [p.id, p]));
@@ -134,12 +135,13 @@ export function planHealth(snapshot: PlanCalcSnapshot, today: PlanDate, opts: He
   }
 
   // 8 reads the load of the report's window; hidden allocation and work count (BR-HEALTH-4)
-  const load = computeLoad(snapshot, today, { ...(opts.fromMonth !== undefined ? { fromMonth: opts.fromMonth } : {}), ...(opts.toMonth !== undefined ? { toMonth: opts.toMonth } : {}), schedules });
+  // owner 2026-12-30: with no range asked for, every month that has load (was the default window)
+  const load = opts.load ?? computeLoad(snapshot, today, { window: opts.fromMonth !== undefined && opts.toMonth !== undefined ? computeWindow(today, settings, opts) : loadWindow(snapshot, today, schedules), schedules });
   for (const row of load.rows) {
     const over = load.months.filter((_, i) => row.over[i]);
     if (over.length === 0) continue;
-    const months = over.map((m) => monthLabel(m.index)).join(', ');
-    const peak = percent1Text(Math.max(...load.months.map((_, i) => (row.over[i] ? (row.allocated[i] as number) : 0))));
+    const months = monthsText(over);
+    const peak = loadText(Math.max(...load.months.map((_, i) => (row.over[i] ? (row.allocated[i] as number) : 0))), true);
     add('load', { code: 'person.over_allocated', projectId: null, entity: 'people', entityId: row.personId, message: `${row.name} is allocated over 110% in ${months} (peak ${peak})`, params: { months, peak } });
   }
   // OWN-D51: the checks horizon (9), stale (11) and external_ref (12) are removed
@@ -156,7 +158,7 @@ export function planHealth(snapshot: PlanCalcSnapshot, today: PlanDate, opts: He
   });
   const all = checks.flatMap((c) => c.findings);
   return {
-    today, window: { from: window.from, to: window.to }, checks,
+    today, window: { from: (load.months[0] as { start: PlanDate }).start, to: (load.months[load.months.length - 1] as { end: PlanDate }).end }, checks,
     counts: { warning: all.filter((f) => f.severity === 'warning').length, info: all.filter((f) => f.severity === 'info').length },
     ok: checks.every((c) => c.status !== 'fail'),
   };

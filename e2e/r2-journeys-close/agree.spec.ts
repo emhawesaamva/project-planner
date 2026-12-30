@@ -91,7 +91,7 @@ test.describe('The same figure on every screen (REL-138)', () => {
     expect(cellShown, 'the heat cell is the API figure, rounded').toBe(`${Math.round(row.allocated[index] as number)}%`);
     await cell.click();
     const allocated = await flat(page.getByTestId('load-popover-allocated'));
-    expect(allocated).toBe(`${row.cell[index]} of their capacity`);
+    expect(allocated).toBe(`${cellShown} of their available working days`);
     expect(Math.round(Number.parseFloat(allocated)), 'the breakdown and the cell say the same share').toBe(Number.parseInt(cellShown, 10));
     const line = await flat(page.getByTestId(`load-popover-item-${contribution.projectKey}`).first());
     const lineAllocation = /(\d+(?:\.\d+)?)% allocated/.exec(line)?.[1] ?? '';

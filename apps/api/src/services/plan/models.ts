@@ -6,7 +6,7 @@ import {
   planHealth, quarterView, scheduleNotes, sizeBreakdown, validate,
 } from '@pp/engine';
 import type { PlanEvent, ProjectSchedule, ScheduleNote } from '@pp/engine';
-import { headingDue, inPlan, isLive, milestonePlannedDates, milestoneStatusLabel, milestoneTaskEnds, projectStatusLabel, quarterNoStart } from '@pp/engine/internal';
+import { headingDue, inPlan, isLive, loadWindow, milestonePlannedDates, milestoneStatusLabel, milestoneTaskEnds, projectStatusLabel, quarterNoStart } from '@pp/engine/internal';
 import { INTERNAL_FIELDS, PersonKind } from '@pp/schema';
 import { DomainError, validationError } from '../../problem/problem.ts';
 import { viewOf } from '../reference/views.ts';
@@ -40,7 +40,7 @@ function wire(ctx: PlanContext, entity: string, doc: PDoc, hide: readonly string
 }
 
 const project = (ctx: PlanContext, id: string): PDoc => ctx.projects.get(id) as PDoc;
-const nameOf = (doc: PDoc): string => str(doc.planTitle ?? doc.title);
+export const nameOf = (doc: PDoc): string => str(doc.planTitle ?? doc.title);
 const scheduleOf = (ctx: PlanContext, id: string): ProjectSchedule => {
   const schedule = ctx.schedules[id];
   return schedule === undefined ? (schedule as unknown as ProjectSchedule) : shownRate(schedule); // a project out of the plan has none
@@ -167,15 +167,20 @@ export const NO_GROUP_NAME = 'No group';
 
 const tally = <T>(items: readonly T[], test: (item: T) => boolean): number => items.filter(test).length;
 
+/** The range of the health check on the load: the one that was asked for; with none, every month that has load (owner 2026-12-30, was the default window). */
+const rangeAsked = (query: Query, window: ReturnType<typeof windowOf>): { fromMonth?: string; toMonth?: string } => (query.from === undefined && query.to === undefined ? {} : { fromMonth: ym(window.from), toMonth: ym(window.to) });
+
 export function summary(ctx: PlanContext, query: Query, extra: { version: string; feedCursor: string; openProposals: number | null }): Model {
   const window = windowOf(ctx, query.from as string | undefined, query.to as string | undefined);
   const view = viewOfFilter(ctx, null);
   const inPlanVisible = inPlanIds(ctx);
   const live = ctx.docs.projects.filter((p) => isLive(p) && !ctx.hidden.has(p._id));
-  const load = computeLoad(ctx.snapshot, ctx.today, { fromMonth: ym(window.from), toMonth: ym(window.to), variant: (query.variant as 'low' | 'mid' | 'high' | undefined) ?? 'mid', view, schedules: ctx.schedules });
+  const asked = rangeAsked(query, window);
+  // owner 2026-12-30: with no range asked for, who is over-allocated is of every month that has load, as in the notes and the health (one load for all three); the team's months stay the window's
+  const load = computeLoad(ctx.snapshot, ctx.today, { ...(asked.fromMonth === undefined ? { window: loadWindow(ctx.snapshot, ctx.today, ctx.schedules) } : asked), variant: (query.variant as 'low' | 'mid' | 'high' | undefined) ?? 'mid', view, schedules: ctx.schedules });
   const tracker = trackerRowsOf(ctx, null);
-  const notes = scheduleNotes(ctx.snapshot, ctx.today, view);
-  const health = planHealth(ctx.snapshot, ctx.today, { fromMonth: ym(window.from), toMonth: ym(window.to), view });
+  const notes = scheduleNotes(ctx.snapshot, ctx.today, view, asked.fromMonth === undefined ? load : undefined);
+  const health = planHealth(ctx.snapshot, ctx.today, { view, load });
   const events = extractEvents(ctx.snapshot, ctx.today, window, view);
   const own = (rows: PDoc[]): PDoc[] => rows.filter((row) => inPlanVisible.includes(str(row.projectId)));
   const milestones = own(ctx.docs.milestones);
@@ -187,7 +192,7 @@ export function summary(ctx: PlanContext, query: Query, extra: { version: string
   const rowOf = (g: (typeof tracker.groups)[number]): Record<string, unknown> => ({ key: g.key, name: g.name, type: g.type, need: g.need, needCalculated: g.needCalculated, owners: g.owners });
   const overPeople = load.rows.filter((row) => row.over.some(Boolean));
   const overMonthsCount = load.rows.reduce((n, row) => n + tally(row.over, Boolean), 0);
-  const team = load.team;
+  const team = load.team.slice(0, window.months.length); // both start with the same month
   const peakIndex = team.reduce((best, value, index) => (value > (team[best] ?? -1) ? index : best), 0);
   const monthKeys = load.months.map((month) => ym(month.start));
   const groupCounts = new Map<string, number>();
@@ -236,7 +241,7 @@ export function summary(ctx: PlanContext, query: Query, extra: { version: string
       noEpic: inPlanVisible.filter((id) => typeof project(ctx, id).epic !== 'string').map(ref), // OWN-D44
     },
     load: {
-      months: monthKeys, team,
+      months: monthKeys.slice(0, team.length), team,
       overAllocatedPeople: overPeople.map((row) => ({ key: row.key, name: row.name, peak: Math.max(...row.allocated), months: row.over.flatMap((over, index) => (over ? [{ ym: monthKeys[index] as string, allocated: row.allocated[index] as number }] : [])) })),
       peakTeamWork: { ym: monthKeys[peakIndex] ?? '', workDays: team[peakIndex] ?? 0 },
     },
@@ -364,28 +369,32 @@ export function roadmap(ctx: PlanContext, query: Query): Model {
 export const LOAD_FILTERS = ['goal', 'group', 'lifecycle', 'q'] as const;
 const PERSON_KINDS = PersonKind.options; // OWN-D73: the enum of @pp/schema, so a new kind is never missed
 
-export function loadModel(ctx: PlanContext, query: Query, options: { personId?: string; fromTo?: [string, string] } = {}): Model & { rows: Record<string, unknown>[] } {
-  const [from, to] = options.fromTo ?? [query.from as string | undefined, query.to as string | undefined];
-  const window = windowOf(ctx, from, to);
+export function loadModel(ctx: PlanContext, query: Query, options: { personId?: string } = {}): Model & { rows: Record<string, unknown>[] } {
+  const window = windowOf(ctx, query.from as string | undefined, query.to as string | undefined);
   const variant = (query.variant as 'low' | 'mid' | 'high' | undefined) ?? 'mid';
   const filters = filtersOf(query, LOAD_FILTERS);
   const persons = list(query.person);
   const kinds = list(query.kinds);
   for (const kind of kinds ?? []) if (!(PERSON_KINDS as readonly string[]).includes(kind)) throw validationError([{ source: 'query', path: 'kinds', code: 'invalid_value', message: `kinds accepts ${PERSON_KINDS.join(', ')}.` }]);
   const kept = resolveFilters(ctx, filters);
-  const result = computeLoad(ctx.snapshot, ctx.today, {
-    fromMonth: ym(window.from), toMonth: ym(window.to), variant, view: viewOfFilter(ctx, kept), schedules: ctx.schedules,
+  const loadOf = (projects: string[] | null) => computeLoad(ctx.snapshot, ctx.today, {
+    fromMonth: ym(window.from), toMonth: ym(window.to), variant, view: viewOfFilter(ctx, projects), schedules: ctx.schedules,
     ...(kinds ? { personKinds: kinds as never } : {}),
   });
+  const result = loadOf(kept);
+  // Owner 2026-12-30: a filter that leaves projects out narrows the figures, never the colours or the over-allocation: those are of the person's whole load
+  const whole = kept === null ? result : loadOf(null);
+  const wholeRows = new Map(whole.rows.map((row) => [row.personId, row]));
   const monthKeys = result.months.map((month) => ym(month.start));
   const only = options.personId ? [options.personId] : persons ? persons.filter((id) => id !== 'none') : null;
   const detail = (query.detail as string | undefined) ?? 'cells';
   const rowsOut = result.rows.filter((row) => only === null || only.includes(row.personId)).map((row) => {
     const { cell, qCell, ...rest } = row;
+    const all = wholeRows.get(row.personId) ?? row;
     return {
-      ...rest, personVersion: version(ctx.people.get(row.personId)) ?? 0, kind: str(ctx.people.get(row.personId)?.kind),
+      ...rest, band: all.band, over: all.over, qBand: all.qBand, qOver: all.qOver, ...(kept === null ? {} : { allocatedAll: all.allocated }), personVersion: version(ctx.people.get(row.personId)) ?? 0, kind: str(ctx.people.get(row.personId)?.kind),
       ...(detail === 'matrix' ? {} : { cell, qCell }),
-      peakAllocated: row.allocated.length === 0 ? 0 : Math.max(...row.allocated), overMonths: row.over.flatMap((over, index) => (over ? [monthKeys[index] as string] : [])),
+      peakAllocated: row.allocated.length === 0 ? 0 : Math.max(...row.allocated), overMonths: all.over.flatMap((over, index) => (over ? [monthKeys[index] as string] : [])),
     };
   });
   const restrictedLabel = ctx.hiddenLabel;
@@ -404,11 +413,11 @@ export function loadModel(ctx: PlanContext, query: Query, options: { personId?: 
   // OWN-D25: the working days of a month on which a wait of the project pauses an assignment (the engine leaves hidden projects out)
   const pauses = result.pauses.filter((p) => only === null || only.includes(p.key)).map((p) => {
     const proj = ctx.projects.get(p.projectId);
-    return { rowKey: p.key, ym: ym(monthStart(p.monthIndex)), projectId: p.projectId, ...(proj ? { projectKey: str(proj.key) } : {}), label: proj ? nameOf(proj) : '', assignmentId: p.assignmentId, pausedDays: p.pausedDays };
+    return { rowKey: p.key, ym: ym(monthStart(p.monthIndex)), projectId: p.projectId, ...(proj ? { projectKey: str(proj.key) } : {}), label: proj ? nameOf(proj) : '', assignmentId: p.assignmentId, pausedDays: p.pausedDays, ...(p.doneDays === undefined ? {} : { doneDays: p.doneDays }), ...(p.awayDays === undefined ? {} : { awayDays: p.awayDays }) };
   });
   const data: Record<string, unknown> = {
     months: monthInfo(ctx, window), variant: result.variant, bands: [...ctx.settings.loadBands], rows: rowsOut, team: result.team, teamAvailableDays: result.teamAvailableDays,
-    overAllocated: result.overAllocated, ...(detail === 'matrix' ? {} : { contributions, pauses }),
+    overAllocated: whole.overAllocated, ...(detail === 'matrix' ? {} : { contributions, pauses }),
     quarters: result.quarters, teamQ: result.teamQ, unownedProjectIds: result.unownedProjectIds.filter((id) => !ctx.hidden.has(id)),
   };
   return { data, meta: baseMeta(ctx, { ...windowMeta(ctx, window), variant: result.variant, ...filtersMeta({ ...filters, ...(persons ? { person: persons } : {}) }) }), rows: rowsOut };
@@ -504,7 +513,7 @@ export function health(ctx: PlanContext, query: Query): Model {
   const filters = filtersOf(query, ['projectId']);
   const checks = list(query.check);
   const kept = resolveFilters(ctx, filters);
-  const report = planHealth(ctx.snapshot, ctx.today, { fromMonth: ym(window.from), toMonth: ym(window.to), view: viewOfFilter(ctx, kept) });
+  const report = planHealth(ctx.snapshot, ctx.today, { ...rangeAsked(query, window), view: viewOfFilter(ctx, kept) });
   const known = report.checks.map((c) => c.id as string);
   for (const id of checks ?? []) if (!known.includes(id)) throw validationError([{ source: 'query', path: 'check', code: 'invalid_value', message: `check accepts ${known.join(', ')}.` }]);
   const per = query.itemsPerCheck === undefined ? null : Number(query.itemsPerCheck);
@@ -654,9 +663,7 @@ export function personModel(ctx: PlanContext, personId: string, query: Query): M
   if (!person) throw new DomainError('not_found', { detail: 'No such resource.' });
   const include = new Set(list(query.include) ?? ['capacity', 'assignments', 'load']);
   for (const name of include) if (!['capacity', 'assignments', 'load'].includes(name)) throw validationError([{ source: 'query', path: 'include', code: 'invalid_value', message: 'include accepts capacity, assignments and load.' }]);
-  const first = query.from === undefined ? ym(ctx.today) : String(query.from);
-  const defaultTo = (() => { const index = Number(first.slice(0, 4)) * 12 + Number(first.slice(5, 7)) - 1 + 5; return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, '0')}`; })();
-  const loaded = loadModel(ctx, query, { personId, fromTo: [first, query.to === undefined ? defaultTo : String(query.to)] });
+  const loaded = loadModel(ctx, query, { personId }); // owner 2026-12-30: the months `plan.load` reads for the same `from` and `to` (was six months), so the peak and the over months agree
   const loadData = loaded.data as { rows: Record<string, unknown>[]; contributions?: Record<string, unknown>[]; pauses?: Record<string, unknown>[] };
   const isToken = ctx.input.access.channel === 'api' || ctx.input.access.channel === 'mcp';
   const mine = ctx.docs.assignments.filter((a) => a.personId === personId && !ctx.hidden.has(str(a.projectId)) && isLive(project(ctx, str(a.projectId)) ?? { deletedAt: 1 })).sort(byOrderThenId);

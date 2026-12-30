@@ -863,6 +863,8 @@ test('OWN-D176-AC-07 [e2e] a project with a title, milestone, task and note from
   await field(page, 'startDate').fill('1/11/27');
   await check(page, first.id).check();
   await expect(result(page)).toHaveAttribute('data-state', 'ready');
+  // owner 2026-12-30: said before the save
+  await expect(page.getByTestId('project-split-cut')).toHaveText('Hidden characters that cannot be saved are left out of the title of the project, the name of milestone "Sign", the "Done when" of milestone "Sign", the name of task "Write it" and the Jira keys of task "Write it". Every character you can see stays.');
   await save(page).click();
   await expect(page.getByTestId('toast-split')).toBeVisible();
   expect(await texts('/projects/split-old-part-2')).toEqual({ title: 'Split Old (part 2)', milestone: 'Sign', done: 'Signed', task: 'Write it', note: 'Agreed' });

@@ -10,8 +10,10 @@ afterAll(dropTestDbs);
 
 const REASON = 'A start date for a test.';
 interface Cell { personId: string; ym: string; before: number; after: number; overBefore: boolean; overAfter: boolean }
-interface LoadRow { personId: string; allocated: number[]; over: boolean[] }
-interface Plan { months: { ym: string }[]; rows: LoadRow[] }
+interface LoadRow { personId: string; allocated: number[]; over: boolean[]; workDays: number[]; assigned: boolean[] }
+interface Line { rowKey: string; ym: string; assignmentId: string; projectId: string; projectKey?: string; label?: string; activeDays?: number; allocated?: number; workDays?: number; weekdays?: number; availableWeekdays?: number; noSchedule?: boolean; pausedDays?: number; doneDays?: number }
+interface Plan { months: { ym: string }[]; rows: LoadRow[]; contributions: Line[]; pauses: Line[] }
+interface LoadAfter { projects: { projectId: string; projectKey: string; label: string }[]; cells: { rowKey: string; ym: string; weekdays: number; availableWeekdays: number; allocated: number; workDays: number; assigned: boolean; over: boolean; lines: Omit<Line, 'rowKey' | 'ym'>[]; pauses: Omit<Line, 'rowKey' | 'ym'>[]; gone: string[]; pausesGone: string[] }[] }
 
 const ok = async (call: Promise<{ status: number; body: { data: unknown } }>, status = 201) => { const made = await call; expect(made.status, JSON.stringify(made.body)).toBe(status); return made.body.data as never; };
 const loadOf = async (r: Ref): Promise<Plan> => (await r.call('GET', '/plan/load')).body.data as Plan;
@@ -44,6 +46,12 @@ describe('several start dates in one preview (R3-WHATIF)', () => {
       const preview = await r.call('POST', '/changes/preview', { body: { operations } });
       expect(preview.status, JSON.stringify(preview.body)).toBe(200);
       expect(preview.body.data.valid).toBe(true);
+      expect(preview.body.data.impact).not.toHaveProperty('loadAfter'); // owner 2026-12-30: only when asked for
+      const whole = await r.call('POST', '/changes/preview', { query: { expand: 'load' }, body: { operations } });
+      expect(whole.status, JSON.stringify(whole.body)).toBe(200);
+      const { loadAfter, ...rest } = whole.body.data.impact as Record<string, unknown>;
+      expect(rest).toEqual(preview.body.data.impact);
+      expect((await r.call('POST', '/changes/preview', { query: { expand: 'all' }, body: { operations } })).status).toBe(422);
       expect(await stored(r)).toBe(was);
 
       const ends = preview.body.data.impact.finishChanges as { projectKey: string; before: string; after: string }[];
@@ -63,6 +71,27 @@ describe('several start dates in one preview (R3-WHATIF)', () => {
       const applied = await r.call('POST', '/changes', { token: true, body: { reason: REASON, operations } });
       expect(applied.status, JSON.stringify(applied.body)).toBe(201);
       const plan = await loadOf(r);
+      // the load of before with the cells the preview named is the load of the plan once applied: every line, every pause and every figure, but for the versions the save moved on
+      const { projects, cells: changed } = loadAfter as LoadAfter;
+      const cellOf = (one: { rowKey: string; ym: string }) => changed.find((cell) => cell.rowKey === one.rowKey && cell.ym === one.ym);
+      const named = (projectId: string) => projects.find((one) => one.projectId === projectId) as { projectKey: string; label: string };
+      const read = (rows: Line[]) => rows.map((one) => ({ rowKey: one.rowKey, ym: one.ym, assignmentId: one.assignmentId, projectId: one.projectId, projectKey: one.projectKey, label: one.label, activeDays: one.activeDays, allocated: one.allocated, workDays: one.workDays, weekdays: one.weekdays, availableWeekdays: one.availableWeekdays, noSchedule: one.noSchedule, pausedDays: one.pausedDays, doneDays: one.doneDays }))
+        .sort((x, y) => `${x.rowKey}|${x.ym}|${x.assignmentId}`.localeCompare(`${y.rowKey}|${y.ym}|${y.assignmentId}`));
+      const kept = loadBefore.contributions.filter((one) => { const cell = cellOf(one); return !cell || !(cell.gone.includes(one.assignmentId) || cell.lines.some((line) => line.assignmentId === one.assignmentId)); });
+      const put = changed.flatMap((cell) => cell.lines.map((line) => ({ ...line, ...named(line.projectId), weekdays: cell.weekdays, availableWeekdays: cell.availableWeekdays, rowKey: cell.rowKey, ym: cell.ym })));
+      expect(read([...kept, ...put])).toEqual(read(plan.contributions));
+      expect(read([...loadBefore.pauses.filter((one) => { const cell = cellOf(one); return !cell || !(cell.pausesGone.includes(one.assignmentId) || cell.pauses.some((pause) => pause.assignmentId === one.assignmentId)); }), ...changed.flatMap((cell) => cell.pauses.map((pause) => ({ ...pause, ...named(pause.projectId), rowKey: cell.rowKey, ym: cell.ym })))])).toEqual(read(plan.pauses));
+      for (const row of plan.rows) {
+        const was = loadBefore.rows.find((one) => one.personId === row.personId) as LoadRow;
+        for (const [index, { ym }] of plan.months.entries()) {
+          const cell = cellOf({ rowKey: row.personId, ym });
+          expect([row.allocated[index], row.over[index], row.workDays[index], row.assigned[index]], `${row.personId} ${ym}`).toEqual(cell ? [cell.allocated, cell.over, cell.workDays, cell.assigned] : [was.allocated[index], was.over[index], was.workDays[index], was.assigned[index]]);
+        }
+      }
+      expect(changed.some((cell) => cell.gone.length > 0)).toBe(true); // the second leaves May
+      expect(changed.some((cell) => cell.rowKey === third.id)).toBe(false); // nothing of theirs changes, so nothing of theirs is sent
+      expect(new Set(projects.map((one) => one.projectId))).toEqual(new Set([first.id, second.id])); // each named once
+      expect(projects).toHaveLength(2);
       const at = (load: Plan, cell: Cell) => ({ row: load.rows.find((row) => row.personId === cell.personId) as LoadRow, month: load.months.findIndex((month) => month.ym === cell.ym) });
       for (const cell of cells) {
         const [before, after] = [at(loadBefore, cell), at(plan, cell)];

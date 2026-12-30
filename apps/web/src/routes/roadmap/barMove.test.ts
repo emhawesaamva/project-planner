@@ -87,6 +87,8 @@ describe('the words of a move', () => {
     expect(lines[1]).toBe('Avery becomes over-allocated.');
     expect(lines[2]).toMatch(/^Total load changes for 1 person: Avery, Feb 2027/);
     expect(lines[3]).toBe('The wait ends on 2/2/27.');
+    const again = { ...load, changedCells: [{ ...load.changedCells[0], overBefore: false, overAfter: true }], overAllocatedBefore: ['a'], overAllocatedAfter: ['a'] }; // over-allocated in a later month already (owner 2026-12-30)
+    expect(moveLines(preview({ impact: { ...preview().impact, load: again } as unknown as MovePreview['impact'] }), 'p1', [])[1]).toBe('Avery becomes over-allocated in more months.');
     expect(moveLines(preview({ valid: false }), 'p1', [])).toEqual([]);
     expect(refusedText({ errors: [{ message: 'Not before 2027-01-01.' }, { message: 'Not before 2027-01-01.' }] })).toBe('This cannot be saved: Not before 1/1/27.');
   });

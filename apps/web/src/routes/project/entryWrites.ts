@@ -4,10 +4,11 @@
 // of the accepted write (R3-UNDO) and throws an `ApiError` the form turns into words. Each carries an `Idempotency-Key` (OWN-D171, OWN-D173, `attempt.ts`).
 import type { ReactNode } from 'react';
 import { api, unwrap } from '../../api/client';
-import { addOnce, changeOnce } from '../../components/entry/attempt.ts';
+import { addOnce, changeKey, changeOnce, isUnsettled } from '../../components/entry/attempt.ts';
 import type { components } from '../../api/generated/schema';
 import type { OpenLink, Written } from '../../api/writes.ts';
 import type { SideEffect } from './startCarry.ts';
+import type { TaskStatus } from './taskStatus.ts';
 
 type Schemas = components['schemas'];
 interface Versioned { id: string; version: number }
@@ -75,9 +76,11 @@ export async function updateTask(task: Versioned, patch: TaskPatch): Promise<Wri
 export async function deleteTask(task: Versioned): Promise<Written> {
   return changeOnce(`DELETE /tasks/${task.id}`, task, null, (header) => unwrap(api.DELETE('/tasks/{taskId}', { params: { path: { taskId: task.id }, header } })));
 }
-export async function setTaskStatus(task: Versioned, status: 'not-started' | 'in-progress' | 'done'): Promise<Written> {
+export async function setTaskStatus(task: Versioned, status: TaskStatus): Promise<Written> {
   return changeOnce(`POST /tasks/${task.id}/status`, task, { status }, (header) => unwrap(api.POST('/tasks/{taskId}/status', { params: { path: { taskId: task.id }, header }, body: { status } })));
 }
+/** Whether this very status change was sent and its answer never came: it is then sent again as it was, and nothing is asked before it. */
+export const taskStatusUnsettled = (task: Versioned, status: TaskStatus): boolean => isUnsettled(changeKey(`POST /tasks/${task.id}/status`, task, { status }));
 
 // ---- people on the project (assignments) ----
 export async function createAssignment(projectId: string, body: AssignmentBody): Promise<Written> {

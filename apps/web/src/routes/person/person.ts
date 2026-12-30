@@ -1,7 +1,7 @@
 // OWN-D141 (UI-500, UI-501): the pure part of the Person page. Every figure, band and over-allocation is the server's (`plan.person`, the same model as
 // the Load screen); this module narrows the answer and picks the words. No e-mail and no note is taken from it.
 import type { components } from '../../api/generated/schema';
-import { cellPauses, contributionText, idleMonthText, shiftMonth } from '../people/load.ts';
+import { cellPauses, contributionText, idleMonthText, idleOf, shiftMonth } from '../people/load.ts';
 import type { UnitContext } from '../people/load.ts';
 import type { TeamPerson } from '../team/team.ts';
 
@@ -40,7 +40,7 @@ export function monthLines(load: PersonLoad, ym: string, units: UnitContext, ava
   const own = load.contributions.filter((c) => c.ym === ym);
   const pauses = cellPauses({ pauses: load.pauses ?? [] }, load, ym);
   return [
-    ...own.map((c, index) => ({ key: c.assignmentId ?? `restricted-${index}`, projectKey: c.projectKey ?? null, ...contributionText(c, units, pauses.find((p) => p.assignmentId === c.assignmentId)?.pausedDays ?? 0, away) })),
+    ...own.map((c, index) => ({ key: c.assignmentId ?? `restricted-${index}`, projectKey: c.projectKey ?? null, ...contributionText(c, units, idleOf(pauses, c.assignmentId)) })),
     ...pauses.filter((p) => !own.some((c) => c.assignmentId === p.assignmentId)).map((p) => ({ key: `paused-${p.assignmentId ?? p.projectId}`, projectKey: p.projectKey ?? null, name: p.label, detail: idleMonthText(p, load.contributions, availableDays, away) })),
   ];
 }

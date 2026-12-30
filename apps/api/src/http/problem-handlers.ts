@@ -2,6 +2,8 @@
 // message or library detail. Fastify's own errors (body too large, unsupported media type, invalid JSON, 404) are
 // mapped to catalogue codes here, so nothing answers in another shape.
 import type { FastifyError, FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { MongoNetworkTimeoutError, MongoServerError } from 'mongodb';
+import { CommitUnknownError, tookTooLong } from '../db/time-limit.ts';
 import { DomainError, toProblem } from '../problem/problem.ts';
 import type { ProblemCode } from '../problem/catalogue.ts';
 import { describeError, logSecurityEvent } from './security-log.ts';
@@ -16,9 +18,15 @@ const FASTIFY_CODES: Record<string, ProblemCode> = {
   FST_ERR_CTP_EMPTY_TYPE: 'bad_request',
 };
 
+/** Owner 2026-12-30: the client's limits (`db/client.ts`), the server's own for a cursor (code 50), and a commit without an answer. */
+const isDatabaseTimeout = (error: unknown): boolean =>
+  error instanceof MongoNetworkTimeoutError || error instanceof CommitUnknownError || (error instanceof MongoServerError && error.code === 50) || (error as Error | null)?.name === 'MongoWaitQueueTimeoutError';
+
 /** Maps a thrown value to a DomainError; unknown errors become `internal` and are logged by the caller. */
 export function toDomainError(error: unknown): { domain: DomainError; unexpected: boolean } {
   if (error instanceof DomainError) return { domain: error, unexpected: false };
+  // a database call that ran out of time is told as such, and still logged as what it is: a fault of the server
+  if (isDatabaseTimeout(error)) return { domain: tookTooLong(), unexpected: true };
   const fastify = error as Partial<FastifyError> | null;
   const mapped = fastify?.code ? FASTIFY_CODES[fastify.code] : undefined;
   if (mapped) return { domain: new DomainError(mapped, { detail: GENERIC_DETAIL[mapped] }), unexpected: false };

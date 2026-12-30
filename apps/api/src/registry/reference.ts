@@ -191,7 +191,7 @@ export const peopleUpdate: OperationDef = defineOperation({
   ...base({ area: 'people', read: false, entities: ['people'], actions: ['update'] }),
   name: 'people.update',
   summary: 'Change a person',
-  description: 'Patches the person. `kind` `project-manager` changes no allocation, work or End date: it only takes the person out of the load bands and the over-allocation checks. `kind` `stakeholder` means no capacity: the capacity rows are removed in the same change (warning `person.capacity_removed`), their assignments count for nothing (warning `person.stakeholder_assigned` names the projects), and `capacity` rows are refused (`person.stakeholder_capacity`). `capacity` replaces the whole availability history (the server sorts it). `include=loadImpact` adds `meta.loadImpact`: the load cells the change moved (API-183).',
+  description: 'Patches the person. `kind` `project-manager` changes no allocation, work or End date: it only takes the person out of the load bands and the over-allocation checks. `kind` `stakeholder` means no capacity: the capacity rows are removed in the same change, their assignments count for nothing (warning `person.stakeholder_assigned` names the projects), and `capacity` rows are refused (`person.stakeholder_capacity`). `capacity` replaces the whole availability history (the server sorts it). `include=loadImpact` adds `meta.loadImpact`: the load cells the change moved (API-183).',
   input: { path: personPath, query: z.strictObject({ include: z.enum(['loadImpact']).optional() }), body: personPatchBody },
   output: PersonOut,
   concurrency: 'if_match',

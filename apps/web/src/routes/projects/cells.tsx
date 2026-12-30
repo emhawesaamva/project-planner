@@ -70,6 +70,7 @@ export function EditCell({ column, field, row, context, groupKey, children }: { 
       inCell
       initial={spec.initial}
       editor={spec.editor}
+      {...(spec.holds ? { holds: spec.holds } : {})}
       options={spec.options}
       width="wide"
       parse={spec.parse}
