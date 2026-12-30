@@ -26,8 +26,8 @@ test.describe('keyboard', () => {
   test('S01-4 [e2e] Tab from the page start reaches the skip link, the rail items in UI-100 order and the user menu; Esc closes the menu and returns focus to the opener; `?` opens the shortcut map and Esc returns focus to the opener', async ({ page, site }) => {
     await signedIn(page, site, '/nowhere');
     const railIds = await page.getByTestId('nav-rail').locator('a').evaluateAll((links) => links.map((link) => link.getAttribute('data-testid')));
-    // OWN-D100 (over UI-100): Home first, the seven other pages (OWN-D54: Team after People), then Settings (OWN-D111); nothing else since OWN-D120; Projects after Goals (OWN-D131)
-    expect(railIds).toEqual(['nav-link-home', 'nav-link-goals', 'nav-link-projects', 'nav-link-roadmap', 'nav-link-what-if', 'nav-link-quarters', 'nav-link-people', 'nav-link-team', 'nav-link-dependencies', 'nav-link-settings']);
+    // OWN-D100 (over UI-100): Home first, the seven other pages (OWN-D54: Team after Workload), then Settings (OWN-D111); nothing else since OWN-D120; Projects after Goals (OWN-D131)
+    expect(railIds).toEqual(['nav-link-home', 'nav-link-goals', 'nav-link-projects', 'nav-link-roadmap', 'nav-link-what-if', 'nav-link-quarters', 'nav-link-workload', 'nav-link-team', 'nav-link-dependencies', 'nav-link-settings']);
 
     const visited: (string | null)[] = [await firstStopAfterLoad(page)];
     for (let step = 0; step < railIds.length + 5; step += 1) { // the rail links, the collapse toggle (OWN-D20), the search box with its button and Add (R3-NAV), the user menu

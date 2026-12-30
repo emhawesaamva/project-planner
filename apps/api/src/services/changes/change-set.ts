@@ -169,6 +169,18 @@ export interface RedoOptions {
   precheck(session: ClientSession): Promise<UpdateReview>;
 }
 
+/**
+ * Owner 2026-12-30: the permanent delete of one record in the trash. `build` reads and checks inside the transaction and returns every document that goes or
+ * changes, the record itself first; the entity rules and steps are for records that stay, so none of them runs. In process only: no change-set request can ask for it.
+ */
+export interface PurgePlan {
+  entity: string;
+  id: string;
+  expectedVersion: number;
+  /** `detail`: what the audit record of the record itself says of the delete. */
+  build(args: { session: ClientSession }): Promise<{ slots: ReversalSlot[]; detail: Record<string, unknown> }>;
+}
+
 export interface ChangeService {
   apply(ctx: ChangeContext, request: unknown, options?: ApplyOptions): Promise<ChangeSetResult>;
   /** DM-542: one new change set built from documents (not operations); the original gets `undoneBy`. */
@@ -180,6 +192,8 @@ export interface ChangeService {
   preview(ctx: ChangeContext, request: unknown, options?: { loadAfter?: boolean }): Promise<ChangePreviewOutcome>;
   /** API-173: the one-operation change set `update { deletedAt: null }` of a soft-deleted document; no expectedVersion; audit action `restore`. */
   restore(ctx: ChangeContext, request: RestoreRequest): Promise<ChangeSetResult>;
+  /** Owner 2026-12-30: removes a record in the trash and what goes with it, as one audited change set that is never undone. */
+  purge(ctx: ChangeContext, plan: PurgePlan): Promise<ChangeSetResult>;
 }
 
 /** Computes the engine impact of a dry run inside the preview's transaction (P5c); injected so the core stays free of the read models. */
@@ -312,7 +326,7 @@ export function createChangeService(deps: ChangeDeps): ChangeService {
     collected.push({ category: found.kind === 'lifecycle' ? 'lifecycle' : found.kind, error, ...(extra ? { extra } : {}) });
   };
 
-  async function attempt(session: ClientSession, ctx: ChangeContext, request: ParsedRequest, reversal?: ReversalPlan, redo?: RedoOptions, redoReview?: UpdateReview): Promise<ChangeSetResult> {
+  async function attempt(session: ClientSession, ctx: ChangeContext, request: ParsedRequest, reversal?: ReversalPlan, redo?: RedoOptions, redoReview?: UpdateReview, purge?: PurgePlan): Promise<ChangeSetResult> {
     let review = redoReview;
     const now = deps.clock.now();
     const today = await todayOf(ctx, session);
@@ -335,6 +349,12 @@ export function createChangeService(deps: ChangeDeps): ChangeService {
       for (const slot of built.slots) slots.set(slotKey(slot.def.entity, slot.id), slot);
       warnings.push(...(built.warnings ?? []));
       review = built.review;
+    }
+    let purgeDetail: Record<string, unknown> | null = null;
+    if (purge) {
+      const built = await purge.build({ session });
+      for (const slot of built.slots) slots.set(slotKey(slot.def.entity, slot.id), slot);
+      purgeDetail = built.detail;
     }
     const operations = reversal ? [] : request.operations;
     for (const def of new Set(operations.map((op) => deps.entities.get(op.entity) as EntityDef))) {
@@ -445,7 +465,8 @@ export function createChangeService(deps: ChangeDeps): ChangeService {
     // OWN-D148: an archived project is out of the plan. Nothing it holds is written (422 `project.archived`; the project's own update is refused by its
     // entity), an undo that would write into it is blocked, and the archived flag itself is turned by the owner only, whatever the route (the dedicated
     // operations, an undo, a redo). Cascade documents are left alone: they keep other projects consistent and are not a write of the caller's.
-    {
+    // A permanent delete takes a project in the trash that was archived as well.
+    if (!purge) {
       interface ProjectState { archived: boolean; trashed: boolean }
       const stateOf = (project: Record<string, unknown> | null): ProjectState => ({ archived: project?.archived === true, trashed: project?.deletedAt != null });
       const projectState = async (projectId: string): Promise<ProjectState> => {
@@ -507,7 +528,7 @@ export function createChangeService(deps: ChangeDeps): ChangeService {
       },
     };
     for (const def of new Set([...slots.values()].map((slot) => slot.def))) {
-      if (!def.afterOperations) continue;
+      if (!def.afterOperations || purge) continue;
       const verdict = await def.afterOperations(workingSet);
       for (const found of verdict.errors) {
         const owner = slots.get(slotKey(def.entity, found.slotId));
@@ -526,7 +547,7 @@ export function createChangeService(deps: ChangeDeps): ChangeService {
     for (const slot of slots.values()) {
       // OWN-D164: a side effect that an undo puts back is judged too (an old Scope beside the days of other tasks); one that only makes room for a milestone is not
       const putBack = reversal !== undefined && slot.before !== null && slot.after !== null && diffUpdate(slot.before, slot.after, slot.def.derivedPaths).some((item) => item.path !== '/number' && item.path !== '/nextMilestoneNumber');
-      if (!slot.def.check || (slot.state.cascadeOnly && !putBack)) continue;
+      if (!slot.def.check || purge || (slot.state.cascadeOnly && !putBack)) continue;
       // DM-541: a reversal runs the rules where a delete may be refused (references). UC-27 (OWN-D63): on a document it restores it runs them too, and keeps
       // the reference and uniqueness findings only: an old value may point at something a later change removed, or take a name that is in use again.
       const restoring = reversal !== undefined && slot.after !== null;
@@ -585,7 +606,7 @@ export function createChangeService(deps: ChangeDeps): ChangeService {
     }
 
     // API-045: a changed child bumps its parent (a cascade record); the parent is bumped once however many children changed.
-    const touches = changed.map((change) => ({ change, touch: change.slot.def.touchParent?.((change.slot.after ?? change.slot.before) as StoredDoc, change.action) }));
+    const touches = purge ? [] : changed.map((change) => ({ change, touch: change.slot.def.touchParent?.((change.slot.after ?? change.slot.before) as StoredDoc, change.action) }));
     for (const entity of new Set(touches.flatMap(({ touch }) => (touch ? [touch.entity] : [])))) {
       await stored.read((deps.entities.get(entity) as EntityDef).collection, touches.flatMap(({ touch }) => (touch?.entity === entity && !slots.has(slotKey(entity, touch.id)) ? [touch.id] : [])));
     }
@@ -733,7 +754,7 @@ export function createChangeService(deps: ChangeDeps): ChangeService {
       projectId: entities[index]?.projectId ?? null,
       action,
       diff,
-      detail: null,
+      detail: purge && slot.def.entity === purge.entity && slot.id === purge.id ? purgeDetail : null,
       reason,
       proposalId: null,
       cascade,
@@ -758,7 +779,7 @@ export function createChangeService(deps: ChangeDeps): ChangeService {
         undoneBy: null,
         redoes: redo?.redoes ?? null,
         redoneBy: null,
-        summary: summaryOf(entities),
+        summary: purge ? `deleted permanently: ${summaryOf(entities)}` : summaryOf(entities),
       } as never,
       { session },
     );
@@ -1064,6 +1085,12 @@ export function createChangeService(deps: ChangeDeps): ChangeService {
       authorize(ctx.actor, 'changes.undo');
       const request: ParsedRequest = { rawOperations: [], operations: [], reason: plan.reason, shaped: [], createIds: [], tempIds: [], idMap: {}, restoreOps: new Set(), dryRun: false };
       return transact(ctx, (session) => attempt(session, ctx, request, plan));
+    },
+    async purge(ctx, plan) {
+      authorize(ctx.actor, 'trash.delete');
+      const { entity, id, expectedVersion } = plan;
+      const request: ParsedRequest = { rawOperations: [{ op: 'delete', entity, id, expectedVersion }], operations: [], reason: undefined, shaped: [], createIds: [], tempIds: [], idMap: {}, restoreOps: new Set(), dryRun: false };
+      return transact(ctx, (session) => attempt(session, ctx, request, undefined, undefined, undefined, plan));
     },
     async redo(ctx, input, options) {
       authorize(ctx.actor, 'changes.redo');

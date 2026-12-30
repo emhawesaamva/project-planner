@@ -25,7 +25,7 @@ describe('the Person page (OWN-D141)', () => {
     expect(facts({ company: '', active: undefined })).toMatchObject({ company: null, active: true });
   });
 
-  it('OWN-D141-AC-01 asks for the months the Load screen opens with, across a year, and reads them from the answer', () => {
+  it('OWN-D141-AC-01 asks for the months the Workload page opens with, across a year, and reads them from the answer', () => {
     expect(horizon('2026-12-04', 12)).toEqual({ from: '2026-12', to: '2027-11' });
     expect(horizon('2026-01-31', 1)).toEqual({ from: '2026-01', to: '2026-01' });
     expect(monthsOf({ window: { months: [{ ym: '2026-12', label: 'Dec 26', index: 1 }] } })).toEqual([{ ym: '2026-12', label: 'Dec 26' }]);

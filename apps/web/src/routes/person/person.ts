@@ -1,8 +1,8 @@
 // OWN-D141 (UI-500, UI-501): the pure part of the Person page. Every figure, band and over-allocation is the server's (`plan.person`, the same model as
-// the Load screen); this module narrows the answer and picks the words. No e-mail and no note is taken from it.
+// the Workload page); this module narrows the answer and picks the words. No e-mail and no note is taken from it.
 import type { components } from '../../api/generated/schema';
-import { cellPauses, contributionText, idleMonthText, idleOf, shiftMonth } from '../people/load.ts';
-import type { UnitContext } from '../people/load.ts';
+import { cellPauses, contributionText, idleMonthText, idleOf, shiftMonth } from '../workload/load.ts';
+import type { UnitContext } from '../workload/load.ts';
 import type { TeamPerson } from '../team/team.ts';
 
 export type PersonData = components['schemas']['PlanPersonData'];
@@ -24,7 +24,7 @@ export function monthsOf(meta: Record<string, unknown> | undefined): PersonMonth
   return Array.isArray(months) ? months.map((month: Record<string, unknown>) => ({ ym: text(month.ym), label: text(month.label) })) : [];
 }
 
-/** The months the Load screen opens with: from this month, as many as Settings has. `plan.person` alone would answer six. */
+/** The months the Workload page opens with: from this month, as many as Settings has. `plan.person` alone would answer six. */
 export const horizon = (today: string, windowMonths: number): { from: string; to: string } => ({ from: today.slice(0, 7), to: shiftMonth(today.slice(0, 7), windowMonths - 1) });
 
 /** Why there is no table of load; null when there is one. */
@@ -35,7 +35,7 @@ export function noLoadText(person: PersonFacts, load: PersonLoad | undefined): s
 }
 
 export interface MonthLine { key: string; name: string; projectKey: string | null; detail: string }
-/** The projects behind one month: the lines of the drawer on the Load screen, in its words. */
+/** The projects behind one month: the lines of the drawer on the Workload page, in its words. */
 export function monthLines(load: PersonLoad, ym: string, units: UnitContext, availableDays?: number, away = false): MonthLine[] {
   const own = load.contributions.filter((c) => c.ym === ym);
   const pauses = cellPauses({ pauses: load.pauses ?? [] }, load, ym);

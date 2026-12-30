@@ -142,14 +142,15 @@ test.describe('Dependencies', () => {
     const people = (await (await page.request.get(`${site.api.baseUrl}/api/v1/people`)).json()) as { data: { id: string; name: string }[] };
     const quinn = people.data.find((person) => person.name === 'Quinn');
     expect(quinn, 'the fixture has a person named Quinn').toBeDefined();
-    // OWN-D98, OWN-D122: the People filter offers team members, consultants (Quinn) and project managers, and no stakeholder (Riley)
+    // OWN-D98, owner 2026-12-30: the People filter offers team members and project managers, and no consultant (Quinn) or stakeholder (Riley); a link to one works
     const riley = people.data.find((person) => person.name === 'Riley');
     expect(riley, 'the fixture has a person named Riley').toBeDefined();
     await page.getByTestId('filter-button-person').click();
     await expect(page.getByTestId(`filter-option-person-${riley?.id}`)).toHaveCount(0);
-    await page.getByTestId(`filter-option-person-${quinn?.id}`).click(); // the box follows the URL
+    await expect(page.getByTestId(`filter-option-person-${quinn?.id}`)).toHaveCount(0);
     await page.keyboard.press('Escape');
-    await expect(page).toHaveURL(new RegExp(`person=${quinn?.id}`));
+    await page.goto(`${site.api.baseUrl}/dependencies?person=${quinn?.id}`);
+    await expect(page.getByTestId(`filter-chip-person-${quinn?.id}`)).toContainText('Person: Quinn');
     await expect(page.getByTestId('deps-ready')).toBeAttached();
     // The filter is the server's (API 4.6: `person` keeps the projects the person holds an assignment, milestone or dependency in,
     // BR-GEN-11), so Quinn, who owns only the Vendor line but through it belongs to Alpha and Beta, keeps those projects' lines too

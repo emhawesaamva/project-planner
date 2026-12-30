@@ -64,7 +64,7 @@ describe('capacity is plan data (R1-UNDO)', () => {
       const february = cells.find((cell) => cell.ym === '2027-02');
       expect(february).toMatchObject({ after: 0, availableDaysAfter: 0 });
       for (const cell of cells.filter((one) => one.ym !== '2027-02')) expect(cell.availableDaysAfter, cell.ym).toBeGreaterThan(0);
-      // nothing was written: the Load screen still has February at 19 working days x 80 %
+      // nothing was written: the Workload page still has February at 19 working days x 80 %
       const load = (await r.call('GET', '/plan/load')).body.data as { months: { start: string }[]; rows: { personId: string; availableDays: number[] }[] };
       const index = load.months.findIndex((month) => month.start.startsWith('2027-02'));
       expect(load.rows.find((row) => row.personId === avery._id)?.availableDays[index]).toBeCloseTo(15.2, 5);

@@ -108,7 +108,7 @@ export function QuartersPage() {
   const total = data ? projectTotal(data) : 0;
   const span = selectedSpan(range);
 
-  // UC-42: every write starts from the live URL (as People and the Roadmap do): react-router's updater is handed the parameters of the
+  // UC-42: every write starts from the live URL (as Workload and the Roadmap do): react-router's updater is handed the parameters of the
   // render that made it, and `covered` is the answer on screen, which is one step behind while the next quarter loads. A second click on
   // an arrow before the first has rendered therefore moves from the range the first one asked for.
   const setRange = (next: { from: string; to: string } | null) => {

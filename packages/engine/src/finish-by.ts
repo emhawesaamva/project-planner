@@ -213,7 +213,7 @@ function canSupply(snapshot: PlanCalcSnapshot, plan: PlanCalcSnapshot, today: Pl
   return supply >= remaining - EPSILON;
 }
 
-/** OWN-D150 (c): the people on the project whom the Load screen shows over-allocated in a month of `days`, in the order of the plan's people. */
+/** OWN-D150 (c): the people on the project whom the Workload page shows over-allocated in a month of `days`, in the order of the plan's people. */
 function overNow(snapshot: PlanCalcSnapshot, plan: PlanCalcSnapshot, today: PlanDate, days: readonly number[]): { personId: Id; name: string }[] {
   const from = monthIndex(fromDayNumber(days[0] as number));
   const to = monthIndex(fromDayNumber(days[days.length - 1] as number));

@@ -17,7 +17,7 @@ function tab() {
     onReturn: (run) => { at.back.add(run); return () => { at.back.delete(run); }; },
     arrived: () => { at.arrivals += 1; },
   };
-  const file = createPageFile('people', () => { at.asked += 1; return at.there ? Promise.resolve('page') : Promise.reject(new TypeError('gone')); }, host);
+  const file = createPageFile('workload', () => { at.asked += 1; return at.there ? Promise.resolve('page') : Promise.reject(new TypeError('gone')); }, host);
   const seen: string[] = [];
   file.subscribe(() => seen.push(file.state().at));
   return { at, file, seen };
@@ -102,7 +102,7 @@ describe('a page that could not be loaded', () => {
 
     const after = tab(); // the same tab after that reload: the mark is kept
     after.at.answers = true;
-    after.at.kept.set(RELOADED_FOR, 'people');
+    after.at.kept.set(RELOADED_FOR, 'workload');
     after.file.open();
     await settle();
     while (after.at.waits.length > 0) await waited(after.at);

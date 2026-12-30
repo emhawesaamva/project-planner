@@ -9,7 +9,7 @@ const text = async (page: import('@playwright/test').Page, id: string): Promise<
 test.describe('P6 across the screens', () => {
   test('P06-AC-29 [e2e] every Release 1 route (Goals, Roadmap, Quarters, Load, Dependencies, Projects and a project page) passes the axe scan with no serious or critical violation', async ({ page, site }) => {
     const routes: [string, string][] = [
-      ['/goals', 'goals-ready'], ['/roadmap', 'roadmap-ready'], ['/quarters', 'quarters-ready'], ['/people', 'load-ready'], ['/dependencies', 'deps-ready'],
+      ['/goals', 'goals-ready'], ['/roadmap', 'roadmap-ready'], ['/quarters', 'quarters-ready'], ['/workload', 'load-ready'], ['/dependencies', 'deps-ready'],
       ['/projects', 'projects-ready'], ['/projects?view=table', 'projects-ready'], ['/projects/alpha-upgrade', 'project-ready'], ['/projects/alpha-upgrade?drawer=size', 'project-ready'],
     ];
     for (const [path, ready] of routes) {
@@ -51,7 +51,7 @@ test.describe('P6 across the screens', () => {
   });
 
   test('P06-AC-35 [e2e] on an empty plan Goals, Roadmap, Quarters, Projects, Load and Dependencies show state-empty-<area> while Today and the header render; Kappa (no start date) is a hatched bar from 2026-12-04 stretched to 2027-06-01 labelled "No schedule" naming start, scope and people with no drag handle, its End date cell says it needs a start date, and the Scope and End date drawer lists the three missing items; an unranked or closed project\'s page says it is not in the plan while its Scope / People / End date panel still renders (Theta actual, Iota deferred)', async ({ page, site, emptySite }) => {
-    const empty: [string, string][] = [['/goals', 'goals'], ['/roadmap', 'roadmap'], ['/quarters', 'quarters'], ['/projects', 'projects'], ['/people', 'load'], ['/dependencies', 'deps']];
+    const empty: [string, string][] = [['/goals', 'goals'], ['/roadmap', 'roadmap'], ['/quarters', 'quarters'], ['/projects', 'projects'], ['/workload', 'load'], ['/dependencies', 'deps']];
     for (const [path, area] of empty) {
       await visit(page, emptySite, path, `state-empty-${area}`);
       await expect(page.getByTestId(`state-empty-${area}`), path).toBeVisible();

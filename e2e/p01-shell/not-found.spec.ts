@@ -1,4 +1,4 @@
-// REL-AC-15: Settings exists since OWN-D111 (R2-REFDATA; Projects by OWN-D119, after Goals by OWN-D131) with General, Goals, Projects, Groups, Calendar windows and Trash, System last by OWN-D158, and links to People and Team in place of a
+// REL-AC-15: Settings exists since OWN-D111 (R2-REFDATA; Projects by OWN-D119, after Goals by OWN-D131) with General, Goals, Projects, Groups, Calendar windows and Trash, System last by OWN-D158, and links to Workload and Team in place of a
 // People section (tested in e2e/r2-refdata). Users, Tokens and Audit stay the not-found state, as does every other /settings route.
 import { test, expect, expectNoSeriousViolations, signedIn } from '../support/site.ts';
 

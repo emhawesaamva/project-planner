@@ -44,7 +44,7 @@ test.beforeAll(async ({ playwright, entrySite, bearer }) => {
 });
 
 test('OWN-D169-AC-05 [e2e] a person on no project who owns open dependencies: their page lists each with a link to its row; a viewer reads the list without an action', async ({ page, entrySite }) => {
-  await visit(page, entrySite, `/people/${id.olive}`, 'person-ready');
+  await visit(page, entrySite, `/team/${id.olive}`, 'person-ready');
   await expect(page.getByTestId('state-empty-person')).toHaveText('Not on any project.');
   const table = page.getByTestId('person-dependencies-table');
   await expect(table.locator('tbody tr')).toHaveCount(2);
@@ -55,7 +55,7 @@ test('OWN-D169-AC-05 [e2e] a person on no project who owns open dependencies: th
   await expect(page).toHaveURL(/\/projects\/leave-two#project-row-dependency-/);
   await expect(page.getByTestId('project-section-dependencies')).toContainText('Room booking');
   await asRole(page, 'viewer');
-  await visit(page, entrySite, `/people/${id.lee}`, 'person-ready');
+  await visit(page, entrySite, `/team/${id.lee}`, 'person-ready');
   await expect(page.getByTestId('person-dependencies-table').getByRole('link', { name: 'Signed contract' })).toBeVisible();
   await expect(page.getByTestId('person-page').getByRole('button')).toHaveCount(0);
 });
@@ -94,7 +94,7 @@ test('OWN-D169-AC-06 [e2e] Edit person names the open dependencies when Status i
 });
 
 test('OWN-D169-AC-07 [e2e] Hand over… on a project row of the Person page: that project only, one change set with Undo, focus on Projects when the row is gone; none on a closed project; a project that cannot be read is said', async ({ page, request, entrySite, bearer }) => {
-  await visit(page, entrySite, `/people/${id.lee}`, 'person-ready');
+  await visit(page, entrySite, `/team/${id.lee}`, 'person-ready');
   const button = (title: string) => page.getByRole('button', { name: `Hand over the work of Lee Leaver on ${title}` });
   await expect(button('Leave one')).toBeVisible();
   await expect(button('Leave two')).toBeVisible();

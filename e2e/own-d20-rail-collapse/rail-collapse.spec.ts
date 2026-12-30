@@ -4,7 +4,7 @@
 import { test, expect, visit, expectNoSeriousViolations } from '../support/screens.ts';
 import type { Page } from '@playwright/test';
 
-const NAMES = ['Goals', 'Projects', 'Roadmap', 'What if', 'Quarters', 'People', 'Team', 'Dependencies', 'Settings'] /* OWN-D54, OWN-D56, OWN-D111, OWN-D131, OWN-D144 */;
+const NAMES = ['Goals', 'Projects', 'Roadmap', 'What if', 'Quarters', 'Workload', 'Team', 'Dependencies', 'Settings'] /* OWN-D54, OWN-D56, OWN-D111, OWN-D131, OWN-D144 */;
 const toggle = (page: Page) => page.getByTestId('nav-button-collapse');
 const width = async (page: Page, testId: string): Promise<number> => (await page.getByTestId(testId).boundingBox())?.width ?? 0;
 const stored = (page: Page): Promise<string | null> => page.evaluate("window.localStorage.getItem('pp.rail')");

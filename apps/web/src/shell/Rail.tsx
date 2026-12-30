@@ -1,4 +1,4 @@
-// UI-100 (Read), OWN-D100, OWN-D120, OWN-D131: the left rail lists Home first, then Goals, Projects, Roadmap, What if (R3-WHATIF: the owner and a planner only), Quarters, People, Team, Dependencies,
+// UI-100 (Read), OWN-D100, OWN-D120, OWN-D131: the left rail lists Home first, then Goals, Projects, Roadmap, What if (R3-WHATIF: the owner and a planner only), Quarters, Workload, Team, Dependencies,
 // then Settings (OWN-D111): a fixed list. Every entry opens its route: a screen lane's page when its route file exists, otherwise the
 // placeholder page (R1S-D4).
 import { useLayoutEffect } from 'react';
@@ -23,9 +23,9 @@ export const RAIL_ENTRIES: readonly RailEntry[] = [
   // R3-WHATIF (OWN-D138, OWN-D144): directly after Roadmap; under More on a phone
   { slug: 'what-if', icon: 'whatif', label: 'What if', to: '/what-if', extra: true, planner: true },
   { slug: 'quarters', icon: 'quarters', label: 'Quarters', to: '/quarters', extra: true },
-  // OWN-D56: the Load screen is labelled People (its route and test ids stay `people` / `load-*`)
-  { slug: 'people', icon: 'people', label: 'People', to: '/people', extra: false },
-  // OWN-D54, OWN-D56: the Team screen (everyone with their capacity), next to People; not one of the five phone-bar items
+  // owner 2026-12-30: the page of everyone's load is called Workload (OWN-D56: People); its own test ids are `load-*`; its icon is a gauge
+  { slug: 'workload', icon: 'workload', label: 'Workload', to: '/workload', extra: false },
+  // OWN-D54, OWN-D56: the Team screen (everyone with their capacity), next to Workload; its icon is two people (owner 2026-12-30); not one of the five phone-bar items
   { slug: 'team', icon: 'team', label: 'Team', to: '/team', extra: true },
   { slug: 'dependencies', icon: 'dependencies', label: 'Dependencies', to: '/dependencies', extra: false },
   // OWN-D111: the last entry; under More on a phone

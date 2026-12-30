@@ -127,28 +127,28 @@ for (const width of [1440, 390]) {
 
   test(`OWN-D178-AC-08 [e2e] at ${width} px a month after the work is done is not called paused, on the Person page and in the drawer of Load`, async ({ page, entrySite }) => {
     await page.setViewportSize({ width, height: 900 });
-    await visit(page, entrySite, `/people/${ids.robin}`, 'person-ready');
+    await visit(page, entrySite, `/team/${ids.robin}`, 'person-ready');
     await expect(cell(page, 'shell-main')).toContainText('Held Work — no work planned this month');
     await expect(cell(page, 'shell-main')).not.toContainText('paused');
-    await visit(page, entrySite, '/people', 'load-ready');
+    await visit(page, entrySite, '/workload', 'load-ready');
     await cell(page, `load-cell-${ids.robin}-2027-01`).click();
     await expect(cell(page, 'load-popover-paused-wd-held')).toHaveText('Held Work — no work planned this month');
     await cell(page, 'load-popover').press('Escape');
-    await visit(page, entrySite, `/people/${ids.sam}`, 'person-ready');
+    await visit(page, entrySite, `/team/${ids.sam}`, 'person-ready');
     await expect(cell(page, 'person-load-2027-01-projects')).toHaveText('Away Work — not available this month');
     await expect(cell(page, 'person-load-2027-02-projects')).toContainText('days of work');
   });
 }
 
 test('OWN-D173-AC-18 [e2e] a month in which the person is away on some days: no project is called paused, on the Person page and in the drawer of Load', async ({ page, entrySite }) => {
-  await visit(page, entrySite, `/people/${ids.noor}`, 'person-ready');
+  await visit(page, entrySite, `/team/${ids.noor}`, 'person-ready');
   const december = cell(page, 'person-load-2026-12-projects');
   await expect(december).toContainText('Leave Work — no work planned this month');
   // owner 2026-12-30: the line counts the days they are available; the days of leave are not said a second time
   await expect(december).toContainText(/Begun Work — \d+% allocated · \d+ of the \d+ working days they are available \(\d+ in the month\) · .* days of work/);
   await expect(december).not.toContainText('no work on');
   await expect(december).not.toContainText('paused');
-  await visit(page, entrySite, '/people', 'load-ready');
+  await visit(page, entrySite, '/workload', 'load-ready');
   await cell(page, `load-cell-${ids.noor}-2026-12`).click();
   await expect(cell(page, 'load-popover-paused-wd-leave')).toHaveText('Leave Work — no work planned this month');
   await expect(cell(page, 'load-popover-item-wd-begun')).toContainText(/\d+ of the \d+ working days they are available \(\d+ in the month\)/);

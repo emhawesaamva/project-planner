@@ -1,5 +1,5 @@
 // OWN-D54 and OWN-D56 (2026-12-20): the Team screen at `/team` lists every person with their capacity; the rail labels it Team (the load
-// screen at `/people` is labelled People). This spec only reads the plan
+// screen at `/workload` is labelled Workload). This spec only reads the plan
 // fixture; the edits of OWN-D132 are in `e2e/p02-people` and `e2e/p07-capacity`.
 import { test, expect, visit, expectNoSeriousViolations } from '../support/screens.ts';
 

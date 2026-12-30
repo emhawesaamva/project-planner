@@ -122,7 +122,7 @@ test.describe('Archive a project (OWN-D148)', () => {
     const screens: { path: string; ready: string; has: boolean }[] = [
       { path: '/', ready: 'projects-ready', has: true }, { path: '/projects', ready: 'projects-ready', has: true }, { path: '/projects?view=table&closed=1', ready: 'projects-ready', has: true },
       { path: '/roadmap', ready: 'roadmap-ready', has: true }, { path: '/quarters', ready: 'quarters-ready', has: true }, { path: '/goals', ready: 'goals-ready', has: true },
-      { path: '/dependencies', ready: 'deps-ready', has: true }, { path: '/people', ready: 'load-ready', has: false }, { path: '/what-if', ready: 'whatif-ready', has: false },
+      { path: '/dependencies', ready: 'deps-ready', has: true }, { path: '/workload', ready: 'load-ready', has: false }, { path: '/what-if', ready: 'whatif-ready', has: false },
     ];
     const search = async (): Promise<string> => {
       await visit(page, entrySite, '/search?q=larch', 'search-ready');
@@ -130,7 +130,7 @@ test.describe('Archive a project (OWN-D148)', () => {
       return (await page.getByTestId('search-status').textContent()) ?? '';
     };
     const load = async (): Promise<string> => {
-      await visit(page, entrySite, '/people', 'load-ready');
+      await visit(page, entrySite, '/workload', 'load-ready');
       return (await page.getByTestId(`load-row-${person}`).innerText()).replace(/\s+/g, ' ');
     };
 

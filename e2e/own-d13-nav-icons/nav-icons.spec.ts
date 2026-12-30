@@ -3,8 +3,8 @@
 // mark any more. Read-only on the plan fixture. The screenshots of the three layouts are taken by hand while building, not here.
 import { test, expect, visit, expectNoSeriousViolations } from '../support/screens.ts';
 
-const FIXED = ['Goals', 'Projects', 'Roadmap', 'What if', 'Quarters', 'People', 'Team', 'Dependencies', 'Settings'] /* OWN-D54, OWN-D56, OWN-D111, OWN-D131, OWN-D144 */;
-const BAR = ['Goals', 'Projects', 'Roadmap', 'People', 'Dependencies']; // OWN-D56: the load screen is labelled People // the five phone-bar items (UI-060)
+const FIXED = ['Goals', 'Projects', 'Roadmap', 'What if', 'Quarters', 'Workload', 'Team', 'Dependencies', 'Settings'] /* OWN-D54, OWN-D56, OWN-D111, OWN-D131, OWN-D144 */;
+const BAR = ['Goals', 'Projects', 'Roadmap', 'Workload', 'Dependencies']; // owner 2026-12-30: Workload (OWN-D56: People) // the five phone-bar items (UI-060)
 
 test.describe('Navigation icons (OWN-D13)', () => {
   for (const [name, width, height] of [['full rail', 1440, 900], ['collapsed rail', 900, 800], ['bottom bar', 390, 800]] as const) {

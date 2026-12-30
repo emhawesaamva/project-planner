@@ -20,13 +20,13 @@ test.describe('route walk', () => {
     page.on('pageerror', (error) => errors.push(error.message));
 
     const routes = r1Routes();
-    expect(routes.map((route) => route.path)).toEqual(expect.arrayContaining(['/goals', '/roadmap', '/quarters', '/people', '/dependencies', '/projects', '/projects/alpha-upgrade']));
+    expect(routes.map((route) => route.path)).toEqual(expect.arrayContaining(['/goals', '/roadmap', '/quarters', '/workload', '/dependencies', '/projects', '/projects/alpha-upgrade']));
     for (const route of routes) await visit(page, site, route.path, route.ready);
     for (const section of ['general', 'goals', 'projects', 'groups', 'events', 'trash', 'system']) await visit(page, site, `/settings/${section}`, 'settings-ready'); // OWN-D111, OWN-D119, OWN-D131
     await visit(page, site, '/what-if', 'whatif-ready'); // OWN-D144
     for (const path of ['/search', '/search?q=vendor', '/search?q=vendor&all=milestone']) await visit(page, site, path, 'search-ready'); // R3-NAV (OWN-D147)
     const people = (await (await page.request.get(`${site.api.baseUrl}/api/v1/people`)).json()) as { data: { id: string }[] };
-    await visit(page, site, `/people/${people.data[0]?.id}`, 'person-ready'); // OWN-D141
+    await visit(page, site, `/team/${people.data[0]?.id}`, 'person-ready'); // OWN-D141
     // the routes that belong to later releases are not-found, not blank, and need nothing from outside either
     for (const path of ['/settings/users', '/settings/tokens', '/inbox', '/reports', '/baselines', '/briefings/finance', '/no-such-route']) {
       await page.goto(`${site.api.baseUrl}${path}`);

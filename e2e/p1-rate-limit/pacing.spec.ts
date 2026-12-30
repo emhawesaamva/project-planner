@@ -217,7 +217,7 @@ test.describe('The pace of heavy calls (OWN-D161)', () => {
   /** `save`: the button that writes; the Project status dialog has none. */
   const dialogs: { name: string; key: string; dialog: string; line: string; figures: string; save?: string; open: (page: Page, site: Site, key: string, personId: string) => Promise<void> }[] = [
     { name: 'Capacity', key: 'pace-capacity', dialog: 'dialog-capacity', line: 'person-capacityform-preview', figures: 'Load: Blake', save: 'person-capacityform-save', open: async (page, site, _key, personId) => {
-      await visit(page, site, '/people', 'load-ready');
+      await visit(page, site, '/workload', 'load-ready');
       await page.getByTestId(`load-button-capacity-${personId}`).click();
       await page.getByTestId('person-capacityform-percent-0').fill('60');
     } },

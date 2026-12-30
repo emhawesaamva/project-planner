@@ -33,7 +33,7 @@ test.beforeAll(async ({ request, entrySite, bearer }) => {
 });
 
 test.describe('Settings (OWN-D111)', () => {
-  test('OWN-D111 [e2e] Settings is the last entry of the rail and under More on a phone; it opens General, lists six sections and links to People and Team', async ({ page, entrySite }) => {
+  test('OWN-D111 [e2e] Settings is the last entry of the rail and under More on a phone; it opens General, lists six sections and links to Workload and Team', async ({ page, entrySite }) => {
     await visit(page, entrySite, '/goals', 'goals-ready');
     await expect(page.getByTestId('nav-rail').locator('a').last()).toHaveAttribute('data-testid', 'nav-link-settings');
     await page.getByTestId('nav-link-settings').click();
@@ -41,7 +41,7 @@ test.describe('Settings (OWN-D111)', () => {
     expect(new URL(page.url()).pathname).toBe('/settings/general');
     await expect(page.getByTestId('nav-link-settings')).toHaveAttribute('aria-current', 'page');
     await expect(page.getByTestId('settings-nav').getByRole('link')).toHaveText(['General', 'Goals', 'Projects', 'Groups', 'Calendar windows', 'Trash', 'System']);
-    await expect(page.getByTestId('settings-people').getByRole('link')).toHaveText(['People', 'Team']);
+    await expect(page.getByTestId('settings-people').getByRole('link')).toHaveText(['Workload', 'Team']);
     await page.getByTestId('settings-link-goals').click();
     await expect(page.getByRole('heading', { level: 1, name: 'Settings: Goals' })).toBeFocused();
     await expect(page.getByTestId('settings-link-goals')).toHaveAttribute('aria-current', 'page');
@@ -91,7 +91,7 @@ test.describe('Settings (OWN-D111)', () => {
     await expect(page.getByTestId('settings-section-page')).not.toContainText(/stale|horizon/i);
   });
 
-  test('OWN-D111 [e2e] a changed load limit reaches the People page: the legend, the colour of a cell and its accessible name follow it', async ({ page, request, entrySite, bearer }) => {
+  test('OWN-D111 [e2e] a changed load limit reaches the Workload page: the legend, the colour of a cell and its accessible name follow it', async ({ page, request, entrySite, bearer }) => {
     // an event carries its allocation on every one of its days: the figure of a full month is exact
     const add = <T = Named>(path: string, body: Record<string, unknown>) => write<T>(request, entrySite, bearer, 'post', path, body);
     await add('/projects', { key: 'refdata-event', title: 'Refdata Event', type: 'event', startDate: '2027-01-01', finishDate: '2027-01-31', lifecycle: 'active' });
@@ -101,7 +101,7 @@ test.describe('Settings (OWN-D111)', () => {
     const cell = page.getByTestId(`load-cell-${person.id}-2027-01`);
     const { loadBands } = await read<{ loadBands: number[] }>(request, entrySite, bearer, '/settings');
     const [a, , c, d, e] = loadBands.map((limit) => Math.round(limit * 100)); // the test before this one may have changed the first
-    await visit(page, entrySite, '/people', 'load-ready');
+    await visit(page, entrySite, '/workload', 'load-ready');
     await expect(legend).toHaveText([`Under ${a}%`, `${a}–90%`, `90–${c}%`, `${c}–${d}%`, `${d}–${e}%`, `Over ${e}%`]);
     await expect(cell).toHaveAttribute('data-band', 'under');
     await expect(cell).toHaveCSS('background-color', 'rgb(158, 197, 244)');
@@ -112,7 +112,7 @@ test.describe('Settings (OWN-D111)', () => {
     await page.getByTestId('settings-edit-load-2-input').fill('78');
     await page.keyboard.press('Enter');
     await expect(page.getByTestId('settings-edit-load-2')).toHaveText('78%');
-    await page.getByTestId('nav-link-people').click(); // inside the app: no reload of the page
+    await page.getByTestId('nav-link-workload').click(); // inside the app: no reload of the page
     await expect(legend).toHaveText([`Under ${a}%`, `${a}–78%`, `78–${c}%`, `${c}–${d}%`, `${d}–${e}%`, `Over ${e}%`]);
     await expect(cell).toHaveAttribute('data-band', 'full');
     await expect(cell).toHaveCSS('background-color', 'rgb(157, 208, 167)');
@@ -320,7 +320,7 @@ test.describe('Settings (OWN-D111)', () => {
     await expect(section.locator('button, input, a')).toHaveCount(0);
   });
 
-  test('OWN-D111 [e2e] Trash lists deleted projects, closed ones too, and people; Restore puts one back; nothing deletes for good', async ({ page, request, entrySite, bearer }) => {
+  test('OWN-D111 [e2e] Trash lists deleted projects, closed ones too, and people; Restore puts one back', async ({ page, request, entrySite, bearer }) => {
     const headers = (version: number) => ({ authorization: `Bearer ${bearer}`, 'if-match': `"${version}"` });
     const reason = encodeURIComponent('OWN-D111 e2e (synthetic)');
     const gone = await write<Named>(request, entrySite, bearer, 'post', '/projects', { key: 'refdata-gone', title: 'Refdata Gone', lifecycle: 'active' });
@@ -329,7 +329,7 @@ test.describe('Settings (OWN-D111)', () => {
     for (const [path, record] of [['projects', gone], ['projects', done], ['people', person]] as const) expect((await request.delete(`${entrySite.api.baseUrl}/api/v1/${path}/${record.id}?reason=${reason}`, { headers: headers(record.version) })).status()).toBe(200);
     await visit(page, entrySite, '/settings/trash', 'settings-ready');
     await expect(page.getByTestId('settings-trash-table').locator('tbody tr')).toHaveCount(3);
-    await expect(page.getByTestId('settings-section-page').getByRole('button', { name: /delete|empty|remove/i })).toHaveCount(0);
+    await expect(page.getByTestId('settings-section-page').getByRole('button', { name: /^Delete permanently: / })).toHaveCount(3); // owner 2026-12-30: e2e/own-trash-permanent
     for (const record of [gone, person]) {
       await page.getByTestId(`settings-trash-${record.id}-restore`).click();
       await expect(page.getByTestId(`settings-trash-${record.id}`)).toHaveCount(0);

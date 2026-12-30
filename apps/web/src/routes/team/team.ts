@@ -9,7 +9,7 @@ export type TeamPerson = components['schemas']['PeopleListData'][number];
 type CapacityRow = TeamPerson['capacity'][number];
 
 /** OWN-D141: the page of one person. */
-export const personHref = (id: string): string => `/people/${encodeURIComponent(id)}`;
+export const personHref = (id: string): string => `/team/${encodeURIComponent(id)}`;
 
 /** OWN-D59: the person's company, or "—" when not set. */
 export const companyText = (person: Pick<TeamPerson, 'company'>): string => (person.company && person.company.trim() !== '' ? person.company : '—');

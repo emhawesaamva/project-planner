@@ -5,8 +5,8 @@ import { formatDate, formatMonth, serverText } from '../../dates.ts';
 import { waitingText, workEndSentences } from '../../components/entry/preview.ts';
 import type { PreviewData, PreviewOp } from '../../components/entry/preview.ts';
 import { MAX_OPERATIONS, count } from '../fluent/changes.ts';
-import { allocatedText, cellContributions, cellKey, cellPauses, cellText, previewBefore, previewText } from '../people/load.ts';
-import type { Band, FigureChange, LoadContribution, LoadData, LoadRow } from '../people/load.ts';
+import { allocatedText, cellContributions, cellKey, cellPauses, cellText, previewBefore, previewText } from '../workload/load.ts';
+import type { Band, FigureChange, LoadContribution, LoadData, LoadRow } from '../workload/load.ts';
 import { endText } from '../projects/projects.ts';
 import type { ProjectRow } from '../projects/projects.ts';
 import type { Draft } from './draft.ts';
@@ -79,10 +79,10 @@ export function endOf(row: ProjectRow, start: string | null, impact: Pick<Impact
 // ---- load ----------------------------------------------------------------------------------------------------------------
 
 export interface CompareCell { ym: string; before: string; after: string; changed: boolean; band: Band; over: boolean; becomesOver: boolean; endsOver: boolean }
-export interface CompareRow { /** The person. */ id: string; /** The row of the load, as the Load screen keys it. */ key: string; name: string; kind: LoadRow['kind']; cells: CompareCell[]; changed: boolean }
+export interface CompareRow { /** The person. */ id: string; /** The row of the load, as the Workload page keys it. */ key: string; name: string; kind: LoadRow['kind']; cells: CompareCell[]; changed: boolean }
 export interface Compare { months: LoadData['months']; rows: CompareRow[]; /** People over 110% in each month, before and after. */ over: { ym: string; before: number; after: number }[]; /** Owner 2026-12-30: who becomes and who stops being over-allocated in a month that is not in the table (the server looks at every month with load). */ outside: { personId: string; ym: string; becomes: boolean }[] }
 
-/** The Load screen's figures (`plan.load`, as they are written there) with the server's changed cells laid over them. A cell whose shown figure stays the same is not a change. */
+/** The Workload page's figures (`plan.load`, as they are written there) with the server's changed cells laid over them. A cell whose shown figure stays the same is not a change. */
 export function compareLoad(load: Pick<LoadData, 'months' | 'rows'>, impact: Pick<Impact, 'load'> | null): Compare {
   const changes = new Map((impact?.load.changedCells ?? []).map((cell) => [`${cell.personId}|${cell.ym}`, cell] as const));
   const rows = load.rows.map((row): CompareRow => {
@@ -91,7 +91,7 @@ export function compareLoad(load: Pick<LoadData, 'months' | 'rows'>, impact: Pic
       const before = change ? previewBefore(row, index, change) : cellText(row, index);
       const was = row.over[index] === true;
       if (!change) return { ym: month.ym, before, after: before, changed: false, band: row.band[index] ?? 'none', over: was, becomesOver: false, endsOver: false };
-      const figure = previewText(change); // a month with no capacity reads "not available", as on Load (OWN-D48, OWN-D150 (h))
+      const figure = previewText(change); // a month with no capacity reads "not available", as on Workload (OWN-D48, OWN-D150 (h))
       const after = before === '—' && change.after === 0 ? before : figure; // owner 2026-12-30: a new assignment of under half a percent is a change too
       const becomesOver = change.overAfter && !change.overBefore;
       const endsOver = change.overBefore && !change.overAfter;

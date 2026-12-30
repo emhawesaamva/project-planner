@@ -329,7 +329,7 @@ test.describe('Search on records of its own (R3-NAV)', () => {
     }
     await expect(page.getByTestId(`search-match-${ids.person}`)).toHaveText('Company: Hedge Example Ltd');
     await page.getByTestId(`search-link-${ids.person}`).click();
-    await expect(page).toHaveURL(new RegExp(`/people/${ids.person}$`));
+    await expect(page).toHaveURL(new RegExp(`/team/${ids.person}$`));
     await expect(page.getByTestId('person-ready')).toBeAttached();
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Sorrel');
   });

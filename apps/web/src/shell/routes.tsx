@@ -25,7 +25,7 @@ const PLACEHOLDERS: RouteDef[] = [
   { path: '/goals', element: <PlaceholderPage title="Goals" area="goals" testId="goals-section-placeholder" /> },
   { path: '/roadmap', element: <PlaceholderPage title="Roadmap" area="roadmap" testId="roadmap-section-placeholder" /> },
   { path: '/quarters', element: <PlaceholderPage title="Quarters" area="quarters" testId="quarters-section-placeholder" /> },
-  { path: '/people', element: <PlaceholderPage title="People" area="load" testId="load-section-placeholder" /> }, // OWN-D56: titled People
+  { path: '/workload', element: <PlaceholderPage title="Workload" area="load" testId="load-section-placeholder" /> }, // owner 2026-12-30: titled Workload (OWN-D56: People)
   { path: '/team', element: <PlaceholderPage title="Team" area="team" testId="team-section-placeholder" /> }, // OWN-D54
   { path: '/dependencies', element: <PlaceholderPage title="Dependencies" area="deps" testId="deps-section-placeholder" /> },
   { path: '/projects', element: <PlaceholderPage title="Projects" area="projects" testId="projects-section-placeholder" /> },

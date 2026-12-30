@@ -1,4 +1,4 @@
-// P7: the pure part of the Load screen (UI-460, UI 4.5; dashboard tab Resources). The server decides every figure and every
+// P7: the pure part of the Workload page (UI-460, UI 4.5; dashboard tab Resources). The server decides every figure and every
 // band (`plan.load`: `rows[].cell`, `rows[].band`, `team`, `teamAvailableDays`, `contributions`); this module only turns the
 // response into display text, grid navigation and range parameters. The client never recomputes a band (Part 7, heat bands).
 import { fmtNum as fmtNum3, toDisplayHours } from '@pp/engine';

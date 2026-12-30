@@ -1,6 +1,6 @@
 // UI-110..112 (Read): the filter bar's URL rules, as a pure module (the behaviour on a screen belongs to the screen lanes).
 import { describe, expect, it } from 'vitest';
-import { activeChips, clearFilters, filterButtonText, hasCustomLifecycle, parseFilters, planQuery, projectsListQuery, resultCountText, toggleValue, withFilters, withoutText } from './filters.ts';
+import { activeChips, clearFilters, filterButtonText, hasCustomLifecycle, parseFilters, personOptions, planQuery, projectsListQuery, resultCountText, toggleValue, withFilters, withoutText } from './filters.ts';
 
 describe('filter URL state', () => {
   it('UI-110 [unit] filters are read from the URL, written back without losing other parameters, and translated for plan.* and projects.list', () => {
@@ -46,6 +46,18 @@ describe('filter URL state', () => {
     expect(activeChips(state).map((chip) => chip.key)).toEqual(['goal-gol_A']);
     expect(activeChips(withoutText(parseFilters(new URLSearchParams('q=vendor'))))).toEqual([]);
     expect(planQuery(parseFilters(new URLSearchParams('view=list')))).toEqual({});
+  });
+
+  it('[unit] the Person filter offers active team members and project managers; a consultant, or anybody else who is not offered, is listed only while the URL names them (owner 2026-12-30)', () => {
+    const person = (id: string, kind: string, active = true) => ({ id, name: `Name ${id}`, kind, active });
+    const people = [person('a', 'team'), person('b', 'consultant'), person('c', 'project-manager'), person('d', 'stakeholder'), person('e', 'placeholder'), person('f', 'team', false)];
+    const ids = (chosen: string[]) => personOptions(people, chosen).map((option) => option.value);
+    expect(ids([])).toEqual(['a', 'c']);
+    expect(ids(['a'])).toEqual(['a', 'c']);
+    expect(ids(['b'])).toEqual(['a', 'b', 'c']);
+    expect(ids(['none', 'f'])).toEqual(['a', 'c', 'f']);
+    expect(ids(['gone'])).toEqual(['a', 'c']);
+    expect(personOptions(people, ['b']).find((option) => option.value === 'b')).toEqual({ value: 'b', label: 'Name b', offered: false });
   });
 
   it('OWN-D18 [unit] a filter button shows its count and its accessible name says how many are selected', () => {

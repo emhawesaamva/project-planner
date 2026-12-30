@@ -252,7 +252,7 @@ const BUILDERS: Record<string, Builder> = {
 
 // Not plan writes: the session operations and the user's own preferences. The undo and redo write their reason from the
 // original (`Undo of <id>[: reason]`), which P09-AC-04 covers.
-const OUT_OF_SCOPE = new Set(['auth.login', 'auth.logout', 'users.preferences.update', 'changes.undo', 'changes.redo']);
+const OUT_OF_SCOPE = new Set(['auth.login', 'auth.logout', 'users.preferences.update', 'changes.undo', 'changes.redo', 'trash.delete']); // trash.delete: no token gets to it (own/trash-permanent.test.ts)
 // The status group (API-163, ruling V10): a token does not need to state a reason, the service writes one.
 const GENERATED = new Set(['tasks.setStatus', 'milestones.setStatus', 'externalRefs.apply']);
 

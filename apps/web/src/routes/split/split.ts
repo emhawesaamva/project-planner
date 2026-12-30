@@ -35,7 +35,7 @@ const list = (set: Iterable<string>): string => [...set].join(',');
 export const peopleRows = (source: Pick<SplitSource, 'assignments'>): Assignment[] => source.assignments.filter((row, at) => source.assignments.findIndex((other) => other.personId === row.personId) === at);
 
 /**
- * OWN-D166: the key as proposed, or the next one that no project has or ever had (`taken`): a split that was undone leaves its project in Trash with its key. The
+ * OWN-D166: the key as proposed, or the next one that no project has, in Trash or out of it (`taken`): a split that was undone leaves its project in Trash with its key. The
  * number at the end counts on ("alpha-part-3"); a key without one gets one.
  */
 export function freeKey(key: string, taken: ReadonlySet<string>): string {

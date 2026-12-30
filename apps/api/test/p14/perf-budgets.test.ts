@@ -1,6 +1,6 @@
 // R3-POLISH (P14-AC-04, P09-AC-31, QA-130): the server-time budgets of the reads Release 3 added, on the 120-project scale fixture (QA-204, UI-925): the
 // preview of twenty start-date moves, search, the finish-by answer, the change history with its labels, and the three reads behind the Roadmap, the
-// Projects and the Load screens. It runs in the `perf` project, serially, as the other budgets do. The figure is the p95 of the `app` part of
+// Projects and the Workload pages. It runs in the `perf` project, serially, as the other budgets do. The figure is the p95 of the `app` part of
 // `Server-Timing`. The page-level budgets are in `e2e/p14-hardening/performance.spec.ts`.
 import { afterAll, describe, expect, it } from 'vitest';
 import { dropTestDbs, createTestDb } from '../support/testdb.ts';

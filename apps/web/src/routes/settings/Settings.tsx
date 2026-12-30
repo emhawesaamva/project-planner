@@ -1,5 +1,5 @@
 // OWN-D111 (UI 4.14, UI-100 Entry, REL-120): the Settings screen: General, Goals, Projects (OWN-D119, OWN-D131), Groups, Calendar windows and Trash, one section per path. People
-// are not edited here: the People and Team pages show them. A reader who may not write a section sees its values with no controls.
+// are not edited here: the Workload and Team pages show them. A reader who may not write a section sees its values with no controls.
 // OWN-D158 (OPS-410): System, the state of the server, for the owner.
 import { NavLink, Link } from 'react-router';
 import { PageTitle } from '../../components/index.ts';
@@ -29,7 +29,7 @@ export function SettingsPage({ section }: { section: SectionId }) {
         {tabs.map((item) => <NavLink key={item.id} to={`/settings/${item.id}`} className="settings-tab" data-testid={`settings-link-${item.id}`}>{item.label}</NavLink>)}
       </nav>
       <Content />
-      <p className="muted settings-people" data-testid="settings-people">People are not edited here. See <Link to="/people">People</Link> for their load and <Link to="/team">Team</Link> for their capacity.</p>
+      <p className="muted settings-people" data-testid="settings-people">People are not edited here. See <Link to="/workload">Workload</Link> for their load and <Link to="/team">Team</Link> for their capacity.</p>
       <UnsavedGuard />
     </section>
   );

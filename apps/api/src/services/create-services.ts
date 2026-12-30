@@ -21,6 +21,7 @@ import { createReferenceRepository } from '../repositories/reference.ts';
 import { createSettingsService } from './reference/settings.ts';
 import { createPeopleService } from './reference/people.ts';
 import { createEventsService, createGoalsService, createGroupsService } from './reference/simple.ts';
+import { createTrashService } from './trash/trash.ts';
 import { createLookupService } from './reference/lookup.ts';
 import { createPublicChangesService } from './changes/public.ts';
 import { createChangesReadService } from './changes/read.ts';
@@ -93,6 +94,7 @@ export function createServices(options: CreateServicesOptions): Services {
     config,
     ids,
     changes,
+    trash: createTrashService({ db, changes, entities: options.entities ?? PRODUCTION_ENTITIES }),
     changeRequests: createPublicChangesService({ changes }),
     changeLog: createChangesReadService({ db, entities: options.entities ?? PRODUCTION_ENTITIES }),
     auditLog: createAuditReadService({ audit, entities: options.entities ?? PRODUCTION_ENTITIES }),

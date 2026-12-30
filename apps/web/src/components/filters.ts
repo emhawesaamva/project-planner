@@ -72,6 +72,20 @@ export function toggleValue(list: string[], value: string): string[] {
   return value === NONE ? [NONE] : [...list.filter((entry) => entry !== NONE), value];
 }
 
+/**
+ * Owner 2026-12-23, 2026-12-30: the Person filter offers team members and project managers only: no consultant, stakeholder or planned hire. They stay everywhere
+ * else: in the rows, in the forms and on Team.
+ */
+const FILTER_KINDS: ReadonlySet<string> = new Set(['team', 'project-manager']);
+interface FilterPerson { id: string; name: string; kind: string; active: boolean }
+
+/**
+ * The people of the Person filter. One who is not offered but is in the URL (a saved link) is listed while the filter is on, so that it has a name and can be
+ * taken off; it is gone from the list after that.
+ */
+export const personOptions = (people: readonly FilterPerson[], chosen: readonly string[]): { value: string; label: string; offered: boolean }[] =>
+  people.map((person) => ({ value: person.id, label: person.name, offered: person.active && FILTER_KINDS.has(person.kind) })).filter((option) => option.offered || chosen.includes(option.value));
+
 /** The query of a `plan.*` operation (API-095): the URL names are the API names. Empty members are left out. */
 export function planQuery(state: FilterState): Record<string, string> {
   const query: Record<string, string> = {};

@@ -7,7 +7,7 @@ import type { Column } from '../../components/index.ts';
 import { useSession } from '../../api/queries.ts';
 import { useSettingsDoc, useSystemStatus } from './queries.ts';
 import { isOwner } from './settings.ts';
-import { collectionRows, noNotice, systemGroups } from './system.ts';
+import { collectionRows, noNotice, shownNotices, systemGroups } from './system.ts';
 
 const COLUMNS: Column<{ name: string; count: number }>[] = [
   { key: 'name', header: 'Collection', render: (row) => row.name },
@@ -33,6 +33,7 @@ export function SystemSection() {
   const data = status.data;
   const timezone = settings.data?.timezone ?? 'UTC';
   const groups = systemGroups(data, timezone);
+  const notices = shownNotices(data);
   return (
     <>
       <p className="muted">The state of this server as it was read when the page opened. Nothing here is fetched from anywhere else, and nothing here can be changed.</p>
@@ -45,9 +46,9 @@ export function SystemSection() {
       )}
       <section className="settings-block" aria-labelledby="settings-system-notices-title" data-testid="settings-system-notices">
         <h2 id="settings-system-notices-title">To look at</h2>
-        {data.notices.length === 0 ? <p data-testid="settings-system-notices-none">{noNotice(groups)}</p> : (
+        {notices.length === 0 ? <p data-testid="settings-system-notices-none">{noNotice(groups)}</p> : (
           <ul className="settings-notices">
-            {data.notices.map((notice) => <li key={notice} className="settings-warning" data-testid="settings-system-notice"><span aria-hidden="true">⚠ </span>{notice}</li>)}
+            {notices.map((notice) => <li key={notice} className="settings-warning" data-testid="settings-system-notice"><span aria-hidden="true">⚠ </span>{notice}</li>)}
           </ul>
         )}
       </section>
@@ -63,7 +64,7 @@ export function SystemSection() {
               </div>
             ))}
           </dl>
-          {group.id === 'backup' ? <p className="muted">The backup and the copy on your Mac are described in <Link to="/settings/general">General</Link>.</p> : null}
+          {group.id === 'backup' ? <p className="muted">The backup is described in <Link to="/settings/general">General</Link>.</p> : null}
         </section>
       ))}
       <section className="settings-block" aria-labelledby="settings-system-records-title" data-testid="settings-system-records">

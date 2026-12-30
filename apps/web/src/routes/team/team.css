@@ -1,3 +1,3 @@
-/* OWN-D54: the People screen. Tokens only (UI-020). */
+/* OWN-D54: the Team screen. Tokens only (UI-020). */
 .team-changes { list-style: none; margin: 0; padding: 0; font-size: var(--pp-fs-sm); }
 .team-actions { display: inline-flex; gap: var(--pp-space-1); }

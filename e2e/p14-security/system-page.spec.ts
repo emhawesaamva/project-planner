@@ -82,7 +82,7 @@ test.describe('Settings, System', () => {
     await expect(row(page, 'limits-token')).toHaveText('240 reads, 60 writes and 20 heavy calls a minute; 8 at one time (1 now)');
     await expect(row(page, 'limits-address')).toHaveText('300 requests a minute');
     await expect(row(page, 'non-default')).toHaveText('None');
-    await expect(row(page, 'backup-line')).toHaveText('Last good backup: 12/4/26, 2:30 AM, 1 hour ago; the copy on your Mac is good.');
+    await expect(row(page, 'backup-line')).toHaveText('Last good backup: 12/4/26, 2:30 AM, 1 hour ago.');
     await expect(page.getByTestId('settings-system-backup').getByRole('link', { name: 'General' })).toHaveAttribute('href', '/settings/general');
     // the collections, the largest first
     await expect(page.getByTestId('settings-system-records-table').locator('tbody tr').first()).toContainText('tasks');
@@ -106,7 +106,7 @@ test.describe('Settings, System', () => {
     await expect(row(page, 'schema')).toHaveText('⚠ Warning: 20; this version expects 21');
     await expect(row(page, 'pending')).toHaveText('⚠ Warning: 0021-baseline');
     await expect(row(page, 'log-level')).toHaveText('⚠ Warning: debug');
-    await expect(row(page, 'backup-line')).toHaveText('⚠ Warning: Last good backup: 12/2/26, 2:30 AM, 49 hours ago, older than 36 hours; the last run failed; your Mac has not reported for more than 3 days.');
+    await expect(row(page, 'backup-line')).toHaveText('⚠ Warning: Last good backup: 12/2/26, 2:30 AM, 49 hours ago, older than 36 hours; the last run failed.');
     await expect(row(page, 'mcp')).toHaveText('⚠ Warning: On, read-only');
     await expect(row(page, 'api-token')).toHaveText('⚠ Warning: Not set: the API and the connector accept no token');
     await expect(row(page, 'non-default')).toHaveText('PP_RATE_TOKEN_WRITE_PER_MIN = 30 (default 60)');
@@ -135,12 +135,12 @@ test.describe('Settings, System', () => {
     await expect(row(page, 'errors')).toHaveText('⚠ Warning: 2');
     await expect(page.getByTestId('settings-system-notices-none')).toHaveText('See the lines marked Warning below.');
     await expect(page.getByTestId('settings-system-utc')).toContainText('The settings could not be read, so the times on this page are in UTC, not in your time zone.');
-    await expect(row(page, 'backup-line')).toHaveText('Last good backup: 12/4/26, 7:30 AM, 1 hour ago; the copy on your Mac is good.');
+    await expect(row(page, 'backup-line')).toHaveText('Last good backup: 12/4/26, 7:30 AM, 1 hour ago.');
     await expectNoSeriousViolations(page, 'times in UTC');
     fail = false;
     await page.getByTestId('settings-system-settings-retry').click();
     await expect(page.getByTestId('settings-system-utc')).toHaveCount(0);
-    await expect(row(page, 'backup-line')).toHaveText('Last good backup: 12/4/26, 2:30 AM, 1 hour ago; the copy on your Mac is good.');
+    await expect(row(page, 'backup-line')).toHaveText('Last good backup: 12/4/26, 2:30 AM, 1 hour ago.');
   });
 
   test('OWN-D158-AC-07 [e2e] a planner, a contributor and a viewer have no System tab; the address says whose page it is and asks the server nothing', async ({ page, entrySite }) => {

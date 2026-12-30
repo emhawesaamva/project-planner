@@ -1,4 +1,4 @@
-/* OWN-D132: the Capacity dialog. It opens at the top of the window, so the People table can be seen under it. Tokens only (UI-020). */
+/* OWN-D132: the Capacity dialog. It opens at the top of the window, so the table of Workload can be seen under it. Tokens only (UI-020). */
 dialog.dialog:has(.capacity-form) { width: min(680px, calc(100vw - 32px)); max-width: min(680px, calc(100vw - 32px)); margin-top: var(--pp-space-4); }
 .capacity-rows { display: flex; flex-direction: column; gap: var(--pp-space-2); }
 .capacity-head, .capacity-row { display: grid; grid-template-columns: minmax(0, 11rem) 6rem minmax(0, 1fr) 4.5rem; gap: var(--pp-space-1) var(--pp-space-2); align-items: center; }

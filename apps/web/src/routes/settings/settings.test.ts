@@ -10,7 +10,7 @@ import {
   nextGoalColour, parseColour, parsePlace, projectRows, referenceFailure, settleWindow, shownProjects, trashOrder, validateGoal, validateWindow, warnsByDefault, windowBody, windowPatch, windowSentences, windowValues, unarchivedText,
 } from './reference.ts';
 import type { CalendarWindow, Goal, WindowValues } from './reference.ts';
-import { SECTIONS, backupText, canPlan, isOwner, macCopyText, parseHours, parseJira, parseLoadBand, parseSizeBand, parseWhole, quartersText, sameSetting, settingGroups, settingsOperation, settingsPatch, settingsSentences } from './settings.ts';
+import { SECTIONS, backupText, canPlan, isOwner, parseHours, parseJira, parseLoadBand, parseSizeBand, parseWhole, quartersText, sameSetting, settingGroups, settingsOperation, settingsPatch, settingsSentences } from './settings.ts';
 import type { BackupStatus, SettingsDoc } from './settings.ts';
 import { everyRow } from './queries.ts';
 
@@ -47,27 +47,6 @@ describe('General', () => {
     expect(say({ ...none, state: 'running' })).toEqual({ line: 'The first backup is running now.', warnings: [] });
     expect(say({ ...none, state: 'unknown' })).toEqual({ line: null, warnings: ['The result of the last backup run cannot be read.'] });
     expect(say({ ...none, configured: false, state: 'not_configured' })).toEqual({ line: 'Backups are not set up on this server.', warnings: [] });
-  });
-  it('OWN-D149-AC-07 [unit] the line of the copy on the Mac: when it was checked, how many backups and the day of the newest; a warning in words when the Mac is silent, never reported, quarantined a copy, did not finish its pull or sent a report that cannot be read; no line where backups are not set up', () => {
-    const server = { configured: true, state: 'success', lastSuccessAt: '2026-12-04T02:30:00.000Z', backupName: 'pp-20261204T023000Z-d', ageHours: 6, fresh: true, maxAgeHours: 36 } as const;
-    const ok: BackupStatus['macCopy'] = { state: 'ok', checkedAt: '2026-12-04T14:00:05.000Z', newestSet: 'pp-20261204T023000Z-d', sets: 21, holdsNewest: true, silentDays: 0 };
-    const none = { checkedAt: null, newestSet: null, sets: null, holdsNewest: null, silentDays: null };
-    const say = (change: Partial<BackupStatus['macCopy']>, zone = 'America/New_York') => macCopyText({ ...server, macCopy: { ...ok, ...change } }, zone);
-    // the day of the newest backup is the day in the zone of the settings: 02:30 UTC is the evening before in New York
-    expect(say({})).toEqual({ line: 'Copy on your Mac: checked 12/4/26, 9:00 AM, 21 backups, newest from 12/3/26.', warnings: [] });
-    expect(say({}, 'UTC').line).toBe('Copy on your Mac: checked 12/4/26, 2:00 PM, 21 backups, newest from 12/4/26.');
-    expect(say({ sets: 1 }).line).toBe('Copy on your Mac: checked 12/4/26, 9:00 AM, 1 backup, newest from 12/3/26.');
-    expect(say({ sets: 0, newestSet: null, holdsNewest: false })).toEqual({ line: 'Copy on your Mac: checked 12/4/26, 9:00 AM, no backups there yet.', warnings: [] });
-    expect(say({ holdsNewest: false, newestSet: 'pp-20261203T023000Z-d', sets: 20 })).toEqual({ line: 'Copy on your Mac: checked 12/4/26, 9:00 AM, 20 backups, newest from 12/2/26.', warnings: [] });
-    expect(say({ state: 'quarantined' })).toEqual({ line: 'Copy on your Mac: checked 12/4/26, 9:00 AM, 21 backups, newest from 12/3/26.', warnings: ['A copy on the Mac failed its check.'] });
-    expect(say({ state: 'pull_failed' })).toEqual({ line: 'Copy on your Mac: checked 12/4/26, 9:00 AM, 21 backups, newest from 12/3/26.', warnings: ['The last pull on the Mac did not complete.'] });
-    expect(say({ ...none, state: 'stale', checkedAt: '2026-11-29T14:00:05.000Z', silentDays: 5 })).toEqual({ line: null, warnings: ['The Mac has not reported for 5 days.'] });
-    expect(say({ ...none, state: 'never' })).toEqual({ line: null, warnings: ['The Mac has not reported yet.'] });
-    expect(say({ ...none, state: 'unreadable' })).toEqual({ line: null, warnings: ["The Mac's report cannot be read."] });
-    expect(say({ ...none, state: 'ok' }), 'an answer that lacks what the state promises is not shown as good').toEqual({ line: null, warnings: ["The Mac's report cannot be read."] });
-    // the server's own trouble does not change the Mac's line, and a server without backups has none
-    expect(macCopyText({ ...server, state: 'failed', macCopy: ok }, 'UTC').warnings).toEqual([]);
-    expect(macCopyText({ ...server, configured: false, state: 'not_configured', macCopy: { ...none, state: 'never' } }, 'UTC')).toEqual({ line: null, warnings: [] });
   });
   it('OWN-D111 [unit] shows every setting something reads, and not the two nothing reads since OWN-D51 nor the people order', () => {
     const keys = new Set(settingGroups(DOC, ['Europe/Paris']).flatMap((group) => group.fields.map((field) => field.key)));

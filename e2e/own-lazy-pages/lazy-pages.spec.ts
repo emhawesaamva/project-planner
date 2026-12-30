@@ -4,7 +4,7 @@ import type { Page, Route } from '@playwright/test';
 import { expectNoSeriousViolations, test, expect } from '../support/site.ts';
 import { visit } from '../support/screens.ts';
 
-const PEOPLE = /\/assets\/Load-[^/]+\.js$/; // the People screen (`routes/people/Load.tsx`)
+const WORKLOAD = /\/assets\/Load-[^/]+\.js$/; // the Workload page (`routes/workload/Load.tsx`)
 const gone = (route: Route) => route.fulfill({ status: 404, contentType: 'application/problem+json', body: '{}' });
 const inRail = (page: Page, name: string) => page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name, exact: true });
 /** The documents the tab loads from now on. */
@@ -18,49 +18,49 @@ test.describe('pages in files of their own', () => {
   test('[e2e] a page whose file is gone is loaded again once, and opens', async ({ page, site }) => {
     await visit(page, site, '/', 'projects-ready');
     let asked = 0;
-    await page.route(PEOPLE, (route) => { asked += 1; return asked === 1 ? gone(route) : route.continue(); });
+    await page.route(WORKLOAD, (route) => { asked += 1; return asked === 1 ? gone(route) : route.continue(); });
     const loaded = documents(page);
-    await inRail(page, 'People').click();
+    await inRail(page, 'Workload').click();
     await expect(page.getByTestId('load-ready')).toBeAttached();
-    expect(loaded).toEqual(['/people']);
+    expect(loaded).toEqual(['/workload']);
     expect(await page.evaluate('Object.keys(sessionStorage).filter((key) => key === "pp.reloadedFor").length')).toBe(0);
   });
 
   test('[e2e] a file that stays away: one reload, then a message with Reload; the other pages work, and Reload opens the page once the file is there', async ({ page, site }) => {
     await visit(page, site, '/', 'projects-ready');
-    await page.route(PEOPLE, gone);
+    await page.route(WORKLOAD, gone);
     const loaded = documents(page);
-    await inRail(page, 'People').click();
+    await inRail(page, 'Workload').click();
     await expect(page.getByTestId('state-error-page')).toBeVisible();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('This page could not be loaded');
     await expect(page.getByTestId('state-error-page')).toContainText('Reload to try now.');
     await expectNoSeriousViolations(page, 'the message of a page that could not be loaded');
-    expect(loaded).toEqual(['/people']);
+    expect(loaded).toEqual(['/workload']);
     await inRail(page, 'Team').click();
     await expect(page.getByTestId('team-table')).toBeVisible();
-    await inRail(page, 'People').click();
+    await inRail(page, 'Workload').click();
     await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
     await expect(page.getByTestId('state-error-page')).toBeVisible();
-    expect(loaded).toEqual(['/people']); // no second reload of its own
-    await page.unroute(PEOPLE);
+    expect(loaded).toEqual(['/workload']); // no second reload of its own
+    await page.unroute(WORKLOAD);
     await page.getByTestId('state-page-reload').click();
     await expect(page.getByTestId('load-ready')).toBeAttached();
-    expect(loaded).toEqual(['/people', '/people']);
+    expect(loaded).toEqual(['/workload', '/workload']);
   });
 
   test('[e2e] the message goes by itself: once the file can be had the page takes its place without a reload, with its heading focused, titled and announced', async ({ page, site }) => {
     await visit(page, site, '/', 'projects-ready');
-    await page.route(PEOPLE, gone);
-    await inRail(page, 'People').click();
+    await page.route(WORKLOAD, gone);
+    await inRail(page, 'Workload').click();
     await expect(page.getByTestId('state-error-page')).toBeVisible(); // after the one reload
     const loaded = documents(page);
     await page.getByTestId('state-page-reload').focus();
-    await page.unroute(PEOPLE);
+    await page.unroute(WORKLOAD);
     await expect(page.getByTestId('load-ready')).toBeAttached({ timeout: 20_000 }); // by the waits alone
     await expect(page.getByTestId('state-error-page')).toHaveCount(0);
     await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
-    await expect(page.getByTestId('shell-live')).toHaveText('People');
-    await expect(page).toHaveTitle(/^People - /);
+    await expect(page.getByTestId('shell-live')).toHaveText('Workload');
+    await expect(page).toHaveTitle(/^Workload - /);
     expect(loaded).toEqual([]);
   });
 
@@ -68,7 +68,7 @@ test.describe('pages in files of their own', () => {
     await visit(page, site, '/', 'projects-ready');
     const loaded = documents(page);
     await page.context().setOffline(true);
-    await inRail(page, 'People').click();
+    await inRail(page, 'Workload').click();
     await expect(page.getByTestId('state-error-page')).toBeVisible();
     await inRail(page, 'Team').click();
     await expect(page.getByTestId('state-error-page')).toBeVisible();
@@ -79,7 +79,7 @@ test.describe('pages in files of their own', () => {
     await expect(page.getByTestId('team-table')).toBeVisible();
     await expect(page.getByTestId('shell-live')).toHaveText('Team');
     await expect(box).toBeFocused();
-    await inRail(page, 'People').click(); // opened again: asked for again
+    await inRail(page, 'Workload').click(); // opened again: asked for again
     await expect(page.getByTestId('load-ready')).toBeAttached();
     await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
     expect(loaded).toEqual([]);
@@ -89,9 +89,9 @@ test.describe('pages in files of their own', () => {
     await visit(page, site, '/', 'projects-ready');
     let fail: () => void = () => undefined;
     const held = new Promise<void>((resolve) => { fail = resolve; });
-    await page.route(PEOPLE, async (route) => { await held; await gone(route); });
+    await page.route(WORKLOAD, async (route) => { await held; await gone(route); });
     const loaded = documents(page);
-    await inRail(page, 'People').click();
+    await inRail(page, 'Workload').click();
     await expect(page.getByTestId('state-loading-page')).toBeAttached();
     await page.getByTestId('shell-button-add').click();
     await page.getByTestId('shell-add-kind-project').click();
@@ -106,10 +106,10 @@ test.describe('pages in files of their own', () => {
     await visit(page, site, '/', 'projects-ready');
     let come: () => void = () => undefined;
     const held = new Promise<void>((resolve) => { come = resolve; });
-    await page.route(PEOPLE, async (route) => { await held; await route.continue(); });
+    await page.route(WORKLOAD, async (route) => { await held; await route.continue(); });
     const places = () => Promise.all([page.getByTestId('shell-header').boundingBox(), page.getByRole('navigation', { name: 'Main' }).boundingBox()]);
     const before = await places();
-    await inRail(page, 'People').click();
+    await inRail(page, 'Workload').click();
     await expect(page.getByTestId('state-loading-page')).toHaveText('Loading…');
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(0); // the page that was left is gone
     expect(await places()).toEqual(before);
@@ -118,14 +118,14 @@ test.describe('pages in files of their own', () => {
     await expect(page.getByTestId('load-ready')).toBeAttached();
     await expect(page.getByTestId('state-loading-page')).toHaveCount(0);
     await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
-    await expect(page.getByTestId('shell-live')).toHaveText('People');
-    await expect(page).toHaveTitle(/^People - /);
+    await expect(page.getByTestId('shell-live')).toHaveText('Workload');
+    await expect(page).toHaveTitle(/^Workload - /);
   });
 
   test('[e2e] every page of the rail opens by its link with its heading focused, and Back and Forward go through them without loading the app again', async ({ page, site }) => {
     await visit(page, site, '/', 'projects-ready');
     const loaded = documents(page);
-    const walk: [string, string][] = [['Goals', '/goals'], ['Projects', '/projects'], ['Roadmap', '/roadmap'], ['What if', '/what-if'], ['Quarters', '/quarters'], ['People', '/people'], ['Team', '/team'], ['Dependencies', '/dependencies'], ['Settings', '/settings/general']];
+    const walk: [string, string][] = [['Goals', '/goals'], ['Projects', '/projects'], ['Roadmap', '/roadmap'], ['What if', '/what-if'], ['Quarters', '/quarters'], ['Workload', '/workload'], ['Team', '/team'], ['Dependencies', '/dependencies'], ['Settings', '/settings/general']];
     const h1 = page.getByRole('heading', { level: 1 });
     const headings: string[] = [];
     for (const [name, path] of walk) {

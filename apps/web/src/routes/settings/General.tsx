@@ -3,7 +3,7 @@ import { ErrorState, LoadingState } from '../../components/index.ts';
 import { EditGroup, InlineEdit, entryFailure } from '../../components/entry/index.ts';
 import { useSession } from '../../api/queries.ts';
 import { useBackupStatus, useSettingsDoc } from './queries.ts';
-import { backupText, isOwner, macCopyText, sameSetting, settingGroups, settingsOperation, settingsPatch, settingsSentences } from './settings.ts';
+import { backupText, isOwner, sameSetting, settingGroups, settingsOperation, settingsPatch, settingsSentences } from './settings.ts';
 import type { SettingField, SettingsDoc } from './settings.ts';
 import { updateSettings, useThenReread } from './writes.ts';
 
@@ -44,15 +44,11 @@ function Setting({ field, doc, owner }: { field: SettingField; doc: SettingsDoc;
 function BackupSection({ timezone }: { timezone: string }) {
   const status = useBackupStatus(true);
   const text = status.data ? backupText(status.data, timezone) : { line: status.isError ? null : 'Reading the backup status.', warnings: status.isError ? ['The backup status could not be loaded.'] : [] };
-  // OWN-D149: the copy on the owner's Mac, under the server's own line; nothing while the status loads or where there are no backups
-  const mac = status.data ? macCopyText(status.data, timezone) : { line: null, warnings: [] };
   return (
     <section className="settings-block" aria-labelledby="settings-backups" data-testid="settings-section-backups">
       <h2 id="settings-backups">Backups</h2>
       {text.line ? <p data-testid="settings-backup-line">{text.line}</p> : null}
       {text.warnings.length > 0 ? <p className="settings-warning" data-testid="settings-backup-warning"><span aria-hidden="true">⚠ </span><strong>Warning:</strong> {text.warnings.join(' ')}</p> : null}
-      {mac.line ? <p data-testid="settings-mac-copy-line">{mac.line}</p> : null}
-      {mac.warnings.length > 0 ? <p className="settings-warning" data-testid="settings-mac-copy-warning"><span aria-hidden="true">⚠ </span><strong>Warning:</strong> {mac.warnings.join(' ')}</p> : null}
     </section>
   );
 }

@@ -1,4 +1,4 @@
-// OWN-D141 (R3-COMFORT): the Person page at /people/:id. The plan fixture on a database of its own; the site's today is Friday 2026-12-04. Every figure
+// OWN-D141 (R3-COMFORT): the Person page at /team/:id. The plan fixture on a database of its own; the site's today is Friday 2026-12-04. Every figure
 // is compared with what the API's own reads say (`plan.load`, `plan.projects`), never worked out here. Synthetic names only.
 import type { Page } from '@playwright/test';
 import { asRole, discardEdit, expect, expectNoSeriousViolations, problem, read, visit, write, writesOf } from '../support/entry.ts';
@@ -21,8 +21,8 @@ test.beforeAll(async ({ request, planSite, bearer }) => {
 });
 
 test.describe('Person page (OWN-D141)', () => {
-  test('P07-AC-07 [e2e] person-section-assignments lists exactly Casey\'s projects with Allocation % and the End date of each project; no task and no milestone; person-load-strip has the figures of the Load screen, and a changed capacity changes it from the server\'s preview before the save', async ({ page, request, planSite, bearer }) => {
-    await visit(page, planSite, `/people/${casey.id}`, 'person-ready');
+  test('P07-AC-07 [e2e] person-section-assignments lists exactly Casey\'s projects with Allocation % and the End date of each project; no task and no milestone; person-load-strip has the figures of the Workload page, and a changed capacity changes it from the server\'s preview before the save', async ({ page, request, planSite, bearer }) => {
+    await visit(page, planSite, `/team/${casey.id}`, 'person-ready');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Casey');
     await expect(page.getByTestId('person-kind')).toHaveText('Team member');
     await expect(page.getByTestId('person-status')).toHaveText('Active');
@@ -46,7 +46,7 @@ test.describe('Person page (OWN-D141)', () => {
       await expect(strip(page, month.ym).locator('[aria-hidden]')).toHaveText(own?.assigned[index] ? `${Math.round(own.allocated[index] as number)}%` : '—');
     }
 
-    // the capacity, in the dialog of Team and People: the table follows the server's preview, and Delta still counts in it
+    // the capacity, in the dialog of Team and Workload: the table follows the server's preview, and Delta still counts in it
     const sent = writesOf(page);
     const preview = page.waitForResponse((response) => response.url().endsWith('/changes/preview') && response.ok());
     await page.getByTestId('person-button-capacity').click();
@@ -77,7 +77,7 @@ test.describe('Person page (OWN-D141)', () => {
     const seen = new Map<string, string>();
     for (const name of ['Casey', 'Avery', 'New Hire']) {
       const person = await personNamed(request, planSite, bearer, name);
-      await visit(page, planSite, `/people/${person.id}`, 'person-ready');
+      await visit(page, planSite, `/team/${person.id}`, 'person-ready');
       const projects = await page.locator('[data-testid^="person-assignment-"][data-testid$="-project"]').evaluateAll((links) => links.map((link) => ({ id: link.getAttribute('data-testid')?.replace(/-project$/, '') ?? '', href: link.getAttribute('href') ?? '' })));
       expect(projects.length, name).toBeGreaterThan(0);
       const shown = new Map<string, string>();
@@ -96,12 +96,12 @@ expect(seen.get('/projects/no-size-yet')).toBe('No End date');
     expect([...seen.keys()]).toEqual(expect.arrayContaining(['/projects/eta-reporting', '/projects/alpha-upgrade', '/projects/beta-migration']));
   });
 
-  test('OWN-D141-AC-03 [e2e] an allocation changed on the page shows the End date and the load first, in the line and in the table, saves one change set with Undo, and by keyboard; the links from Team and from People lead here', async ({ page, request, planSite, bearer }) => {
+  test('OWN-D141-AC-03 [e2e] an allocation changed on the page shows the End date and the load first, in the line and in the table, saves one change set with Undo, and by keyboard; the links from Team and from Workload lead here', async ({ page, request, planSite, bearer }) => {
     await visit(page, planSite, '/team', 'team-table');
     await page.getByTestId(`team-person-${casey.id}-name`).getByRole('link', { name: 'Casey' }).click();
-    await expect(page).toHaveURL(new RegExp(`/people/${casey.id}$`));
+    await expect(page).toHaveURL(new RegExp(`/team/${casey.id}$`));
     await expect(page.getByTestId('person-ready')).toBeAttached();
-    await page.getByTestId('nav-link-people').click();
+    await page.getByTestId('nav-link-workload').click();
     await page.getByTestId(`load-person-${casey.id}`).click();
     await expect(page.getByTestId('person-ready')).toBeAttached();
     await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
@@ -157,7 +157,7 @@ expect(seen.get('/projects/no-size-yet')).toBe('No End date');
     await assign('big-one', sam, 50);
     for (const key of ['big-one', 'big-two']) for (const id of [olga, mina]) await assign(key, id, 60);
 
-    await visit(page, planSite, `/people/${sam}`, 'person-ready');
+    await visit(page, planSite, `/team/${sam}`, 'person-ready');
     await expect(page.getByTestId('person-kind')).toHaveText('Stakeholder');
     await expect(page.getByTestId('person-no-load')).toHaveText('A stakeholder does no project work, so they have no capacity and no load.');
     await expect(page.getByTestId('person-load-strip')).toHaveCount(0);
@@ -165,7 +165,7 @@ expect(seen.get('/projects/no-size-yet')).toBe('No End date');
     await expect(page.getByTestId('person-button-capacity')).toHaveCount(0);
     await expect(page.getByTestId('person-assignments-table')).toContainText('50%');
 
-    await visit(page, planSite, `/people/${ida}`, 'person-ready');
+    await visit(page, planSite, `/team/${ida}`, 'person-ready');
     await expect(page.getByTestId('person-status')).toHaveText('Inactive');
     await expect(page.getByTestId('person-company')).toHaveText('Example Company');
     await expect(page.getByTestId('state-empty-person')).toHaveText('Not on any project.');
@@ -174,9 +174,9 @@ expect(seen.get('/projects/no-size-yet')).toBe('No End date');
     const load = await read<Load>(request, planSite, bearer, '/plan/load');
     const january = load.months.findIndex((month) => month.ym === '2027-01');
     expect(load.rows.find((row) => row.personId === olga)?.over[january]).toBe(true);
-    await visit(page, planSite, `/people/${olga}`, 'person-ready');
+    await visit(page, planSite, `/team/${olga}`, 'person-ready');
     await expect(strip(page, '2027-01').locator('[aria-hidden]')).toHaveText('120% over-allocated');
-    await visit(page, planSite, `/people/${mina}`, 'person-ready');
+    await visit(page, planSite, `/team/${mina}`, 'person-ready');
     await expect(strip(page, '2027-01').locator('[aria-hidden]')).toHaveText('120%');
     await expect(strip(page, '2027-01')).toHaveAttribute('data-band', 'light');
   });
@@ -186,14 +186,14 @@ expect(seen.get('/projects/no-size-yet')).toBe('No End date');
     await page.route(url, async (route) => { await new Promise((resolve) => setTimeout(resolve, 700)); await route.continue(); });
     await page.clock.setFixedTime('2026-12-04T09:00:00Z');
     await visit(page, planSite, '/team', 'team-table');
-    await page.goto(`${planSite.api.baseUrl}/people/${casey.id}`);
+    await page.goto(`${planSite.api.baseUrl}/team/${casey.id}`);
     await expect(page.getByTestId('state-loading-person')).toBeVisible();
     await expect(page.getByTestId('person-ready')).toBeAttached();
     await page.unroute(url);
 
     let failing = true;
     await page.route(url, async (route) => { if (failing) await route.fulfill(problem(500, 'internal_error')); else await route.continue(); });
-    await page.goto(`${planSite.api.baseUrl}/people/${casey.id}`);
+    await page.goto(`${planSite.api.baseUrl}/team/${casey.id}`);
     await expect(page.getByTestId('state-error-person')).toBeVisible();
     await expectNoSeriousViolations(page, 'the error state');
     failing = false;
@@ -202,20 +202,20 @@ expect(seen.get('/projects/no-size-yet')).toBe('No End date');
     await page.unroute(url);
 
     for (const id of ['per_01JD5K8Q2M7R4T9W3XAB6C0DEZ', 'nobody']) {
-      await page.goto(`${planSite.api.baseUrl}/people/${id}`);
+      await page.goto(`${planSite.api.baseUrl}/team/${id}`);
       await expect(page.getByTestId('state-restricted-person')).toBeVisible();
     }
 
     for (const width of [1440, 900, 390]) {
       await page.setViewportSize({ width, height: 900 });
-      await visit(page, planSite, `/people/${casey.id}`, 'person-ready');
+      await visit(page, planSite, `/team/${casey.id}`, 'person-ready');
       await expectNoSeriousViolations(page, `the Person page at ${width} px`);
       expect(await page.locator('html').evaluate((node) => node.scrollWidth <= node.clientWidth), `${width} px`).toBe(true);
     }
     await page.setViewportSize({ width: 1440, height: 900 });
     for (const role of ['contributor', 'viewer']) {
       await asRole(page, role);
-      await visit(page, planSite, `/people/${casey.id}`, 'person-ready');
+      await visit(page, planSite, `/team/${casey.id}`, 'person-ready');
       await expect(page.getByTestId('person-page').getByRole('button')).toHaveCount(0);
       await expect(page.getByTestId('person-assignments-table')).toContainText('40%');
     }

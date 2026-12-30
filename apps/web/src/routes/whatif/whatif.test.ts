@@ -1,7 +1,7 @@
 // R3-WHATIF (OWN-D138, OWN-D144): the draft and the words of the What if screen. 1/18/27 and 2/15/27 (Mondays) are holidays. Synthetic values only.
 import { describe, expect, it } from 'vitest';
-import { shareTexts } from '../people/load.ts';
-import type { LoadContribution, LoadData, LoadRow } from '../people/load.ts';
+import { shareTexts } from '../workload/load.ts';
+import type { LoadContribution, LoadData, LoadRow } from '../workload/load.ts';
 import type { ProjectRow, Schedule } from '../projects/projects.ts';
 import { DRAFT_KEY, createDraftStore, readDraft } from './draft.ts';
 import type { Answer, Impact } from './whatif.ts';
@@ -108,7 +108,7 @@ describe('what the screen says (OWN-D144)', () => {
   const load = { months, rows: [person('Avery', [70, 0], [false, false]), person('Blake', [120, 50], [true, false]), person('Casey', [45, 45], [false, false])] };
   const impact = { load: { months: [], overAllocatedBefore: [], overAllocatedAfter: [], changedCells: [cell('Avery', '2027-02', 70, 140, false, true), cell('Avery', '2027-03', 0, 115, false, true), cell('Blake', '2027-02', 120, 60, true, false), cell('Casey', '2027-02', 45.1, 45.3)] } };
 
-  it('OWN-D144-AC-01 [unit] the load now and with the what-if starts, in whole percentages as on the Load screen, with one decimal where the whole numbers would read the same (owner 2026-12-30); the over-allocation is the server\'s flag', () => {
+  it('OWN-D144-AC-01 [unit] the load now and with the what-if starts, in whole percentages as on the Workload page, with one decimal where the whole numbers would read the same (owner 2026-12-30); the over-allocation is the server\'s flag', () => {
     const compare = compareLoad(load, impact);
     expect(compare.rows.map((row) => [row.id, row.changed])).toEqual([['Avery', true], ['Blake', true], ['Casey', true]]);
     expect(compare.rows[0]?.cells.map((one) => [one.before, one.after])).toEqual([['70%', '140%'], ['—', '115%']]);
@@ -182,7 +182,7 @@ describe('what the screen says (OWN-D144)', () => {
     expect(effectLines(1, [], [], works)).toEqual(['1 project moves.', 'No End date changes.', ...works]);
   });
 
-  it('OWN-D161-AC-06 [unit] a month in which a person has no capacity reads "not available", as on the Load screen, never 0%', () => {
+  it('OWN-D161-AC-06 [unit] a month in which a person has no capacity reads "not available", as on the Workload page, never 0%', () => {
     const away = { ...person('Avery', [70, 0], [false, false]), assigned: [true, true], availableDays: [20, 0] } as unknown as LoadRow;
     const none = { ...cell('Avery', '2027-03', 0, 0), availableDaysAfter: 0 };
     const [first, second] = compareLoad({ months, rows: [away] }, { load: { ...impact.load, changedCells: [none] } }).rows[0]?.cells ?? [];

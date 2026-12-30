@@ -32,23 +32,17 @@ export function uptimeText(seconds: number): string {
 export interface SystemRow { id: string; label: string; text: string; warning?: boolean }
 export interface SystemGroup { id: string; title: string; note?: string; rows: SystemRow[] }
 
-const MAC_WORDS: Record<SystemStatus['backup']['macCopy'], string> = {
-  ok: 'the copy on your Mac is good',
-  quarantined: 'a copy on your Mac failed its check',
-  pull_failed: 'the last pull to your Mac did not complete',
-  stale: 'your Mac has not reported for more than 3 days',
-  never: 'your Mac has not reported yet',
-  unreadable: "the Mac's report cannot be read",
-};
+/** What the server names under "To look at", without what it says of the copy on the owner's Mac: Settings does not show that copy (owner 2026-12-30). */
+export const shownNotices = (status: SystemStatus): string[] => status.notices.filter((notice) => !/\bMac\b/.test(notice));
 
-/** The one backup line of the page; the two lines with their details are in General (OWN-D133, OWN-D149). */
+/** The one backup line of the page; the line with its details is in General (OWN-D133). */
 export function systemBackupLine(backup: SystemStatus['backup'], timezone: string): { text: string; warning: boolean } {
   if (!backup.configured) return { text: 'Backups are not set up on this server.', warning: false };
   const run = backup.state === 'failed' ? 'the last run failed' : backup.state === 'interrupted' ? 'the last run did not finish' : backup.state === 'unknown' ? 'the result of the last run cannot be read' : backup.state === 'running' ? 'a run is under way' : null;
   const last = backup.lastSuccessAt === null || backup.ageHours === null ? 'There is no good backup'
     : `Last good backup: ${backupTime(backup.lastSuccessAt, timezone)}, ${backup.ageHours === 0 ? 'less than an hour ago' : `${plural(backup.ageHours, 'hour')} ago`}${backup.fresh ? '' : `, older than ${backup.maxAgeHours} hours`}`;
-  const text = `${last}${run ? `; ${run}` : ''}; ${MAC_WORDS[backup.macCopy]}.`;
-  const good = backup.lastSuccessAt !== null && backup.fresh && (backup.state === 'success' || backup.state === 'running') && backup.macCopy === 'ok';
+  const text = `${last}${run ? `; ${run}` : ''}.`;
+  const good = backup.lastSuccessAt !== null && backup.fresh && (backup.state === 'success' || backup.state === 'running');
   return { text, warning: !good };
 }
 

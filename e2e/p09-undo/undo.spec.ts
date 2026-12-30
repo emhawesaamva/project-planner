@@ -109,7 +109,7 @@ test('OWN-D164-AC-05 [e2e] the edit of a milestone is undone from the history af
   await expect.poll(async () => (await numbered()).map((row) => row.id).indexOf(first.id)).toBe(0);
 });
 
-test('P09-AC-10 [e2e] the writes of Settings, the Projects table, the project page, People and the tracker each show Undo and ask no reason; undoing the resolve puts the line back under Overdue', async ({ page, request, planSite, bearer }) => {
+test('P09-AC-10 [e2e] the writes of Settings, the Projects table, the project page, Workload and the tracker each show Undo and ask no reason; undoing the resolve puts the line back under Overdue', async ({ page, request, planSite, bearer }) => {
   const undone = async (): Promise<void> => {
     await undoButton(page).click();
     await expect(page.getByTestId('toast-undone').last()).toBeVisible();
@@ -159,9 +159,9 @@ test('P09-AC-10 [e2e] the writes of Settings, the Projects table, the project pa
   await undone();
   await expect(page.getByTestId(shareId)).toHaveText('50%');
 
-  // People: the capacity
+  // Workload: the capacity
   const avery = await personNamed(request, planSite, bearer, 'Avery');
-  await visit(page, planSite, '/people', 'load-ready');
+  await visit(page, planSite, '/workload', 'load-ready');
   await page.getByTestId(`load-button-capacity-${avery.id}`).click();
   await page.getByTestId('person-capacityform-percent-0').fill('70');
   await page.getByTestId('person-capacityform-save').click();

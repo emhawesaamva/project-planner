@@ -8,7 +8,7 @@ Open work is listed in [TODO.md](TODO.md).
 
 - **The End date is calculated.** A project has a size (its scope in working days), a start date and people with an allocation. The app divides the work that remains by what those people can give, skipping weekends, holidays and time away. To move an End date you change the scope, the people or the start.
 - **Every change shows its effect first.** Before a save, the app previews which End dates and milestones move. Every change can be undone.
-- **The screens** are Home, Projects, a page per project, Roadmap, Team, People, Dependencies, Quarters, Goals, What if and Settings.
+- **The screens** are Home, Projects, a page per project, Roadmap, Team, Workload, Dependencies, Quarters, Goals, What if and Settings.
 - **An AI assistant can use the plan too.** The same operations are offered over MCP at `/mcp`, with a token that the client reads from the environment variable `PP_API_TOKEN`.
 
 The code is a pnpm workspace:

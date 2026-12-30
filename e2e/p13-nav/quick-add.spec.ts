@@ -138,7 +138,7 @@ test.describe('Quick add (R3-NAV)', () => {
   });
 
   test('OWN-D147-AC-26 [e2e] a milestone added from another screen with the project chosen in the picker: the project page\'s own rules apply, one change set, the toast has Undo and Open, Open lands on its row, and Undo removes it', async ({ page, request, entrySite, bearer }) => {
-    await visit(page, entrySite, '/people', 'load-ready');
+    await visit(page, entrySite, '/workload', 'load-ready');
     const sent = writesOf(page);
     await addButton(page).focus();
     await page.keyboard.press('Enter');
@@ -159,7 +159,7 @@ test.describe('Quick add (R3-NAV)', () => {
     await page.getByTestId('project-milestoneform-date').fill('2027-03-12');
     await page.getByTestId('project-milestoneform-save').click();
     await expect(page.locator('dialog[open]')).toHaveCount(0);
-    await expect(page).toHaveURL(/\/people$/);
+    await expect(page).toHaveURL(/\/workload$/);
     const said = toast(page, 'toast-milestone');
     await expect(said).toContainText('Milestone "First cut" added.');
     const made = (await read<Doc[]>(request, entrySite, bearer, '/projects/nvq-base/milestones')).find((one) => one.name === 'First cut') as Doc;

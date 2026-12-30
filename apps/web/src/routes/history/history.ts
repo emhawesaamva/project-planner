@@ -5,7 +5,7 @@ import { entityName, entityNoun } from '../../components/undo/entityName.ts';
 import { formatDate } from '../../dates.ts';
 
 export type ChangeSet = components['schemas']['ChangesListData'][number];
-type Entity = Pick<ChangeSet['entities'][number], 'entityType' | 'action' | 'lifecycle' | 'archived'> & { label?: string | null; labelBefore?: string | null; projectId?: string | null; projectKey?: string | null; projectTitle?: string | null; changedPaths?: string[] };
+type Entity = Pick<ChangeSet['entities'][number], 'entityType' | 'action' | 'lifecycle' | 'archived'> & { versionAfter?: number | null; label?: string | null; labelBefore?: string | null; projectId?: string | null; projectKey?: string | null; projectTitle?: string | null; changedPaths?: string[] };
 
 /** The channels listed: what people did on screen and through a token. The import and the server's own maintenance are not changes anyone here made. */
 export const CHANNELS = ['ui', 'mcp', 'api'] as const;
@@ -46,6 +46,9 @@ function turnText(entity: Entity): string | null {
   return `${lifecycle ? (is ? 'closed' : 'reopened') : 'closed or reopened'}${rest === '' ? '' : `, and changed: ${rest}`}`;
 }
 
+/** Owner 2026-12-30: a project or a person that is deleted goes to Trash and keeps a version there; one without a version after it was deleted permanently. */
+const permanent = (entity: Entity): boolean => (entity.entityType === 'projects' || entity.entityType === 'people') && entity.action === 'delete' && entity.versionAfter === null;
+
 const carriedOnly = (entity: Entity): boolean => entity.action === 'update' && (entity.changedPaths?.length ?? 0) > 0 && fieldsText(entity.changedPaths) === '';
 const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
@@ -54,6 +57,8 @@ export function describe(change: Pick<ChangeSet, 'summary'> & { entities: readon
   const own = change.entities.filter((entity) => !carriedOnly(entity));
   const entities = own.length > 0 ? own : change.entities;
   if (entities.length === 0) return change.summary;
+  const purged = entities.find(permanent); // what went with it is a number: the record itself is what was asked for
+  if (purged !== undefined) return `${capital(entityName(purged.entityType, purged.label ?? null))} deleted permanently${entities.length === 1 ? '' : `, with ${entities.length - 1} more ${entities.length === 2 ? 'record' : 'records'}`}`;
   const one = (entity: Entity): string => {
     // an allocation that changed hands (a hand-over) names both people; what else changed with it follows
     if (entity.entityType === 'assignments' && entity.action === 'update' && entity.labelBefore && entity.label) {
@@ -103,7 +108,7 @@ export function historyRows(changes: readonly ChangeSet[]): HistoryRow[] {
     const undo = change.undoneBy === null ? null : byId.get(change.undoneBy);
     return {
       change, text: describe(change), projects: projectsOf(change), reason: reasonText(change.reason), again: change.redoes !== null,
-      offer: change.undoneBy === null ? 'undo' : change.redoneBy === null ? 'redo' : null,
+      offer: change.entities.some(permanent) ? null : change.undoneBy === null ? 'undo' : change.redoneBy === null ? 'redo' : null,
       undone: change.undoneBy === null ? null : { at: undo?.at ?? '', channel: undo?.channel ?? '' },
       redone: change.redoneBy !== null,
     };

@@ -1,4 +1,4 @@
-// OWN-D132 (R2-PEOPLE): a person's capacity is edited from their row on People, with the server's preview while the dialog is open (OWN-D123, OWN-D124).
+// OWN-D132 (R2-PEOPLE): a person's capacity is edited from their row on Workload, with the server's preview while the dialog is open (OWN-D123, OWN-D124).
 // The plan fixture on a database of its own. Today of the site is Friday 2026-12-04. The figures are those of apps/api/test/p07/availability-impact.test.ts.
 import { MongoClient } from 'mongodb';
 import type { Page } from '@playwright/test';
@@ -39,14 +39,14 @@ test.beforeAll(async ({ request, planSite, bearer }) => {
 });
 test.beforeEach(async ({ request, planSite, bearer }) => { await setCapacity(request, planSite, bearer, avery.id, start); });
 
-test.describe('Capacity on People (OWN-D132)', () => {
+test.describe('Capacity on Workload (OWN-D132)', () => {
   test('owner 2026-12-30 [e2e] a note from before the text rule: the dialog says, once a row differs, that it loses its hidden characters with the save, and it does', async ({ page, request, planSite, bearer }) => {
     await setCapacity(request, planSite, bearer, avery.id, [{ from: null, percent: 80, note: 'Agreed' }]);
     const client = await new MongoClient(MONGO_URI, { serverSelectionTimeoutMS: 5_000 }).connect(); // no request can store such a text any more
     try {
       await client.db(planSite.api.dbName).collection('people').updateOne({ _id: avery.id as never }, { $set: { 'capacity.0.note': 'Agr\u0085eed' } });
     } finally { await client.close(); }
-    await visit(page, planSite, '/people', 'load-ready');
+    await visit(page, planSite, '/workload', 'load-ready');
     await openFor(page, avery);
     const cut = page.getByTestId('person-capacityform-cut');
     await expect(page.getByTestId('person-capacityform-percent-0')).toHaveValue('80');
@@ -60,7 +60,7 @@ test.describe('Capacity on People (OWN-D132)', () => {
   });
 
   test('P07-AC-06 [e2e] "Capacity…" on the row header: 60 from 2027-01-15 for Avery shows within 1 s the End date and the load that move, and the new figures in the cells, before anything is saved; the saved figures equal the preview', async ({ page, request, planSite, bearer }) => {
-    await visit(page, planSite, '/people', 'load-ready');
+    await visit(page, planSite, '/workload', 'load-ready');
     const sent = writesOf(page);
     const answers: { finishChanges: { projectKey: string; before: string; after: string }[]; load: { changedCells: Change[] } }[] = [];
     page.on('response', async (response) => {
@@ -80,7 +80,7 @@ test.describe('Capacity on People (OWN-D132)', () => {
     await expect(cell(page, avery, '2027-03')).toHaveText('6%');
     await expect(cell(page, avery, '2027-03')).toHaveAttribute('aria-label', 'Avery, Mar 27: 6% allocated after the change, no assignment now');
     await expect(cell(page, avery, '2027-01')).not.toHaveAttribute('data-preview', 'true');
-    await expectNoSeriousViolations(page, 'the Capacity dialog on People');
+    await expectNoSeriousViolations(page, 'the Capacity dialog on Workload');
     expect(sent).toEqual([]);
 
     await page.getByTestId('person-capacityform-save').click();
@@ -101,8 +101,8 @@ test.describe('Capacity on People (OWN-D132)', () => {
     }
   });
 
-  test('S07-1 [e2e] the row 2027-01-15, 60 for Avery saved on People: February reads 50% and March 6%, Blake\'s February 20%, and Team agrees', async ({ page, planSite }) => {
-    await visit(page, planSite, '/people', 'load-ready');
+  test('S07-1 [e2e] the row 2027-01-15, 60 for Avery saved on Workload: February reads 50% and March 6%, Blake\'s February 20%, and Team agrees', async ({ page, planSite }) => {
+    await visit(page, planSite, '/workload', 'load-ready');
     await expect(cell(page, avery, '2027-02')).toHaveText('47%');
     await openFor(page, avery);
     await addRow(page);
@@ -116,7 +116,7 @@ test.describe('Capacity on People (OWN-D132)', () => {
   });
 
   test('S07-2 [e2e] 120 and a non-number show the message of capacity.percent_range and save nothing; 0 saves', async ({ page, request, planSite, bearer }) => {
-    await visit(page, planSite, '/people', 'load-ready');
+    await visit(page, planSite, '/workload', 'load-ready');
     const sent = writesOf(page);
     await openFor(page, avery);
     await addRow(page, '9/1/27', '120');
@@ -137,7 +137,7 @@ test.describe('Capacity on People (OWN-D132)', () => {
   });
 
   test('S07-5 [e2e] two contexts on one person\'s capacity: the second save is refused, the dialog keeps its rows and shows theirs, and Save again keeps mine', async ({ page, request, planSite, bearer }) => {
-    await visit(page, planSite, '/people', 'load-ready');
+    await visit(page, planSite, '/workload', 'load-ready');
     await openFor(page, avery);
     await addRow(page);
     await setCapacity(request, planSite, bearer, avery.id, [...start, { from: '2027-06-01', percent: 40, note: null }]);
@@ -153,7 +153,7 @@ test.describe('Capacity on People (OWN-D132)', () => {
   });
 
   test('OWN-D132-AC-02 [e2e] with other months on screen the dialog says which months the load preview covers; a table filtered by project keeps its own figures', async ({ page, planSite }) => {
-    await visit(page, planSite, '/people?from=2027-03&to=2028-02', 'load-ready');
+    await visit(page, planSite, '/workload?from=2027-03&to=2028-02', 'load-ready');
     await openFor(page, avery);
     await addRow(page);
     await expect(page.getByTestId(PREVIEW)).toContainText('The load preview covers Dec 26 to Nov 27 only.');
@@ -163,7 +163,7 @@ test.describe('Capacity on People (OWN-D132)', () => {
     await expect(page.locator('[data-preview="true"]')).toHaveCount(0);
     await expect(cell(page, avery, '2027-03')).toHaveText('—');
 
-    await visit(page, planSite, '/people?q=alpha', 'load-ready');
+    await visit(page, planSite, '/workload?q=alpha', 'load-ready');
     await openFor(page, avery);
     await addRow(page);
     await expect(page.getByTestId(PREVIEW)).toContainText('The table is filtered by project, so it does not show the new figures.');
@@ -171,7 +171,7 @@ test.describe('Capacity on People (OWN-D132)', () => {
   });
 
   test('OWN-D132-AC-03 [e2e] by keyboard: Esc on a changed dialog asks first, Keep editing goes back to the field, a row left is put in date order, and deleting the added row leaves nothing to save', async ({ page, planSite }) => {
-    await visit(page, planSite, '/people', 'load-ready');
+    await visit(page, planSite, '/workload', 'load-ready');
     const sent = writesOf(page);
     await page.getByTestId(`load-button-capacity-${avery.id}`).focus();
     await page.keyboard.press('Enter');
@@ -197,7 +197,7 @@ test.describe('Capacity on People (OWN-D132)', () => {
   });
 
   test('OWN-D132-AC-08 [e2e] going from a row whose date was changed to another row keeps the keyboard in the field chosen, by click and by Shift+Tab, and Delete on another row works at the first click', async ({ page, planSite }) => {
-    await visit(page, planSite, '/people', 'load-ready');
+    await visit(page, planSite, '/workload', 'load-ready');
     await openFor(page, avery);
     const n = start.length;
     const from = (index: number) => page.getByTestId(`person-capacityform-from-${index}`);
@@ -224,9 +224,9 @@ test.describe('Capacity on People (OWN-D132)', () => {
     await discardEdit(page);
   });
 
-  test('OWN-D132-AC-04 [e2e] a contributor and a viewer see no Capacity action on People; the dialog fits a phone with no axe violation', async ({ page, planSite }) => {
+  test('OWN-D132-AC-04 [e2e] a contributor and a viewer see no Capacity action on Workload; the dialog fits a phone with no axe violation', async ({ page, planSite }) => {
     await page.setViewportSize({ width: 390, height: 800 });
-    await visit(page, planSite, '/people', 'load-ready');
+    await visit(page, planSite, '/workload', 'load-ready');
     await openFor(page, avery);
     await addRow(page);
     await expectNoSeriousViolations(page, 'the Capacity dialog on a phone');
@@ -235,7 +235,7 @@ test.describe('Capacity on People (OWN-D132)', () => {
     await discardEdit(page);
     for (const role of ['contributor', 'viewer']) {
       await asRole(page, role);
-      await visit(page, planSite, '/people', 'load-ready');
+      await visit(page, planSite, '/workload', 'load-ready');
       await expect(page.getByRole('button', { name: /^Capacity…/ })).toHaveCount(0);
     }
   });

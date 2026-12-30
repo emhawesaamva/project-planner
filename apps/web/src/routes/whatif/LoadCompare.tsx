@@ -1,6 +1,6 @@
 // R3-WHATIF: each person's load by month, now and with the what-if starts. The figures, their rounding, the colours and the rule of over-allocation are the
-// Load screen's (`plan.load` and the server's preview); a figure that changes shows both, so the change is never said by colour alone.
-// Owner 2026-12-29: everyone is listed unless the box is cleared, and a cell opens the drawer of the People screen (what the person works on that month
+// Workload page's (`plan.load` and the server's preview); a figure that changes shows both, so the change is never said by colour alone.
+// Owner 2026-12-29: everyone is listed unless the box is cleared, and a cell opens the drawer of the Workload page (what the person works on that month
 // and their allocation on each project), read-only here. The cells are the same roving-tabindex grid: arrows move, Enter opens, Esc closes.
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
@@ -8,13 +8,13 @@ import { useSettings } from '../../api/queries.ts';
 import { Legend } from '../../components/index.ts';
 import { isShortcut } from '../../components/shortcuts.ts';
 import { usePrefs } from '../../shell/prefs.ts';
-import { LoadDrawer } from '../people/LoadDrawer.tsx';
-import { cellKey, legendBands, nextCell, resolveOpenCell } from '../people/load.ts';
-import type { GridPos, LoadData, OpenCell } from '../people/load.ts';
+import { LoadDrawer } from '../workload/LoadDrawer.tsx';
+import { cellKey, legendBands, nextCell, resolveOpenCell } from '../workload/load.ts';
+import type { GridPos, LoadData, OpenCell } from '../workload/load.ts';
 import type { CellChange } from '../team/capacityForm.ts';
 import { compareLabel, whatIfMonth } from './whatif.ts';
 import type { Compare } from './whatif.ts';
-import '../people/load.css';
+import '../workload/load.css';
 
 const NO_PREVIEW = () => undefined;
 
@@ -32,7 +32,7 @@ export function LoadCompare({ compare, data, after, changes, today, moved, known
 
   const cols = compare.months.length;
   const [active, setActive] = useState<GridPos>({ row: 0, col: 0 });
-  // keyed by person and month, as on People: the drawer follows its cell when the rows change and closes when the cell leaves the table
+  // keyed by person and month, as on Workload: the drawer follows its cell when the rows change and closes when the cell leaves the table
   const [open, setOpen] = useState<OpenCell | null>(null);
   const openPos = resolveOpenCell(open, rows, compare.months);
   const cells = useRef(new Map<string, HTMLButtonElement>());

@@ -1,4 +1,4 @@
-// P7: the Load screen at `/people` (UI-460, UI 4.5), the dashboard tab Resources, read-only: the utilisation chart above the load
+// P7: the Workload page at `/workload` (UI-460, UI 4.5), the dashboard tab Resources, read-only: the utilisation chart above the load
 // table, the drawer of a cell, the "No one allocated" list below. Data comes from `plan.load` through the generated
 // client; the URL holds the filters (UI-110), the optional `from`/`to` month range (OWN-D55: no `kinds` filter on this screen; an old `?kinds=` is ignored). The server decides every
 // figure and band. OWN-D132 (OWN-D124): the owner and a planner open a person's capacity from the row header; while it is edited the table shows the
@@ -143,7 +143,7 @@ export function LoadPage() {
 
   return (
     <section data-testid="load-section-page">
-      <PageTitle>People</PageTitle>{/* OWN-D56: the Load screen is titled People */}
+      <PageTitle>Workload</PageTitle>{/* owner 2026-12-30 (OWN-D56: People) */}
       {invalid ? <Banner tone="warn" testId="load-banner-range">That range isn&apos;t valid — showing the default</Banner> : null}
       <div id="filters" ref={top} tabIndex={-1}>
         <FilterBar result={data ? { shown: data.rows.length, total: data.rows.length, noun: data.rows.length === 1 ? 'person' : 'people' } : undefined} />

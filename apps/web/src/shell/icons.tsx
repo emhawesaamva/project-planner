@@ -3,7 +3,7 @@
 // caps and joins, hidden from assistive technology: the link's own text (visible, or visually hidden when the rail is collapsed) is its name.
 import type { ReactNode } from 'react';
 
-export type NavIconName = 'home' | 'goals' | 'roadmap' | 'quarters' | 'people' | 'team' | 'dependencies' | 'projects' | 'settings' | 'more' | 'collapse' | 'expand' | 'history' | 'whatif' | 'search' | 'add';
+export type NavIconName = 'home' | 'goals' | 'roadmap' | 'quarters' | 'workload' | 'team' | 'dependencies' | 'projects' | 'settings' | 'more' | 'collapse' | 'expand' | 'history' | 'whatif' | 'search' | 'add';
 
 const DRAWINGS: Record<NavIconName, ReactNode> = {
   // a magnifying glass (R3-NAV)
@@ -44,20 +44,20 @@ const DRAWINGS: Record<NavIconName, ReactNode> = {
       <path d="M3.5 10h17M12 10v10.5M3.5 15.25h17M8 3v3.5M16 3v3.5" />
     </>
   ),
-  // two people (capacity of the people)
-  people: (
+  // a gauge: a half-circle dial, its needle a little past the middle (owner 2026-12-30: how full everyone's time is)
+  workload: (
+    <>
+      <path d="M5.25 16.5H3a9 9 0 0 1 18 0h-2.25" />
+      <circle cx="12" cy="16.5" r="1.5" />
+      <path d="M12.75 15.2l2.75-4.75" />
+    </>
+  ),
+  // two people (owner 2026-12-30: the drawing the People page had before it became Workload; it takes the place of the person beside a list of OWN-D54)
+  team: (
     <>
       <circle cx="9" cy="8" r="3.25" />
       <path d="M3 20c0-3.6 2.7-6 6-6s6 2.4 6 6" />
       <path d="M15.5 4.9a3.1 3.1 0 0 1 0 6.2M17.5 14.3c2 .7 3.5 2.6 3.5 5.7" />
-    </>
-  ),
-  // OWN-D54: a person beside a list (the team and their capacity)
-  team: (
-    <>
-      <circle cx="8" cy="8" r="3" />
-      <path d="M3 19c0-3.3 2.2-5.5 5-5.5s5 2.2 5 5.5" />
-      <path d="M15 7h6M15 11h6M15 15h4" />
     </>
   ),
   // two nodes joined by an elbow connector, each with a stub for what it depends on

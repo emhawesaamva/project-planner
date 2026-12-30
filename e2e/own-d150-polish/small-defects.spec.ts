@@ -26,7 +26,7 @@ test.describe('Small defects left open by earlier slices (OWN-D150 h)', () => {
   });
 
   test('OWN-D150-AC-25 [e2e] a month with no capacity at all reads "not available" in the capacity preview, as it does once saved, and a percentage in the other months; the name of a milestone and of a task stops at 120 characters, the limit of the server', async ({ page, entrySite }) => {
-    await visit(page, entrySite, '/people', 'load-ready');
+    await visit(page, entrySite, '/workload', 'load-ready');
     const sent = writesOf(page);
     await page.getByTestId(`load-button-capacity-${avery}`).click();
     await expect(page.getByTestId('person-capacityform')).toBeVisible();
@@ -68,12 +68,12 @@ test.describe('Small defects left open by earlier slices (OWN-D150 h)', () => {
     await expect(page.getByTestId('toast-milestone')).toBeVisible();
     expect(writes.map((one) => one.method)).toEqual(['POST', 'POST']);
   });
-  test('R3-POLISH [e2e] at 390 and 320 px a person with a long name does not let the fixed person column of People cover the months: the name breaks, a month stays beside it, and the first cell opens by pointer', async ({ page, request, entrySite, bearer }) => {
+  test('R3-POLISH [e2e] at 390 and 320 px a person with a long name does not let the fixed person column of Workload cover the months: the name breaks, a month stays beside it, and the first cell opens by pointer', async ({ page, request, entrySite, bearer }) => {
     const long = await write<{ id: string }>(request, entrySite, bearer, 'post', '/people', { name: 'Maximilian-Alexander Featherstonehaugh-Cholmondeley', kind: 'team' });
     await write(request, entrySite, bearer, 'post', '/projects/ds-work/assignments', { personId: long.id, allocationPercent: 40 });
     for (const width of [390, 320]) {
       await page.setViewportSize({ width, height: 844 });
-      await visit(page, entrySite, '/people', 'load-ready');
+      await visit(page, entrySite, '/workload', 'load-ready');
       await expect(page.getByTestId(`load-person-${long.id}`)).toHaveText('Maximilian-Alexander Featherstonehaugh-Cholmondeley');
       const cell = page.locator('[data-testid^="load-cell-"]').first();
       await cell.scrollIntoViewIfNeeded();

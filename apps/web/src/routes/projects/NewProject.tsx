@@ -32,7 +32,7 @@ export function NewProjectForm({ onClose, quick }: { onClose: () => void; quick?
     onClose();
     if (created.current !== null && !quick) void navigate(`/projects/${created.current}`);
   });
-  // OWN-D174: the key proposed is one that no project has or had. The form does not wait for the read of the keys: what is typed meanwhile is kept, and the key is
+  // OWN-D174: the key proposed is one that no project has, in Trash or out of it. The form does not wait for the read of the keys: what is typed meanwhile is kept, and the key is
   // proposed as it is until they come. When they cannot be read, or the save is sooner, the server's refusal says it at the field.
   const taken = useTakenKeys().data ?? NO_KEYS;
   const line = useRef<HTMLParagraphElement>(null);

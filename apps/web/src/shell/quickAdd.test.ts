@@ -30,7 +30,7 @@ describe('quick add', () => {
     expect(keys(narrowed(open, 'alpha zeta'))).toEqual([]);
     expect(keys(narrowed(open, '.*'))).toEqual([]); // text, not a pattern
 
-    expect([openProjectKey('/projects/alpha-upgrade'), openProjectKey('/projects/alpha-upgrade/'), openProjectKey('/projects'), openProjectKey('/people/per_1'), openProjectKey('/projects/a/b'), openProjectKey('/projects/%E0%A4%A')]).toEqual(['alpha-upgrade', 'alpha-upgrade', null, null, null, null]);
+    expect([openProjectKey('/projects/alpha-upgrade'), openProjectKey('/projects/alpha-upgrade/'), openProjectKey('/projects'), openProjectKey('/team/per_1'), openProjectKey('/projects/a/b'), openProjectKey('/projects/%E0%A4%A')]).toEqual(['alpha-upgrade', 'alpha-upgrade', null, null, null, null]);
     expect(prefilled(open, '/projects/alpha-upgrade')?.key).toBe('alpha-upgrade');
     expect(prefilled(open, '/projects/theta-retire')).toBeNull(); // a closed project's page: nothing is chosen
     expect(prefilled(offered(ALL, 'task'), '/projects/eta-reporting')).toBeNull(); // an event's page, for a task

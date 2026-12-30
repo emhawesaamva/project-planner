@@ -14,9 +14,10 @@ import { CHANGE_OPERATIONS } from './changes.ts';
 import { AUDIT_OPERATIONS } from './audit.ts';
 import { guideGet } from './guide.ts';
 import { SEARCH_OPERATIONS } from './search.ts';
+import { TRASH_OPERATIONS } from './trash.ts';
 import { withMcpBindings } from './mcp-bindings.ts';
 
-export const PRODUCTION_OPERATIONS: readonly OperationDef[] = withMcpBindings([systemLive, systemReady, systemVersion, systemBackupStatus, systemStatus, authLogin, authSession, authLogout, usersPreferencesGet, usersPreferencesUpdate, ...REFERENCE_OPERATIONS, ...PROJECT_OPERATIONS, ...CHILD_OPERATIONS, ...LINK_OPERATIONS, ...WAIT_OPERATIONS, ...PLAN_OPERATIONS, ...CHANGE_OPERATIONS, ...AUDIT_OPERATIONS, ...SEARCH_OPERATIONS, guideGet]);
+export const PRODUCTION_OPERATIONS: readonly OperationDef[] = withMcpBindings([systemLive, systemReady, systemVersion, systemBackupStatus, systemStatus, authLogin, authSession, authLogout, usersPreferencesGet, usersPreferencesUpdate, ...REFERENCE_OPERATIONS, ...PROJECT_OPERATIONS, ...CHILD_OPERATIONS, ...LINK_OPERATIONS, ...WAIT_OPERATIONS, ...PLAN_OPERATIONS, ...CHANGE_OPERATIONS, ...AUDIT_OPERATIONS, ...SEARCH_OPERATIONS, ...TRASH_OPERATIONS, guideGet]);
 
 export type { OperationDef } from './types.ts';
 export { defineOperation } from './types.ts';

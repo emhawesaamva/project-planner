@@ -1,4 +1,4 @@
-// OWN-D54, OWN-D56: the Team screen (`/team`); `/people` is the load screen, labelled People.
+// OWN-D54, OWN-D56: the Team screen (`/team`); the load of everyone is the Workload page, `/workload`.
 import type { RouteDef } from '../../shell/routes.tsx';
 import { lazyPage } from '../../shell/lazyPage.tsx';
 

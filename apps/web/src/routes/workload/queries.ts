@@ -1,4 +1,4 @@
-// P7: the reads of the Load screen, all through the generated client (GR-09). `plan.load` carries the chart and the heat
+// P7: the reads of the Workload page, all through the generated client (GR-09). `plan.load` carries the chart and the heat
 // table; `projects.list` (id, key, title only) names the projects of the "No one allocated" list, which the model returns as ids.
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api, unwrapRead } from '../../api/client';

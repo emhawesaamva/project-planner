@@ -14,7 +14,7 @@ export type Scope = 'read' | 'propose' | 'status' | 'plan:write' | 'admin';
 export type Area =
   | 'system' | 'auth' | 'users' | 'tokens' | 'settings' | 'people' | 'goals' | 'groups' | 'events' | 'projects'
   | 'milestones' | 'tasks' | 'assignments' | 'dependencies' | 'waits' | 'attachments' | 'externalRefs' | 'proposals' | 'changes'
-  | 'savedViews' | 'audit' | 'search' | 'lookup' | 'guide' | 'exports' | 'plan';
+  | 'savedViews' | 'trash' | 'audit' | 'search' | 'lookup' | 'guide' | 'exports' | 'plan';
 
 /** API-021 groups. G07 is retired and holds nothing. */
 export const AUTHZ_GROUPS = ['G00', 'G01', 'G02', 'G03', 'G04', 'G05', 'G06', 'G08', 'G09', 'G10', 'G11', 'G12', 'G13'] as const;

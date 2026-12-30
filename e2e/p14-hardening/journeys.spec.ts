@@ -121,7 +121,7 @@ test.describe('the journeys of QA-300 as they stand', () => {
     const march = load.months.findIndex((month) => month.ym === '2027-03');
     const share = load.rows.find((row) => row.personId === casey.id)?.allocated[march] ?? -1;
     expect(share).toBeCloseTo(20, 5); // 20% of her capacity for the whole month
-    await visit(page, entrySite, '/people', 'load-ready');
+    await visit(page, entrySite, '/workload', 'load-ready');
     await expect(page.getByTestId(`load-cell-${casey.id}-2027-03`)).toHaveText('20%');
     const changes = await uiChanges();
     expect(changes).toHaveLength(12);

@@ -12,8 +12,8 @@ export const SCOPES = {
   editor: { level: 'overlay', title: 'While a value is edited in place' },
   menu: { level: 'overlay', title: 'In an open menu' },
   roadmap: { level: 'screen', title: 'Roadmap, with the keyboard in the chart' },
-  load: { level: 'screen', title: 'People, in the table of load' },
-  loadChart: { level: 'screen', title: 'People, in the chart' },
+  load: { level: 'screen', title: 'Workload, in the table' },
+  loadChart: { level: 'screen', title: 'Workload, in the chart' },
   dependencies: { level: 'screen', title: 'Dependencies, on a line' },
 } as const satisfies Record<string, { level: Level; title: string }>;
 export type ScopeId = keyof typeof SCOPES;

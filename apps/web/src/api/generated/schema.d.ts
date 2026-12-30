@@ -1743,6 +1743,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/trash/{recordId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read what a permanent delete would take
+         * @description The dry run of `trash.delete`: a project or person in the trash with its version (the `ETag`), what it holds (`holds`; `people` counts the allocations) and what goes or changes outside it (`elsewhere`): the dependencies of other projects that wait on it, with the names of at most 10 of those projects, the calendar windows for this project alone, which are deleted, and those for other projects too, which only lose it from their list. Writes nothing. The owner in a browser session only. 422 `trash.not_in_trash` for a record that is not deleted.
+         */
+        get: operations["trash.get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a record in the trash permanently
+         * @description Removes one deleted project or person for good; it cannot be undone or restored. A project goes with everything it holds, with the dependencies of other projects that wait on it and with the calendar windows for it alone, in one change set; its key and title are free again. The audit trail and the change sets stay as they are and get a record of this delete (who, when, the name and key, and what went with it); an undo or redo of an older change of the record is 409 with a blocker `project_purged`, `person_purged` or `record_purged`. A person who is still referenced is 409 `in_use`. The owner in a browser session only: a token gets 403 and there is no MCP tool. A record that is not in the trash is 422 `trash.not_in_trash`: delete it first with `projects.delete` or `people.delete`.
+         */
+        delete: operations["trash.delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/users/me/preferences": {
         parameters: {
             query?: never;
@@ -6615,6 +6639,39 @@ export interface components {
             reason?: string;
             /** @enum {string} */
             status?: "not-started" | "in-progress" | "done";
+        };
+        TrashDeleteData: {
+            /** @constant */
+            deleted: true;
+            id: string;
+            /** @constant */
+            permanent: true;
+        };
+        TrashGetData: {
+            archived: boolean;
+            deletedAt: string;
+            elsewhere: {
+                dependencies: number;
+                dependencyProjects: string[];
+                windowsChanged: number;
+                windowsDeleted: number;
+                windowsDeletedNames: string[];
+            };
+            holds: {
+                attachments: number;
+                deadlines: number;
+                dependencies: number;
+                milestones: number;
+                people: number;
+                tasks: number;
+                waits: number;
+            };
+            id: string;
+            key: string | null;
+            /** @enum {string} */
+            kind: "project" | "person";
+            name: string;
+            version: number;
         };
         UsersPreferencesGetData: {
             preferences: {
@@ -13403,6 +13460,137 @@ export interface operations {
             401: components["responses"]["Problem401"];
             403: components["responses"]["Problem403"];
             404: components["responses"]["Problem404"];
+            /** @description Conflict */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            428: components["responses"]["Problem428"];
+            429: components["responses"]["Problem429"];
+        };
+    };
+    "trash.get": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A client request id, echoed on the response (API-013). */
+                "X-Request-Id"?: components["parameters"]["XRequestId"];
+            };
+            path: {
+                recordId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["TrashGetData"];
+                        meta?: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            /** @description Not found */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            409: components["responses"]["Problem409"];
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            429: components["responses"]["Problem429"];
+        };
+    };
+    "trash.delete": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The version of the entity being changed, as the quoted integer of its `ETag` (API-043). */
+                "If-Match": components["parameters"]["IfMatch"];
+                /** @description A client-chosen key making a retried write safe (API-047). */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+                /** @description A client request id, echoed on the response (API-013). */
+                "X-Request-Id"?: components["parameters"]["XRequestId"];
+            };
+            path: {
+                recordId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    "Idempotent-Replayed": components["headers"]["Idempotent-Replayed"];
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        changeSetId: string | null;
+                        data: components["schemas"]["TrashDeleteData"];
+                        meta?: {
+                            [key: string]: unknown;
+                        };
+                        warnings: {
+                            [key: string]: unknown;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            /** @description Not found */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             /** @description Conflict */
             409: {
                 headers: {

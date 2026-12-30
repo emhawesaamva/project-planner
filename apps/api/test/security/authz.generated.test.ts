@@ -195,6 +195,7 @@ describe('the authorization matrix: a principal that is not the owner', () => {
 /** What kind of record each path parameter of the registry names; a new parameter name fails the test until it is classified here. */
 const PARAMETER_KINDS: Record<string, 'project' | 'milestone' | 'task' | 'wait' | 'dependency' | 'person' | 'none'> = {
   projectRef: 'project', milestoneId: 'milestone', taskId: 'task', waitId: 'wait', dependencyId: 'dependency', personId: 'person',
+  recordId: 'project', // a project or a person in the trash (owner 2026-12-30)
   // no record of these kinds can be hidden: they are deleted for good or are never deleted
   goalId: 'none', groupId: 'none', eventId: 'none', attachmentId: 'none', assignmentId: 'none', changeSetId: 'none', auditId: 'none', from: 'none',
 };
@@ -205,6 +206,8 @@ const MEANT_FOR_HIDDEN: Record<string, string> = {
   'people.restore': 'brings a deleted person back',
   'projects.unarchive': 'brings an archived project back (OWN-D148)',
   'projects.delete': 'an archived project may be deleted (OWN-D148)',
+  'trash.get': 'what a permanent delete of a record in the trash takes (owner 2026-12-30; an archived project not in it is unknown: own/trash-permanent.test.ts)',
+  'trash.delete': 'deletes a record in the trash permanently (the same)',
 };
 
 /** Reads that are the record of what was done, the deletes among them: they name what was deleted so that it can be undone and audited. */

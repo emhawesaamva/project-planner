@@ -140,7 +140,7 @@ test.describe('Menus, popovers and tooltips are in front and whole (OWN-D83)', (
     const screens: { path: string; ready: string; triggers: string[] }[] = [
       { path: '/projects?view=table', ready: 'projects-ready', triggers: ['filter-button-goal', 'filter-button-person', 'filter-button-lifecycle', 'projects-button-columns', 'shell-user-menu'] },
       { path: '/dependencies', ready: 'deps-ready', triggers: ['filter-button-goal', 'deps-filter-button-type'] },
-      { path: '/people', ready: 'load-ready', triggers: ['filter-button-goal', 'filter-button-lifecycle'] },
+      { path: '/workload', ready: 'load-ready', triggers: ['filter-button-goal', 'filter-button-lifecycle'] },
       { path: '/roadmap', ready: 'roadmap-ready', triggers: ['filter-button-goal', 'filter-button-lifecycle', 'roadmap-button-legend'] },
     ];
     for (const width of [1440, 900, 390]) {
@@ -191,11 +191,11 @@ test.describe('Menus, popovers and tooltips are in front and whole (OWN-D83)', (
     }
   });
 
-  test('OWN-D83-AC-06 [e2e] the People breakdown and the People chart tooltip (also at 390 px) and at 1440 px the name of a calendar window on the Roadmap are whole and in front', async ({ page, request, entrySite, bearer }) => {
+  test('OWN-D83-AC-06 [e2e] the Workload breakdown and the Workload chart tooltip (also at 390 px) and at 1440 px the name of a calendar window on the Roadmap are whole and in front', async ({ page, request, entrySite, bearer }) => {
     await write(request, entrySite, bearer, 'post', '/events', { name: 'Freeze in front', kind: 'freeze', start: '2026-12-14', finish: '2027-01-08', scope: 'all' });
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 900 });
-      await visit(page, entrySite, '/people', 'load-ready');
+      await visit(page, entrySite, '/workload', 'load-ready');
       await page.getByTestId(`load-cell-${person}-2026-12`).click();
       const breakdown = page.getByTestId('load-popover');
       await expect(breakdown).toBeVisible();

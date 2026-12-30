@@ -1,5 +1,5 @@
-// OWN-D141 (UI-500, UI-501, OWN-D138): the Person page at `/people/:id`: who the person is, their capacity, the projects they are on and their load by
-// month, from one read (`plan.person`). The owner and a planner change the capacity in the dialog of Team and People (OWN-D132) and an allocation in
+// OWN-D141 (UI-500, UI-501, OWN-D138): the Person page at `/team/:id`: who the person is, their capacity, the projects they are on and their load by
+// month, from one read (`plan.person`). The owner and a planner change the capacity in the dialog of Team and Workload (OWN-D132) and an allocation in
 // place; while either is edited the table of load shows the figures of the server's preview (OWN-D123). Everyone else reads. No tabs, no milestones
 // (OWN-D37), no notes (OWN-D34), no assignment dates (OWN-D128). OWN-D169: the open dependencies the person owns, and Hand over… on each project row, one
 // project at a time.
@@ -14,9 +14,9 @@ import { ApiError } from '../../api/errors.ts';
 import { useSession, useSettings, useToday } from '../../api/queries.ts';
 import { formatDate } from '../../dates.ts';
 import { usePrefs } from '../../shell/prefs.ts';
-import { awayInMonth, capacityInMonthText, cellKey, cellLabel, cellText, previewLabel, previewText, workText } from '../people/load.ts';
-import type { LoadMonth } from '../people/load.ts';
-import '../people/load.css';
+import { awayInMonth, capacityInMonthText, cellKey, cellLabel, cellText, previewLabel, previewText, workText } from '../workload/load.ts';
+import type { LoadMonth } from '../workload/load.ts';
+import '../workload/load.css';
 import { AllocationEdit } from '../project/AllocationEdit.tsx';
 import { canPlan } from '../settings/settings.ts';
 import { CapacityDialog } from '../team/CapacityDialog.tsx';

@@ -190,7 +190,7 @@ test('owner 2026-12-30 [e2e] the same when the edit is dropped after Keep editin
 });
 
 test('OWN-D173-AC-16 [e2e] the same on Load, with an allocation that is not saved in the drawer', async ({ page, entrySite }) => {
-  await visit(page, entrySite, '/people', 'load-ready');
+  await visit(page, entrySite, '/workload', 'load-ready');
   await page.getByTestId(`load-cell-${ids.avery}-2026-12`).click();
   await page.getByTestId(`load-allocation-${ids.work}`).click();
   const allocation = page.getByTestId(`load-allocation-${ids.work}-input`);

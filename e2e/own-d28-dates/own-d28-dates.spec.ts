@@ -158,13 +158,13 @@ test.describe('OWN-D28 dates read M/D/YY', () => {
     await expectShortDatesOnly(page, 'Goals');
   });
 
-  test('OWN-D28 [e2e] Dependencies (open lines and an opened line) and Load (People) read M/D/YY and show no ISO or English date', async ({ page, site }) => {
+  test('OWN-D28 [e2e] Dependencies (open lines and an opened line) and Workload read M/D/YY and show no ISO or English date', async ({ page, site }) => {
     await visit(page, site, '/dependencies', 'deps-ready');
     await expectShortDatesOnly(page, 'Dependencies');
     await page.locator('[data-testid^="deps-toggle-"]').first().click();
     await expectShortDatesOnly(page, 'Dependencies, a line opened');
-    await visit(page, site, '/people', 'load-ready');
-    const texts = await readable(page); // the Load screen names months, not days: it has no date to read, and none of the old forms either
+    await visit(page, site, '/workload', 'load-ready');
+    const texts = await readable(page); // the Workload page names months, not days: it has no date to read, and none of the old forms either
     expect(texts.filter((text) => ISO.test(text) || ENGLISH.test(text))).toEqual([]);
   });
 

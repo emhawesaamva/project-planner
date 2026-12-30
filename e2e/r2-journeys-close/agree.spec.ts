@@ -2,7 +2,7 @@
 // and compares the screens with each other and with the API; no figure is written into the test. It reads the plan fixture (`site`) and changes
 // nothing. Synthetic data only.
 //   End date:        Projects table, Projects card chip (month), project page header, Roadmap bar, Quarters card (where the project is in the window).
-//   A person's month: the People heat cell and its breakdown; the allocation and Capacity of the project page's Assignments row; Team's "Capacity today".
+//   A person's month: the Workload heat cell and its breakdown; the allocation and Capacity of the project page's Assignments row; Team's "Capacity today".
 //   Dependencies:    the Dependencies tiles, `plan.dependencyTracker`, `plan.summary`; per project the open rows of the project page and the Projects table.
 //   Schedule notes:  the project page's Schedule notes rows, the Projects table's Notes cell, `plan.scheduleNotes`, `plan.summary`.
 import type { Locator, Page } from '@playwright/test';
@@ -74,7 +74,7 @@ test.describe('The same figure on every screen (REL-138)', () => {
     }
   });
 
-  test('REL-138 [e2e] a person\'s month: the People heat cell and its breakdown agree with the API, the breakdown\'s project line with the Assignments row of that project page, and the capacity under the name with Team', async ({ page, site, request, bearer }) => {
+  test('REL-138 [e2e] a person\'s month: the Workload heat cell and its breakdown agree with the API, the breakdown\'s project line with the Assignments row of that project page, and the capacity under the name with Team', async ({ page, site, request, bearer }) => {
     const load = await read<Load>(request, site, bearer, '/plan/load');
     const people = await read<Person[]>(request, site, bearer, '/people');
     // a person with work in a month, and one contribution of that month whose project page the test opens
@@ -85,7 +85,7 @@ test.describe('The same figure on every screen (REL-138)', () => {
     const index = load.months.findIndex((month) => month.ym === contribution.ym);
     const ym = contribution.ym;
 
-    await visit(page, site, '/people', 'load-ready');
+    await visit(page, site, '/workload', 'load-ready');
     const cell = page.getByTestId(`load-cell-${row.personId}-${ym}`);
     const cellShown = await flat(cell);
     expect(cellShown, 'the heat cell is the API figure, rounded').toBe(`${Math.round(row.allocated[index] as number)}%`);
@@ -102,15 +102,15 @@ test.describe('The same figure on every screen (REL-138)', () => {
     // the project page of that contribution: the same allocation, and the same capacity when the month is this month
     await openProject(page, site.api.baseUrl, contribution.projectKey as string);
     const allocationCell = await flat(page.getByTestId(`project-assignment-${contribution.assignmentId}-allocation`));
-    expect(allocationCell.replace(/[^0-9.%]/g, ''), 'Allocation % on the project page and in the People breakdown').toBe(`${lineAllocation}%`);
+    expect(allocationCell.replace(/[^0-9.%]/g, ''), 'Allocation % on the project page and in the Workload breakdown').toBe(`${lineAllocation}%`);
     expect(Number(lineAllocation)).toBe(contribution.allocationPercent);
     const capacityCell = await flat(page.getByTestId(`project-assignment-${contribution.assignmentId}-availability`));
 
-    // Team: "Capacity today" is the figure under the name on People
+    // Team: "Capacity today" is the figure under the name on Workload
     await visit(page, site, '/team', 'team-table');
     const teamCapacity = await flat(page.getByTestId(`team-person-${row.personId}-capacity`));
     const today = people.find((person) => person.id === row.personId)?.capacityNow ?? row.availabilityToday;
-    expect(Number.parseFloat(underName), `People says "${underName}", Team says "${teamCapacity}"`).toBe(Number.parseFloat(teamCapacity));
+    expect(Number.parseFloat(underName), `Workload says "${underName}", Team says "${teamCapacity}"`).toBe(Number.parseFloat(teamCapacity));
     expect(Number.parseFloat(teamCapacity)).toBe(today);
     // the project page's Capacity is the person's capacity on the project's reference day (`plan.sizing`); a person whose capacity never changes in the window has one figure everywhere
     const sizing = await read<{ assignments: { assignmentId: string; availability: number }[] }>(request, site, bearer, `/plan/sizing/${contribution.projectKey}`);

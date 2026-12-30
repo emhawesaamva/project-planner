@@ -1,4 +1,4 @@
-// OWN-D25 (2026-12-16): waits. A wait is a pause in a work project: its allocated people do no work on its days, the End date skips them, and the Load pauses.
+// OWN-D25 (2026-12-16): waits. A wait is a pause in a work project: its allocated people do no work on its days, the End date skips them, and the Workload page pauses.
 // The plan comes from fixtures/synthetic/waits (built through the API on a worker database of its own, `waitSite`, so no other spec's counts move).
 // Today of the site is Friday 2026-12-04. The project page is read-only (like its tasks), so a wait is added through the API and the page shows its effect.
 import { test, expect, read, write, visit, expectNoSeriousViolations } from '../support/screens.ts';
@@ -114,8 +114,8 @@ test.describe('Waits (OWN-D25)', () => {
     }
   });
 
-  test('OWN-D25 [e2e] the Load page shows the pause: the person cell for December says "paused 5 days" and the months stay assigned', async ({ page, waitSite }) => {
-    await visit(page, waitSite, '/people', 'load-ready');
+  test('OWN-D25 [e2e] the Workload page shows the pause: the person cell for December says "paused 5 days" and the months stay assigned', async ({ page, waitSite }) => {
+    await visit(page, waitSite, '/workload', 'load-ready');
     const cell = page.getByTestId(`load-cell-${personId}-2026-12`);
     await expect(cell).toBeVisible();
     await cell.click();
@@ -123,7 +123,7 @@ test.describe('Waits (OWN-D25)', () => {
     await expect(popover).toBeVisible();
     await expect(popover.getByTestId('load-popover-item-wait-demo')).toContainText('paused 5 days');
     await expect(popover.getByTestId('load-popover-item-wait-last')).toContainText('paused 5 days');
-    await expectNoSeriousViolations(page, 'the Load cell detail with paused days');
+    await expectNoSeriousViolations(page, 'the Workload cell detail with paused days');
     for (const width of [1440, 900, 390]) {
       await page.setViewportSize({ width, height: 900 });
       await expect(page.getByTestId('load-heatmap')).toBeVisible();

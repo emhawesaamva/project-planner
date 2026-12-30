@@ -1,4 +1,4 @@
-// OWN-D73 (2026-12-22): a person of the kind Project manager. The Team page names the kind; on People every cell of the row is light grey with its real percentage, the
+// OWN-D73 (2026-12-22): a person of the kind Project manager. The Team page names the kind; on Workload every cell of the row is light grey with its real percentage, the
 // accessible name says the row is not measured, and "People over 110%" does not count it; the project page treats the person like a team member and shows no warning.
 // Two events over the same full months give exact percentages. A team member at the same 160% is the control. Today of the site is Friday 2026-12-04. Synthetic names only.
 import { entryTest, expect, read, write, visit, expectNoSeriousViolations } from '../support/entry.ts';
@@ -8,7 +8,7 @@ const LIGHT = 'rgb(222, 222, 217)';
 const SAID = 'project manager, not measured against the load colours';
 
 test.describe('A project manager (OWN-D73)', () => {
-  test('OWN-D73 [e2e] Team shows the kind; every People cell is light grey with the real percentage and is not counted as over 110%; the project page shows no over-allocation or team warning', async ({ page, request, entrySite, bearer }) => {
+  test('OWN-D73 [e2e] Team shows the kind; every Workload cell is light grey with the real percentage and is not counted as over 110%; the project page shows no over-allocation or team warning', async ({ page, request, entrySite, bearer }) => {
     for (const key of ['manager-first', 'manager-second']) {
       await write(request, entrySite, bearer, 'post', '/projects', { key, title: key === 'manager-first' ? 'Manager First' : 'Manager Second', type: 'event', startDate: '2027-01-01', finishDate: '2027-02-28', lifecycle: 'active' });
     }
@@ -29,9 +29,9 @@ test.describe('A project manager (OWN-D73)', () => {
     await expect(page.getByTestId(`team-person-${morgan}-kind`)).toHaveText('Project manager');
     await expect(page.getByTestId(`team-person-${taylor}-kind`)).toHaveText('Team member');
 
-    // People, no filter set: the row is there
+    // Workload, no filter set: the row is there
     const load = await read<{ months: { ym: string }[] }>(request, entrySite, bearer, '/plan/load');
-    await visit(page, entrySite, '/people', 'load-ready');
+    await visit(page, entrySite, '/workload', 'load-ready');
     const row = page.getByTestId(`load-row-${morgan}`);
     await expect(row.locator('th')).toContainText('project manager');
     await expect(page.getByTestId('load-legend-manager')).toHaveCount(0); // owner 2026-12-23: the sentence under the legend is removed
@@ -54,7 +54,7 @@ test.describe('A project manager (OWN-D73)', () => {
     await cell(morgan, '2027-01').click();
     await expect(page.getByTestId('load-popover-allocated')).toHaveText('160% of their available working days');
     await page.keyboard.press('Escape');
-    await expectNoSeriousViolations(page, 'People with a project manager');
+    await expectNoSeriousViolations(page, 'Workload with a project manager');
 
     // the project page: a line under People with no "Not on the team", no over-allocation words, and another project manager can be added
     await visit(page, entrySite, '/projects/manager-work', 'project-ready');

@@ -68,7 +68,7 @@ test.describe('what a reader meets when something is wrong', () => {
     await expect(page.getByTestId(ROUTES.at(-1)?.ready ?? '')).toBeAttached();
 
     // not found: no such route, no such record, a Settings section of a later release
-    for (const path of ['/no-such-route', '/projects/no-such-project', '/people/per_00000000000000000000000000', '/settings/users', '/inbox']) {
+    for (const path of ['/no-such-route', '/projects/no-such-project', '/team/per_00000000000000000000000000', '/settings/users', '/inbox']) {
       await page.goto(`${site.api.baseUrl}${path}`);
       const state = page.locator('[data-testid^="state-restricted-"]').first();
       await expect(state, `${path}: not found`).toBeVisible();
@@ -239,7 +239,7 @@ test.describe('what a reader meets when something is wrong', () => {
       return route.ready;
     };
     const rail = await page.locator('[data-testid="nav-rail"] a[data-testid^="nav-link-"]').evaluateAll((links) => links.map((link) => ({ id: link.getAttribute('data-testid') ?? '', href: link.getAttribute('href') ?? '' })));
-    expect(rail.map((entry) => entry.href)).toEqual(['/', '/goals', '/projects', '/roadmap', '/what-if', '/quarters', '/people', '/team', '/dependencies', '/settings']);
+    expect(rail.map((entry) => entry.href)).toEqual(['/', '/goals', '/projects', '/roadmap', '/what-if', '/quarters', '/workload', '/team', '/dependencies', '/settings']);
     for (const entry of rail) {
       await tabTo(entry.id, 'Shift+Tab');
       await page.keyboard.press('Enter');

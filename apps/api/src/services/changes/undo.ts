@@ -15,6 +15,7 @@ import type { AuditRecord } from './audit-repository.ts';
 import { diffUpdate, toJson } from './diff.ts';
 import type { DiffItem } from './diff.ts';
 import type { EntityDef, EntityRegistry, StoredDoc } from './entity-def.ts';
+import { PURGED_ENTITY, PURGED_RECORD, isPurge } from './purged.ts';
 import { groupBy, storedDocs } from './stored.ts';
 import type { StoredDocs } from './stored.ts';
 
@@ -354,6 +355,42 @@ export function createUndoService(deps: UndoDeps): UndoService {
       })
       .map((project) => ({ entityType: 'projects', entityId: project._id, producedVersion: null, currentVersion: project.version, reason: 'project_deleted' }));
   }
+
+  /**
+   * Owner 2026-12-30: what was deleted permanently does not come back, so a change that made, changed or named it is neither undone nor redone. `named`: ids
+   * that the reversal would write into a record (a dependency's target, a person). A project or a person leaves its collection in no other way; a record of
+   * another project (a dependency, a calendar window) is known by the change set that took it.
+   */
+  async function purgedBlockers(_access: AccessContext, session: ClientSession, original: StoredChangeSet, named: Iterable<string>): Promise<Record<string, unknown>[]> {
+    const asked = new Set([...original.entities.flatMap((entity) => [entity.entityId, ...(entity.projectId ? [entity.projectId] : [])]), ...named]);
+    const found: Record<string, unknown>[] = [];
+    const block = (entityType: string, entityId: string, reason: string): void => void found.push({ entityType, entityId, producedVersion: null, currentVersion: null, reason });
+    for (const [entityType, prefix, reason] of [['projects', 'prj_', 'project_purged'], ['people', 'per_', 'person_purged']] as const) {
+      const ids = [...asked].filter((id) => id.startsWith(prefix));
+      if (ids.length === 0) continue;
+      const there = new Set((await db.collection(entityType).find({ _id: { $in: ids as never[] } }, { session, projection: { _id: 1 } }).toArray()).map((doc) => String(doc._id)));
+      const gone = ids.filter((id) => !there.has(id));
+      if (gone.length === 0) continue;
+      for (const id of await db.collection('auditLog').distinct('entityId', { entityType, entityId: { $in: gone }, ...PURGED_RECORD }, { session })) block(entityType, String(id), reason);
+    }
+    if (found.length > 0) return found;
+    const others = original.entities.filter((entity) => entity.entityType === 'dependencies' || entity.entityType === 'events');
+    if (others.length === 0) return found;
+    const deletes = (await db.collection('auditLog').find({ entityId: { $in: others.map((entity) => entity.entityId) }, ...PURGED_RECORD }, { session, projection: { entityType: 1, entityId: 1, changeSetId: 1 } }).toArray()) as unknown as AuditRecord[];
+    const sets = new Set((await db.collection('changeSets').find({ _id: { $in: deletes.map((record) => record.changeSetId) as never[] }, entities: { $elemMatch: PURGED_ENTITY } }, { session, projection: { _id: 1 } }).toArray()).map((set) => String(set._id)));
+    for (const record of deletes) if (sets.has(String(record.changeSetId))) block(record.entityType, record.entityId, 'record_purged');
+    return found;
+  }
+  const PURGED_TEXT: Readonly<Record<string, string>> = {
+    project_purged: 'The project was deleted permanently.', person_purged: 'The person was deleted permanently.', record_purged: 'A record of this change was deleted permanently, together with a project.',
+  };
+  const purgedRefusal = (code: 'undo_blocked' | 'redo_blocked', blockers: Record<string, unknown>[]): DomainError => blocked(code, PURGED_TEXT[String(blockers[0]?.reason)] as string, { blockers: blockers.slice(0, MAX_BLOCKERS) });
+  /** The ids that an undo of these records would write back. */
+  const idsPutBack = (records: readonly AuditRecord[]): string[] => {
+    const ids: string[] = [];
+    for (const record of records) for (const item of record.diff) mapReferences(item.before, (id) => { ids.push(id); return id; }, segmentsOf(item.path).at(-1) ?? '');
+    return ids;
+  };
 
   /**
    * DM-541, DM-543: every document `producer` touched is as `producer` left it: at the version it produced, or changed since only in ways that cancel or that
@@ -720,6 +757,11 @@ export function createUndoService(deps: UndoDeps): UndoService {
         if (original.undoes) throw blocked('undo_blocked', 'An undo cannot itself be undone; redo the original instead.', { reason: 'is_undo' });
         if (original.undoneBy) throw blocked('undo_blocked', 'The change set was already undone.', { reason: 'already_undone' });
 
+        if (loaded.entities.some(isPurge)) throw blocked('undo_blocked', 'A permanent delete cannot be undone.', { reason: 'is_permanent' });
+        const records = await recordsOf(ctx.access, session, changeSetId);
+        const purged = await purgedBlockers(ctx.access, session, original, idsPutBack(records));
+        if (purged.length > 0) throw purgedRefusal('undo_blocked', purged);
+
         // the soft-deleted project comes first: its instruction ("restore the project first") is the useful one (ruling Q5)
         const deleted = await deletedProjectBlockers(ctx.access, session, original, false);
         if (deleted.length > 0) throw blocked('undo_blocked', 'The project is deleted. Restore the project first.', { blockers: deleted });
@@ -729,7 +771,6 @@ export function createUndoService(deps: UndoDeps): UndoService {
         if (versions.length > 0) throw blocked('undo_blocked', 'A document changed after this change set.', { blockers: versions.slice(0, MAX_BLOCKERS) });
         const references = await referenceBlockers(ctx.access, session, original);
         if (references.length > 0) throw blocked('undo_blocked', 'A document outside the change set still refers to one that the undo would delete.', { blockers: references.slice(0, MAX_BLOCKERS) });
-        const records = await recordsOf(ctx.access, session, changeSetId);
         await requireOrder(ctx.access, session, 'undo_blocked', original, records);
         const skipped = { count: 0 };
         const slots = await buildSlots(session, stored, ctx, original, now, skipped, keyDates, since);
@@ -832,6 +873,8 @@ export function createUndoService(deps: UndoDeps): UndoService {
             // OWN-D16, OWN-D120: removed key dates and removed entities (their documents are gone) take no part in these checks
             const gone = await keyDateIds(ctx.access, session, [...fresh.entities, ...undo.entities]);
             const without = (list: StoredEntity[]): StoredEntity[] => list.filter((entity) => !isRetired(entity.entityType) && !(entity.entityType === 'milestones' && gone.has(entity.entityId)));
+            const purged = await purgedBlockers(ctx.access, session, { ...fresh, entities: without(fresh.entities) }, named);
+            if (purged.length > 0) throw purgedRefusal('redo_blocked', purged);
             const deleted = await deletedProjectBlockers(ctx.access, session, { ...fresh, entities: without(fresh.entities) }, true);
             if (deleted.length > 0) throw blocked('redo_blocked', 'The project is deleted. Restore the project first.', { blockers: deleted });
             // OWN-D164: or changed since only in ways that cancel, as for an undo

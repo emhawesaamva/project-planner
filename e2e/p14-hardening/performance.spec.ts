@@ -1,5 +1,5 @@
 // R3-POLISH (P14-AC-04, QA-130, UI-004, UI-925; OWN-D123, OWN-D150): the page budgets on the 120-project scale fixture. The Roadmap is interactive within
-// 2 s cold and 1 s warm; the Projects table and the Load screen are there within 2 s and answer a sort and a cell within
+// 2 s cold and 1 s warm; the Projects table and the Workload page are there within 2 s and answer a sort and a cell within
 // 100 ms; the first page asks for no more than 350 KB of script (gzip) and nothing from outside. The server-time budgets of the reads behind them are
 // `pnpm perf` and the `perf` project of Vitest (`apps/api/test/p05/perf.test.ts`, `p13/search-perf.test.ts`, `p14/perf-budgets.test.ts`).
 // Not here any more: the budget of impact figures worked out in the browser (150 ms). Nothing is calculated in the browser since OWN-D123; what a change
@@ -38,7 +38,7 @@ async function timeTo(page: Page, site: Site, path: string, marker: string): Pro
 test.describe('page budgets on the scale fixture', () => {
   test.setTimeout(120_000);
 
-  test('P14-AC-04 [e2e] on the 120-project scale fixture: the Roadmap is interactive within 2 s cold and 1 s warm, the Projects table and the Load screen within 2 s; the Roadmap draws only the rows the window needs; a sort of the table and a Load cell answer within 100 ms; the first page loads no more than 350 KB of script (gzip), all from this server', async ({ page, scaleSite }, info) => {
+  test('P14-AC-04 [e2e] on the 120-project scale fixture: the Roadmap is interactive within 2 s cold and 1 s warm, the Projects table and the Workload page within 2 s; the Roadmap draws only the rows the window needs; a sort of the table and a Load cell answer within 100 ms; the first page loads no more than 350 KB of script (gzip), all from this server', async ({ page, scaleSite }, info) => {
     const table: string[] = [];
     const record = (what: string, value: number, unit: string, budget: number): void => { table.push(`${what.padEnd(52)} ${String(Math.round(value)).padStart(6)} ${unit}  budget ${budget} ${unit}  ${value <= budget ? 'ok' : 'MISS'}`); };
 
@@ -79,8 +79,8 @@ test.describe('page budgets on the scale fixture', () => {
     record('Projects: sort to visible change', sort, 'ms', 100);
 
     // Load: there within 2 s, and a cell opens within 100 ms
-    const load = await timeTo(page, scaleSite, '/people', 'load-ready');
-    record('Load screen, cold', load, 'ms', 2000);
+    const load = await timeTo(page, scaleSite, '/workload', 'load-ready');
+    record('Workload page, cold', load, 'ms', 2000);
     const cell = await effectOf(page, '[data-testid^="load-cell-"]', '[data-testid="shell-main"]');
     record('Load: cell to visible change', cell, 'ms', 100);
 

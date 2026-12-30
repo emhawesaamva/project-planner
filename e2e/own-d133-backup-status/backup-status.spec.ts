@@ -9,8 +9,7 @@ const PATH = '**/api/v1/system/backup-status';
 const line = (page: Page) => page.getByTestId('settings-backup-line');
 const warning = (page: Page) => page.getByTestId('settings-backup-warning');
 const GOOD = { configured: true, state: 'success', lastSuccessAt: '2026-12-04T07:30:00.000Z', backupName: 'pp-20261204T073000Z-d', ageHours: 1, fresh: true, maxAgeHours: 36,
-  macCopy: { state: 'ok', checkedAt: '2026-12-04T08:10:00.000Z', newestSet: 'pp-20261204T073000Z-d', sets: 21, holdsNewest: true, silentDays: 0 } }; // OWN-D149: its line is tested in e2e/own-d149-mac-copy
-
+  macCopy: { state: 'ok', checkedAt: '2026-12-04T08:10:00.000Z', newestSet: 'pp-20261204T073000Z-d', sets: 21, holdsNewest: true, silentDays: 0 } }; // not shown (owner 2026-12-30)
 
 test.describe('the backup status in Settings', () => {
   test('OWN-D133-AC-04 [e2e] the owner reads the last backup, a warning in words when it is stale or failed, and a plain line where backups are not set up; axe passes', async ({ page, entrySite }) => {
@@ -44,6 +43,30 @@ test.describe('the backup status in Settings', () => {
     await visit(page, entrySite, PAGE, 'settings-ready');
     await expect(warning(page)).toContainText('The backup status could not be loaded.');
     await expect(page.getByTestId('settings-edit-window')).toBeVisible();
+  });
+
+  test('owner 2026-12-30 [e2e] Settings says nothing of the copy on the Mac, whatever the server reports of it: General shows the last backup alone, and System leaves it out of the backup line and the notices', async ({ page, entrySite }) => {
+    const mac = page.getByText(/\bMac\b/);
+    const notice = 'A copy of the backups on the Mac failed its check there.';
+    let state = 'ok';
+    await page.route(PATH, (route) => route.fulfill({ json: { data: { ...GOOD, macCopy: { ...GOOD.macCopy, state } } } }));
+    // the server's own answer, with a good backup and the Mac's report put in
+    await page.route('**/api/v1/system/status', async (route) => {
+      const response = await route.fetch();
+      const body = await response.json() as { data: object };
+      const { state: run, lastSuccessAt, ageHours, fresh, maxAgeHours } = GOOD;
+      await route.fulfill({ response, json: { ...body, data: { ...body.data, backup: { configured: true, state: run, lastSuccessAt, ageHours, fresh, maxAgeHours, macCopy: state }, notices: ['The connector (MCP) is read-only.', notice] } } });
+    });
+    for (state of ['ok', 'quarantined', 'pull_failed', 'stale', 'never', 'unreadable']) {
+      await visit(page, entrySite, PAGE, 'settings-ready');
+      await expect(line(page), state).toHaveText('Last backup: 12/4/26, 2:30 AM, 1 hour ago');
+      await expect(page.getByTestId('settings-section-backups').locator('p'), state).toHaveCount(1);
+      await expect(mac, state).toHaveCount(0);
+      await visit(page, entrySite, '/settings/system', 'settings-ready');
+      await expect(page.getByTestId('settings-system-backup-line'), state).toHaveText('Last good backup: 12/4/26, 2:30 AM, 1 hour ago.');
+      await expect(page.getByTestId('settings-system-notice'), state).toHaveText(['⚠ The connector (MCP) is read-only.']);
+      await expect(mac, state).toHaveCount(0);
+    }
   });
 
   test('OWN-D133-AC-05 [e2e] a planner, a contributor and a viewer see no backup section and the page does not ask for it', async ({ page, entrySite }) => {

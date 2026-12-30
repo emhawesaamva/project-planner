@@ -10,13 +10,21 @@ import { dirtyEdits } from './entry/dirty.ts';
 import { NOT_A_CREDENTIAL } from './notACredential.ts';
 import { Popover } from './Popover.tsx';
 import { labelOf } from './labels.ts';
-import { DEFAULT_LIFECYCLE, NONE, activeChips, clearFilters, filterButtonText, hasCustomLifecycle, parseFilters, resultCountText, toggleValue, withFilters, withoutText } from './filters.ts';
+import { DEFAULT_LIFECYCLE, NONE, activeChips, clearFilters, filterButtonText, hasCustomLifecycle, parseFilters, personOptions, resultCountText, toggleValue, withFilters, withoutText } from './filters.ts';
 import type { FilterKind, FilterState } from './filters.ts';
 import { useGoalOptions, useGroupOptions, usePeopleOptions } from '../api/queries.ts';
 
-interface Option { value: string; label: string }
+/** `offered` false: listed only while it is chosen (`personOptions`). */
+export interface Option { value: string; label: string; offered?: boolean }
 
 const TITLES: Record<Exclude<FilterKind, 'q'>, string> = { goal: 'Goal', person: 'Person', group: 'Group', lifecycle: 'Lifecycle' };
+
+/** An option that is not offered loses its row with its filter: the keyboard moves on to the first other one, or to the button of the menu. */
+function leaveRow(option: Option, box: HTMLInputElement): void {
+  if (option.offered !== false || document.activeElement !== box) return;
+  const other = [...box.closest('fieldset')?.querySelectorAll('input') ?? []].find((input) => input !== box);
+  (other ?? box.closest('.popover')?.querySelector('button'))?.focus();
+}
 
 export interface FilterBarProps {
   /** The filters this view can use (the Dependencies view adds its own Type outside this bar). Others in the URL show disabled. */
@@ -37,9 +45,6 @@ export interface FilterBarProps {
   trailing?: ReactNode;
 }
 
-/** Owner 2026-12-23: the People filter offers team members and project managers only (no stakeholder or planned hire). OWN-D122: a consultant is a team member here. */
-const FILTER_KINDS: ReadonlySet<string> = new Set(['team', 'consultant', 'project-manager']);
-
 export function FilterBar({ kinds = ['goal', 'person', 'group', 'lifecycle', 'q'], result, lifecycleValues = DEFAULT_LIFECYCLE, offerNoOne = false, compact = false, clearTestId = 'filter-button-clear', trailing }: FilterBarProps) {
   const [params, setParams] = useSearchParams();
   const parsed = parseFilters(params);
@@ -50,7 +55,7 @@ export function FilterBar({ kinds = ['goal', 'person', 'group', 'lifecycle', 'q'
 
   const options: Record<Exclude<FilterKind, 'q'>, Option[]> = {
     goal: [...(goals.data ?? []).filter((g) => !g.archived).map((g) => ({ value: g.id, label: g.name })), { value: NONE, label: 'No goal' }],
-    person: [...(offerNoOne ? [{ value: NONE, label: 'No one allocated' }] : []), ...(people.data ?? []).filter((p) => p.active && FILTER_KINDS.has(p.kind)).map((p) => ({ value: p.id, label: p.name }))],
+    person: [...(offerNoOne ? [{ value: NONE, label: 'No one allocated' }] : []), ...personOptions(people.data ?? [], state.person)],
     group: [...(groups.data ?? []).filter((g) => !g.archived).map((g) => ({ value: g.id, label: g.name })), { value: NONE, label: 'No group' }],
     lifecycle: lifecycleValues.map((value) => ({ value, label: labelOf('lifecycle', value) })),
   };
@@ -60,11 +65,86 @@ export function FilterBar({ kinds = ['goal', 'person', 'group', 'lifecycle', 'q'
   const live = () => new URLSearchParams(window.location.search);
   const update = (patch: Partial<FilterState>, replace = false) => setParams(withFilters(live(), patch), { replace });
 
+  const toggle = (kind: Exclude<FilterKind, 'q'>, selected: string[], option: Option) => update({ [kind]: toggleValue(selected, option.value) });
+
+  const supported = (kind: FilterKind) => kinds.includes(kind) && !(compact && kind === 'q');
+  const chips = activeChips(state);
+  const lifecycleSelected = hasCustomLifecycle(state) ? state.lifecycle : [...DEFAULT_LIFECYCLE];
+
+  if (compact) {
+    return (
+      <div role="search" aria-label="Filters" className="filterbar filterbar-compact" data-testid="filter-bar">
+        {chips.length > 0 ? <Button size="sm" variant="ghost" testId={clearTestId} onClick={() => setParams(clearFilters(live()))}>Clear</Button> : null}
+        {(['goal', 'person', 'group', 'lifecycle'] as const).filter(supported).map((kind) => {
+          const count = kind === 'lifecycle' ? (hasCustomLifecycle(state) ? state.lifecycle.length : 0) : state[kind].length;
+          const selected = kind === 'lifecycle' ? lifecycleSelected : state[kind];
+          const label = filterButtonText(TITLES[kind], count);
+          return (
+            <Popover key={kind} align="end" trigger={label.text} triggerLabel={label.name} triggerVariant={count > 0 ? 'primary' : 'secondary'} triggerSize="sm" triggerTestId={`filter-button-${kind}`} testId={`filter-menu-${kind}`} panelLabel={`${TITLES[kind]} filter`}>
+              <fieldset className="menu-group">
+                <legend>{TITLES[kind]}</legend>
+                {options[kind].map((option) => (
+                  <label key={option.value} className="menu-row">
+                    <input type="checkbox" data-testid={`filter-option-${kind}-${option.value}`} checked={selected.includes(option.value)} onChange={(event) => { leaveRow(option, event.currentTarget); toggle(kind, selected, option); }} />
+                    <span>{option.label}</span>
+                  </label>
+                ))}
+              </fieldset>
+            </Popover>
+          );
+        })}
+        {trailing}
+      </div>
+    );
+  }
+
+  const menus = (['goal', 'person', 'group', 'lifecycle'] as const).filter(supported).map((kind): FilterMenu => {
+    const selected = kind === 'lifecycle' ? lifecycleSelected : state[kind];
+    return {
+      key: kind, title: TITLES[kind], options: options[kind], selected,
+      count: kind === 'lifecycle' ? (hasCustomLifecycle(state) ? state.lifecycle.length : 0) : state[kind].length,
+      onToggle: (option) => toggle(kind, selected, option),
+    };
+  });
+  return (
+    <FilterFields
+      menus={menus}
+      textLabel={supported('q') ? 'Text in the brief' : null}
+      result={result}
+      onClear={() => setParams(clearFilters(live()))}
+      chips={chips.map((chip) => ({
+        key: chip.key,
+        text: chip.kind === 'q' ? `Text: ${chip.value}` : `${TITLES[chip.kind]}: ${labelFor(chip.kind, chip.value)}`,
+        usable: supported(chip.kind),
+        onRemove: () => { if (chip.kind === 'q') update({ q: '' }); else update({ [chip.kind]: (chip.kind === 'lifecycle' ? state.lifecycle : state[chip.kind]).filter((value) => value !== chip.value) }); },
+      }))}
+    />
+  );
+}
+
+/** One menu of the bar. `count`: how many are chosen, on its button. */
+export interface FilterMenu { key: string; title: string; options: readonly Option[]; selected: readonly string[]; count: number; onToggle: (option: Option) => void }
+export interface FilterFieldsProps {
+  menus: readonly FilterMenu[];
+  /** The name of the text box, whose text is `q` in the URL; null: no text box. */
+  textLabel: string | null;
+  /** The filters that are on. `usable` false: this view does not use it. */
+  chips: readonly { key: string; text: string; usable?: boolean; onRemove: () => void }[];
+  onClear: () => void;
+  result: FilterBarProps['result'];
+}
+
+/** What every filter bar draws: the menus, the text box, Clear all, the chips and the count. Owner 2026-12-30: Team has filters of its own, which are not those of the projects. */
+export function FilterFields({ menus, textLabel, chips, onClear, result }: FilterFieldsProps) {
+  const [params, setParams] = useSearchParams();
+  const { q } = parseFilters(params);
+  const live = () => new URLSearchParams(window.location.search);
+
   // The text filter: local value, debounced into the URL; follows the URL when Back, Clear all or a chip changes it.
   const { key: visit, pathname } = useLocation();
-  const [text, setText] = useState(state.q);
-  const typed = useRef(state.q); // the box as it is now, also for a move that comes after this render
-  const pushed = useRef(state.q); // what the box and the URL last agreed on
+  const [text, setText] = useState(q);
+  const typed = useRef(q); // the box as it is now, also for a move that comes after this render
+  const pushed = useRef(q); // what the box and the URL last agreed on
   const write = (value: string) => {
     typed.current = value;
     setText(value);
@@ -73,10 +153,10 @@ export function FilterBar({ kinds = ['goal', 'person', 'group', 'lifecycle', 'q'
     pushed.current = q;
     write(q);
   };
-  // OWN-D173: at every move, and against the live URL: two moves in a row (the text, then Clear all) may be drawn as one, in which `state.q` never changed
+  // OWN-D173: at every move, and against the live URL: two moves in a row (the text, then Clear all) may be drawn as one, in which `q` never changed
   const agree = () => {
-    const { q } = parseFilters(live());
-    if (q !== pushed.current) follow(q);
+    const now = parseFilters(live()).q;
+    if (now !== pushed.current) follow(now);
   };
   useEffect(agree, [visit]);
   // OWN-D173: also when the field is left: a form opened and changed before the wait is over would take the late move for leaving the page, and ask about its edit.
@@ -89,7 +169,7 @@ export function FilterBar({ kinds = ['goal', 'person', 'group', 'lifecycle', 'q'
     if (next === pushed.current) return;
     waiting.current = pressed.current;
     if (pressed.current || (next === refused.current && dirtyEdits.any())) return;
-    if (!dirtyEdits.moveHeld()) update({ q: next }, true); // a link that waits for an answer keeps its turn
+    if (!dirtyEdits.moveHeld()) setParams(withFilters(live(), { q: next }), { replace: true }); // a link that waits for an answer keeps its turn
     pushed.current = parseFilters(live()).q;
     refused.current = next === pushed.current ? null : next;
   };
@@ -155,92 +235,48 @@ export function FilterBar({ kinds = ['goal', 'person', 'group', 'lifecycle', 'q'
   // what was typed and is not in the URL yet goes too; a move that is held (an edit that is not saved) leaves the box as the URL has it
   const followUrl = () => follow(parseFilters(live()).q);
 
-  const supported = (kind: FilterKind) => kinds.includes(kind) && !(compact && kind === 'q');
-  const chips = activeChips(state);
-  const lifecycleSelected = hasCustomLifecycle(state) ? state.lifecycle : [...DEFAULT_LIFECYCLE];
-
-  if (compact) {
-    return (
-      <div role="search" aria-label="Filters" className="filterbar filterbar-compact" data-testid="filter-bar">
-        {chips.length > 0 ? <Button size="sm" variant="ghost" testId={clearTestId} onClick={() => setParams(clearFilters(live()))}>Clear</Button> : null}
-        {(['goal', 'person', 'group', 'lifecycle'] as const).filter(supported).map((kind) => {
-          const count = kind === 'lifecycle' ? (hasCustomLifecycle(state) ? state.lifecycle.length : 0) : state[kind].length;
-          const selected = kind === 'lifecycle' ? lifecycleSelected : state[kind];
-          const label = filterButtonText(TITLES[kind], count);
-          return (
-            <Popover key={kind} align="end" trigger={label.text} triggerLabel={label.name} triggerVariant={count > 0 ? 'primary' : 'secondary'} triggerSize="sm" triggerTestId={`filter-button-${kind}`} testId={`filter-menu-${kind}`} panelLabel={`${TITLES[kind]} filter`}>
-              <fieldset className="menu-group">
-                <legend>{TITLES[kind]}</legend>
-                {options[kind].map((option) => (
-                  <label key={option.value} className="menu-row">
-                    <input type="checkbox" data-testid={`filter-option-${kind}-${option.value}`} checked={selected.includes(option.value)} onChange={() => update({ [kind]: toggleValue(selected, option.value) })} />
-                    <span>{option.label}</span>
-                  </label>
-                ))}
-              </fieldset>
-            </Popover>
-          );
-        })}
-        {trailing}
-      </div>
-    );
-  }
-
   return (
     <div role="search" aria-label="Filters" data-testid="filter-bar">
       <div className="filterbar">
-        {(['goal', 'person', 'group', 'lifecycle'] as const).filter(supported).map((kind) => {
-          const selected = kind === 'lifecycle' ? lifecycleSelected : state[kind];
-          const count = kind === 'lifecycle' ? (hasCustomLifecycle(state) ? state.lifecycle.length : 0) : state[kind].length;
-          return (
-            <Popover key={kind} trigger={count > 0 ? `${TITLES[kind]} (${count})` : TITLES[kind]} triggerLabel={`${TITLES[kind]} filter`} triggerTestId={`filter-button-${kind}`} testId={`filter-menu-${kind}`} panelLabel={`${TITLES[kind]} filter`}>
-              <fieldset className="menu-group">
-                <legend>{TITLES[kind]}</legend>
-                {options[kind].map((option) => (
-                  <label key={option.value} className="menu-row">
-                    <input
-                      type="checkbox"
-                      data-testid={`filter-option-${kind}-${option.value}`}
-                      checked={selected.includes(option.value)}
-                      onChange={() => update({ [kind]: toggleValue(selected, option.value) })}
-                    />
-                    <span>{option.label}</span>
-                  </label>
-                ))}
-              </fieldset>
-            </Popover>
-          );
-        })}
-        {supported('q') ? (
+        {menus.map(({ key: kind, title, options, selected, count, onToggle }) => (
+          <Popover key={kind} trigger={count > 0 ? `${title} (${count})` : title} triggerLabel={`${title} filter`} triggerTestId={`filter-button-${kind}`} testId={`filter-menu-${kind}`} panelLabel={`${title} filter`}>
+            <fieldset className="menu-group">
+              <legend>{title}</legend>
+              {options.map((option) => (
+                <label key={option.value} className="menu-row">
+                  <input
+                    type="checkbox"
+                    data-testid={`filter-option-${kind}-${option.value}`}
+                    checked={selected.includes(option.value)}
+                    onChange={(event) => { leaveRow(option, event.currentTarget); onToggle(option); }}
+                  />
+                  <span>{option.label}</span>
+                </label>
+              ))}
+            </fieldset>
+          </Popover>
+        ))}
+        {textLabel === null ? null : (
           <div className="field">
-            <label htmlFor="filter-q" className="sr-only">Text in the brief</label>
-            <input {...NOT_A_CREDENTIAL} id="filter-q" type="search" data-testid="filter-input-q" placeholder="Text in the brief" value={text} onChange={(event) => write(event.target.value)} onBlur={push} />
+            <label htmlFor="filter-q" className="sr-only">{textLabel}</label>
+            <input {...NOT_A_CREDENTIAL} id="filter-q" type="search" data-testid="filter-input-q" placeholder={textLabel} value={text} onChange={(event) => write(event.target.value)} onBlur={push} />
           </div>
-        ) : null}
-        {chips.length > 0 ? <Button variant="ghost" testId="filter-button-clear" onClick={() => { setParams(clearFilters(live())); followUrl(); }}>Clear all</Button> : null}
+        )}
+        {chips.length > 0 ? <Button variant="ghost" testId="filter-button-clear" onClick={() => { onClear(); followUrl(); }}>Clear all</Button> : null}
       </div>
       {chips.length > 0 ? (
         <div className="filterbar-chips">
-          {chips.map((chip) => {
-            const text = chip.kind === 'q' ? `Text: ${chip.value}` : `${TITLES[chip.kind]}: ${labelFor(chip.kind, chip.value)}`;
-            const usable = supported(chip.kind);
-            return (
-              <Chip
-                key={chip.key}
-                testId={`filter-chip-${chip.key}`}
-                title={usable ? undefined : 'This view does not use this filter'}
-                removeLabel={text}
-                onRemove={() => {
-                  if (chip.kind === 'q') {
-                    update({ q: '' });
-                    followUrl();
-                  } else update({ [chip.kind]: (chip.kind === 'lifecycle' ? state.lifecycle : state[chip.kind]).filter((value) => value !== chip.value) });
-                }}
-              >
-                {usable ? text : `${text} (not used here)`}
-              </Chip>
-            );
-          })}
+          {chips.map(({ key: chip, text: words, usable = true, onRemove }) => (
+            <Chip
+              key={chip}
+              testId={`filter-chip-${chip}`}
+              title={usable ? undefined : 'This view does not use this filter'}
+              removeLabel={words}
+              onRemove={() => { onRemove(); if (chip === 'q') followUrl(); }}
+            >
+              {usable ? words : `${words} (not used here)`}
+            </Chip>
+          ))}
         </div>
       ) : null}
       <p className="muted" role="status" aria-live="polite" data-testid="filter-count">

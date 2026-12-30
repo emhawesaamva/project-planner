@@ -28,7 +28,7 @@ test.describe('Release 1 as a whole', () => {
     await expect(page.getByTestId('projects-row-restricted-delta')).toBeVisible();
     await visit(page, site, '/roadmap', 'roadmap-ready');
     await expect(page.getByTestId('roadmap-bar-restricted-delta')).toBeVisible();
-    await visit(page, site, '/people', 'load-ready');
+    await visit(page, site, '/workload', 'load-ready');
     const row = await read<{ rows: { personId: string; name: string }[]; contributions: { projectKey?: string; rowKey: string; ym: string }[] }>(request, site, bearer, '/plan/load');
     const delta = row.contributions.find((contribution) => contribution.projectKey === 'restricted-delta');
     expect(delta, 'Load lists restricted-delta among its contributions').toBeDefined();

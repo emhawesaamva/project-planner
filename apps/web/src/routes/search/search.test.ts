@@ -12,7 +12,7 @@ const hit = (over: Partial<Hit>): Hit => ({ kind: 'task', id: 'tsk_1', title: 'V
 describe('search results', () => {
   it('OWN-D147-AC-10 [unit] a hit leads to the row it names: a project to its page, a person to the Person page, a milestone, deadline, task, wait or dependency to its row on the project page, which that page knows how to open', () => {
     expect(hitHref(hit({ kind: 'project', id: 'prj_1' }))).toBe('/projects/alpha-upgrade');
-    expect(hitHref(hit({ kind: 'person', id: 'per_9', project: null }))).toBe('/people/per_9');
+    expect(hitHref(hit({ kind: 'person', id: 'per_9', project: null }))).toBe('/team/per_9');
     const rows: [Partial<Hit>, string, string][] = [
       [{ kind: 'milestone', id: 'mil_1', milestoneKind: 'milestone' }, 'project-row-milestone-mil_1', 'project-section-milestones'],
       [{ kind: 'milestone', id: 'mil_2', milestoneKind: 'deadline' }, 'project-row-deadline-mil_2', 'project-section-milestones'],

@@ -1,4 +1,4 @@
-// OWN-D169: and, for a writer, which projects are open to a hand-over. OWN-D141: the one read of the Person page, `plan.person`, for the months the Load screen opens with.
+// OWN-D169: and, for a writer, which projects are open to a hand-over. OWN-D141: the one read of the Person page, `plan.person`, for the months the Workload page opens with.
 import { useQuery } from '@tanstack/react-query';
 import { api, unwrapRead } from '../../api/client';
 import { PLAN_LIFECYCLES } from '../project/project.ts';

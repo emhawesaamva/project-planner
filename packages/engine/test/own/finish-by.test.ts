@@ -277,7 +277,7 @@ describe('finishBy: properties', () => {
     for (const [name, count] of Object.entries(seen)) expect(count, name).toBeGreaterThan(8);
   });
 
-  /** By trial: give everyone on the project, in turn, as much as the Load screen's figures allow, and see whether it ends by the date. */
+  /** By trial: give everyone on the project, in turn, as much as the Workload page's figures allow, and see whether it ends by the date. */
   function supplied(snapshot: PlanCalcSnapshot, today: string, id: string, date: string): boolean {
     let trial = snapshot;
     const months = { fromMonth: today.slice(0, 7), toMonth: date.slice(0, 7) };

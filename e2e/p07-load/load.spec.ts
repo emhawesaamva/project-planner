@@ -1,4 +1,4 @@
-// P7 (R1.22): the read-only Load screen at /people on the synthetic `plan` fixture with the fixed clock (UI-921: the server runs
+// P7 (R1.22): the read-only Workload page at /workload on the synthetic `plan` fixture with the fixed clock (UI-921: the server runs
 // with PP_TEST_NOW and the browser with page.clock, today 2026-12-04). Figures are asserted against the API's own `plan.load`
 // answer read through the page's cookie session, and against the numbers of the specification where it names them. The
 // capacity dialog is tested in e2e/p07-capacity (OWN-D132), the Person page in e2e/p07-person and the saves of the cell drawer in e2e/r3-load-drawer
@@ -26,7 +26,7 @@ const monthIndex = (load: ApiLoad, ym: string): number => load.months.findIndex(
 const cell = (page: Page, row: ApiRow, ym: string) => page.getByTestId(`load-cell-${row.personId}-${ym}`);
 const shown = (value: number): string => String(Number(value.toFixed(3)));
 
-async function open(page: Page, site: Site, path = '/people'): Promise<void> {
+async function open(page: Page, site: Site, path = '/workload'): Promise<void> {
   await page.clock.setFixedTime(FIXED_TIME);
   await signedIn(page, site, path);
   await expect(page.getByTestId('load-ready')).toBeAttached();
@@ -300,23 +300,23 @@ test.describe('Load', () => {
     await expect(page.getByTestId('load-chart-tooltip')).toHaveCount(0);
   });
 
-  test('P07-AC-13 [e2e] @visual the heatmap at 1440x900 on the plan fixture matches its snapshot (stored per platform, QA-121), and /people and /people/:id pass the axe scan', async ({ page, site }, testInfo) => {
+  test('P07-AC-13 [e2e] @visual the heatmap at 1440x900 on the plan fixture matches its snapshot (stored per platform, QA-121), and /workload and /team/:id pass the axe scan', async ({ page, site }, testInfo) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await open(page, site);
-    await expectNoSeriousViolations(page, 'the Load screen');
+    await expectNoSeriousViolations(page, 'the Workload page');
     await cell(page, byName(await readLoad(page, site), 'Blake'), '2026-12').click();
-    await expectNoSeriousViolations(page, 'the Load screen with a breakdown open');
+    await expectNoSeriousViolations(page, 'the Workload page with a breakdown open');
     await page.keyboard.press('Escape');
     await page.getByTestId('load-bar-2026-12').click();
-    await expectNoSeriousViolations(page, 'the Load screen with a column highlighted');
+    await expectNoSeriousViolations(page, 'the Workload page with a column highlighted');
     await page.getByTestId('load-bar-2026-12').click();
     await page.getByTestId('load-chart-button-table').click();
-    await expectNoSeriousViolations(page, 'the Load screen with the chart as a table');
+    await expectNoSeriousViolations(page, 'the Workload page with the chart as a table');
     await page.getByTestId('load-chart-button-table').click();
-    await page.goto(`${site.api.baseUrl}/people/${byName(await readLoad(page, site), 'Casey').personId}`);
+    await page.goto(`${site.api.baseUrl}/team/${byName(await readLoad(page, site), 'Casey').personId}`);
     await expect(page.getByTestId('person-ready')).toBeAttached();
     await expectNoSeriousViolations(page, 'the Person page');
-    await page.goto(`${site.api.baseUrl}/people`);
+    await page.goto(`${site.api.baseUrl}/workload`);
     await expect(page.getByTestId('load-ready')).toBeAttached();
     testInfo.skip(process.platform !== 'darwin', 'visual snapshots are stored per platform and created on the owner\'s Mac (QA-121); skipped on ' + process.platform);
     await page.mouse.move(0, 0);
@@ -348,14 +348,14 @@ test.describe('Load range, filters and states', () => {
     await expect(page).not.toHaveURL(/from=/);
     // an invalid range is never sent
     ranges.length = 0;
-    await page.goto(`${site.api.baseUrl}/people?from=2027-13`);
+    await page.goto(`${site.api.baseUrl}/workload?from=2027-13`);
     await expect(page.getByTestId('load-banner-range')).toContainText("That range isn't valid — showing the default");
     await expect(page.getByTestId('load-ready')).toBeAttached();
     expect(ranges.every((range) => range === '..')).toBe(true);
     // the person filter restricts the rows
     const load = await readLoad(page, site);
     const casey = byName(load, 'Casey');
-    await page.goto(`${site.api.baseUrl}/people?person=${casey.personId}`);
+    await page.goto(`${site.api.baseUrl}/workload?person=${casey.personId}`);
     await expect(page.getByTestId('load-ready')).toBeAttached();
     await expect(page.locator('[data-testid^="load-row-"]')).toHaveCount(1);
     await expect(page.getByTestId(`load-row-${casey.personId}`)).toBeVisible();
@@ -366,15 +366,15 @@ test.describe('Load range, filters and states', () => {
     await expect(page.getByTestId('load-chart-caption')).toHaveText('Project work, the people shown');
     await expect(page.getByTestId('load-filter-note')).toHaveCount(0);
     // OWN-D55: no "Team and planned hires only" checkbox; an old ?kinds= link is ignored and the caption has one form
-    await page.goto(`${site.api.baseUrl}/people?kinds=team,placeholder`);
+    await page.goto(`${site.api.baseUrl}/workload?kinds=team,placeholder`);
     await expect(page.getByTestId('load-ready')).toBeAttached();
     await expect(page.getByTestId('load-checkbox-kinds')).toHaveCount(0);
     await expect(page.getByTestId('load-chart-caption')).toHaveText('Project work, all people');
     await expect(page.locator('[data-testid^="load-row-"]')).toHaveCount(5);
     // OWN-D51: no "capacity is not set" note
     await expect(page.getByTestId('load-missing-capacity')).toHaveCount(0);
-    // OWN-D56: the screen is titled People
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('People');
+    // owner 2026-12-30: the page is titled Workload (OWN-D56: People)
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Workload');
   });
 
   test('loading, empty, filtered-empty and error states, each with its test id; Retry reloads; the page has no field to type in and one Capacity action a person (OWN-D132)', async ({ page, site }) => {
@@ -384,7 +384,7 @@ test.describe('Load range, filters and states', () => {
       await route.continue();
     });
     await page.clock.setFixedTime(FIXED_TIME);
-    await signedIn(page, site, '/people');
+    await signedIn(page, site, '/workload');
     await expect(page.getByTestId('state-loading-load')).toBeVisible();
     await expect(page.getByTestId('load-ready')).toBeAttached();
     await page.unroute('**/api/v1/plan/load*');
@@ -405,13 +405,13 @@ test.describe('Load range, filters and states', () => {
       await route.fulfill({ response, json: body });
     };
     await page.route('**/api/v1/plan/load*', emptyAnswer);
-    await page.goto(`${site.api.baseUrl}/people`);
+    await page.goto(`${site.api.baseUrl}/workload`);
     await expect(page.getByTestId('state-empty-load')).toContainText('No one is allocated to any project yet');
     await expect(page.getByTestId('load-heatmap')).toHaveCount(0);
     await expectNoSeriousViolations(page, 'the empty state');
 
     // filtered-empty: the same answer with a filter on
-    await page.goto(`${site.api.baseUrl}/people?q=zzzz-no-such-text`);
+    await page.goto(`${site.api.baseUrl}/workload?q=zzzz-no-such-text`);
     await expect(page.getByTestId('state-filtered-empty-load')).toBeVisible();
     await expectNoSeriousViolations(page, 'the filtered-empty state');
     await page.unroute('**/api/v1/plan/load*', emptyAnswer);
@@ -424,7 +424,7 @@ test.describe('Load range, filters and states', () => {
       if (!failing) { await route.continue(); return; }
       await route.fulfill({ status: 500, headers: { 'content-type': 'application/problem+json', 'x-request-id': 'req_stub0000000000000000000000' }, body: JSON.stringify({ type: 'urn:pp:problem:internal', title: 'Something went wrong', status: 500, detail: 'The load could not be read.', instance: '/', code: 'internal_error', requestId: 'req_stub0000000000000000000000' }) });
     });
-    await page.goto(`${site.api.baseUrl}/people`);
+    await page.goto(`${site.api.baseUrl}/workload`);
     const error = page.getByTestId('state-error-load');
     await expect(error).toBeVisible();
     await expect(error).toContainText('Something went wrong');

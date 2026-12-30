@@ -56,7 +56,7 @@ test('owner 2026-12-30 [e2e] a field in place says it too, a single line in a la
 
 test('owner 2026-12-30 [e2e] a typed capacity note says it as an old one does', async ({ page, entrySite, request, bearer }) => {
   const person = await write(request, entrySite, bearer, 'post', '/people', { name: 'Synthetic Person', kind: 'team', capacity: [{ from: null, percent: 80, note: 'Agreed' }] });
-  await visit(page, entrySite, `/people/${person.id}`, 'person-ready');
+  await visit(page, entrySite, `/team/${person.id}`, 'person-ready');
   await page.getByTestId('person-button-capacity').click();
   const note = page.getByTestId('dialog-capacity').getByRole('textbox', { name: /note/i }).first();
   await note.fill(`Agreed ${MARK}again`);

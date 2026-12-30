@@ -1,4 +1,4 @@
-// OWN-D72 (2026-12-22): the load table on People is coloured by six bands: under 75% light grey, 75 to 90% light blue, 90 to 110% green, 110 to 130% pastel yellow,
+// OWN-D72 (2026-12-22): the load table on Workload is coloured by six bands: under 75% light grey, 75 to 90% light blue, 90 to 110% green, 110 to 130% pastel yellow,
 // 130 to 150% pastel orange, 150% and more red; an empty cell is white. Over-allocated is above 110% (OWN-D74, was above 100%): a green cell, 105% or exactly 110%, is not
 // over-allocated; a yellow one (112%) is, says so in its accessible name and counts in "People over 110%". The plan is built through the API on a database of its own: an event carries its allocations on every one of its days,
 // so two events over the same full months give exact percentages. Today of the site is Friday 2026-12-04. Synthetic names only.
@@ -45,7 +45,7 @@ test.describe('The six load bands (OWN-D72)', () => {
       expect([row?.band[january], row?.over[january]], item.name).toEqual([item.band, item.over]);
     }
 
-    await visit(page, entrySite, '/people', 'load-ready');
+    await visit(page, entrySite, '/workload', 'load-ready');
     const legend = page.getByTestId('load-legend').locator('li');
     await expect(legend).toHaveText(['Under 75%', '75–90%', '90–110%', '110–130%', '130–150%', 'Over 150%']);
     const fills = [...new Set(CASES.map((item) => item.fill))];
@@ -69,11 +69,11 @@ test.describe('The six load bands (OWN-D72)', () => {
     await expect(page.getByTestId('load-heatmap').locator('tfoot th')).toHaveText('People over 110%');
     await expect(page.getByTestId('load-over-2027-01')).toHaveAttribute('data-count', '5');
     await expect(page.getByTestId('load-over-2026-12')).toHaveAttribute('data-count', '0');
-    await expectNoSeriousViolations(page, 'People with a cell in every load band');
+    await expectNoSeriousViolations(page, 'Workload with a cell in every load band');
 
     // owner 2026-12-30: a filter that leaves projects out narrows the numbers; the colours, the over-allocation and the count stay those of the whole load, and the page says so
     await expect(page.getByTestId('load-filter-note')).toHaveCount(0);
-    await visit(page, entrySite, '/people?q=Second', 'load-ready');
+    await visit(page, entrySite, '/workload?q=Second', 'load-ready');
     await expect(page.getByTestId('load-filter-note')).toHaveText("The numbers are for the projects shown. The colours and the count of people over 110% are for all of each person's work.");
     for (const [index, item] of CASES.entries()) {
       const cell = page.getByTestId(`load-cell-${ids[index]}-2027-01`);
@@ -89,6 +89,6 @@ test.describe('The six load bands (OWN-D72)', () => {
     await expect(page.getByTestId('load-popover-whole-load')).toHaveText('160% of their available working days, on all their projects: over-allocated');
     await expect(page.locator('[data-testid^="load-popover-item-"]')).toHaveCount(1);
     await expect(page.getByTestId('load-popover-share-bands-second')).toHaveText('60% of their available working days in Jan 27');
-    await expectNoSeriousViolations(page, 'People with a project filter and a drawer open');
+    await expectNoSeriousViolations(page, 'Workload with a project filter and a drawer open');
   });
 });

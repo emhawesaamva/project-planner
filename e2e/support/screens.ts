@@ -200,7 +200,7 @@ export async function armXss(page: Page): Promise<() => number> {
 /** Every Release 1 route of UI-100 and three project pages, each with the marker that says its page has read its data. */
 export function r1Routes(): { path: string; ready: string }[] {
   return [
-    { path: '/goals', ready: 'goals-ready' }, { path: '/roadmap', ready: 'roadmap-ready' }, { path: '/quarters', ready: 'quarters-ready' }, { path: '/people', ready: 'load-ready' },
+    { path: '/goals', ready: 'goals-ready' }, { path: '/roadmap', ready: 'roadmap-ready' }, { path: '/quarters', ready: 'quarters-ready' }, { path: '/workload', ready: 'load-ready' },
     { path: '/dependencies', ready: 'deps-ready' }, { path: '/projects', ready: 'projects-ready' }, { path: '/projects?view=table', ready: 'projects-ready' },
     { path: '/projects/alpha-upgrade', ready: 'project-ready' }, { path: '/projects/kappa-vendor-review', ready: 'project-ready' }, { path: '/projects/theta-legacy-retire', ready: 'project-ready' },
   ];

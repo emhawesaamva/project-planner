@@ -51,6 +51,20 @@ const EVERY_LIFECYCLE = ['proposed', 'active', 'paused', 'complete', 'deferred',
 export function useProjectRecords() {
   return useQuery({ queryKey: [KEY, 'projects'], queryFn: () => everyRow((cursor) => unwrapRead(() => api.GET('/projects', { params: { query: { lifecycle: EVERY_LIFECYCLE as never, archived: 'include', ...paged(cursor) } } }))) });
 }
+/** Owner 2026-12-30: what a permanent delete of one record would take, by the server's dry run. Read when the dialog opens, and never from a copy. */
+export function useTrashRecord(id: string, enabled: boolean) {
+  return useQuery({
+    queryKey: [KEY, 'trash-record', id], enabled, staleTime: 0, gcTime: 0,
+    queryFn: async ({ client }) => {
+      try {
+        return (await unwrapRead(() => api.GET('/trash/{recordId}', { params: { path: { recordId: id } } }))).data;
+      } catch (error) {
+        void client.invalidateQueries({ queryKey: [KEY, 'trash'] }); // restored or deleted elsewhere: the list says so
+        throw error;
+      }
+    },
+  });
+}
 export function useTrash() {
   return useQuery({
     queryKey: [KEY, 'trash'],

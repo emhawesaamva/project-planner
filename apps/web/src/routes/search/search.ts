@@ -1,6 +1,7 @@
 // R3-NAV (OWN-D147, UI-140): what the search page shows of an answer of `search.query`, as pure functions: where a hit leads, its words, the pieces of
 // the matched text, and what the address says. Every text of a hit is plain text; the page draws it as text, never as markup.
 import { projectRowHref } from '../project/project.ts';
+import { personHref } from '../team/team.ts';
 
 export const KINDS = ['project', 'milestone', 'task', 'wait', 'dependency', 'person'] as const;
 export type Kind = (typeof KINDS)[number];
@@ -47,7 +48,7 @@ export function searchHref(q: string, all: readonly Kind[] = []): string {
 
 /** Where a hit leads: a project to its page, a person to the Person page (OWN-D141), anything in a project to its row on the project page (OWN-D19). */
 export function hitHref(hit: Pick<Hit, 'kind' | 'id' | 'project' | 'milestoneKind'>): string {
-  if (hit.kind === 'person') return `/people/${hit.id}`;
+  if (hit.kind === 'person') return personHref(hit.id);
   const key = hit.project?.key ?? '';
   if (hit.kind === 'project') return `/projects/${key}`;
   return projectRowHref(key, hit.kind === 'milestone' ? (hit.milestoneKind === 'deadline' ? 'deadline' : 'milestone') : hit.kind, hit.id);

@@ -32430,6 +32430,165 @@
         },
         "type": "object"
       },
+      "TrashDeleteData": {
+        "additionalProperties": false,
+        "properties": {
+          "deleted": {
+            "const": true,
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "permanent": {
+            "const": true,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "deleted",
+          "permanent"
+        ],
+        "type": "object"
+      },
+      "TrashGetData": {
+        "additionalProperties": false,
+        "properties": {
+          "archived": {
+            "type": "boolean"
+          },
+          "deletedAt": {
+            "type": "string"
+          },
+          "elsewhere": {
+            "additionalProperties": false,
+            "properties": {
+              "dependencies": {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "dependencyProjects": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "windowsChanged": {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "windowsDeleted": {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "windowsDeletedNames": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "dependencies",
+              "dependencyProjects",
+              "windowsDeleted",
+              "windowsDeletedNames",
+              "windowsChanged"
+            ],
+            "type": "object"
+          },
+          "holds": {
+            "additionalProperties": false,
+            "properties": {
+              "attachments": {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "deadlines": {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "dependencies": {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "milestones": {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "people": {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "tasks": {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "waits": {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "milestones",
+              "deadlines",
+              "tasks",
+              "waits",
+              "people",
+              "attachments",
+              "dependencies"
+            ],
+            "type": "object"
+          },
+          "id": {
+            "type": "string"
+          },
+          "key": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "enum": [
+              "project",
+              "person"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "key",
+          "version",
+          "deletedAt",
+          "archived",
+          "holds",
+          "elsewhere"
+        ],
+        "type": "object"
+      },
       "UsersPreferencesGetData": {
         "additionalProperties": false,
         "properties": {
@@ -33194,7 +33353,7 @@
   "info": {
     "description": "Programmatic access to the project plan. Every operation is described once in the service registry; this document, the REST routes and the typed client are generated from it.\n\nAuthentication: a browser session cookie (`__Host-pp_session`, with the `X-PP-CSRF` header on every write) or the single API token (`Authorization: Bearer pp_...`, REL-112). Public operations are marked `security: []`.\n\nEnvelope: a successful response is `{ \"data\": ... }`, with `page` on lists, `warnings` and `changeSetId` on writes, and `meta` where noted. Errors are RFC 9457 `application/problem+json` documents carrying a stable `code` and, for validation failures, `errors[]`.\n\nConcurrency: a write to an existing entity carries `If-Match: \"<version>\"` taken from the `ETag` of the last read; a missing header is 428, a stale one 409.\n\nIdempotency: a write may carry `Idempotency-Key`; a repeat with the same key and body replays the first response (`Idempotent-Replayed: true`), a repeat with a different body is 422.\n\nRate limits: requests are counted per caller in a rolling 60 seconds, in the class of the operation (`x-pp-rate-limit`: `read`, `write` or `heavy`; `auth` is counted in none). The API token: 240 reads, 60 writes and 20 heavy calls a minute, and 8 requests in flight at one time; a browser session: 1200 reads, 240 writes and 40 heavy calls a minute. REST and MCP share the token's counts, and a deployment may lower the token's. Over a limit the answer is 429 `rate_limited` with `Retry-After` and `retryAfterSeconds`; nothing was done and no `Idempotency-Key` was used up. Every address is also limited as a whole, before the caller is known.\n\nClients must ignore unknown response fields and tolerate unknown enum values; the API evolves by minor versions without notice of compatible changes.",
     "title": "Project Planner",
-    "version": "1.82"
+    "version": "1.83"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -55459,7 +55618,7 @@
                     "value": {
                       "data": {
                         "app": {
-                          "apiVersion": "1.82",
+                          "apiVersion": "1.83",
                           "commit": "dev",
                           "environment": "production",
                           "expectedSchemaVersion": 21,
@@ -56711,6 +56870,420 @@
         "x-pp-since": "1.0"
       }
     },
+    "/trash/{recordId}": {
+      "delete": {
+        "description": "Removes one deleted project or person for good; it cannot be undone or restored. A project goes with everything it holds, with the dependencies of other projects that wait on it and with the calendar windows for it alone, in one change set; its key and title are free again. The audit trail and the change sets stay as they are and get a record of this delete (who, when, the name and key, and what went with it); an undo or redo of an older change of the record is 409 with a blocker `project_purged`, `person_purged` or `record_purged`. A person who is still referenced is 409 `in_use`. The owner in a browser session only: a token gets 403 and there is no MCP tool. A record that is not in the trash is 422 `trash.not_in_trash`: delete it first with `projects.delete` or `people.delete`.",
+        "operationId": "trash.delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "recordId",
+            "required": true,
+            "schema": {
+              "pattern": "^(prj|per)_[0-9A-HJKMNP-TV-Z]{26}$",
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "deleted permanently": {
+                    "value": {
+                      "changeSetId": "chs_01JD5K8Q2M7R4T9W3XAB6C0DEF",
+                      "data": {
+                        "deleted": true,
+                        "id": "prj_01JD5K8Q2M7R4T9W3XAB6C0DEF",
+                        "permanent": true
+                      },
+                      "warnings": []
+                    }
+                  }
+                },
+                "schema": {
+                  "properties": {
+                    "changeSetId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/TrashDeleteData"
+                    },
+                    "meta": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    },
+                    "warnings": {
+                      "items": {
+                        "additionalProperties": true,
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "changeSetId",
+                    "data",
+                    "warnings"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/Idempotent-Replayed"
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "unknown": {
+                    "value": {
+                      "code": "not_found",
+                      "detail": "No such resource.",
+                      "instance": "/api/v1/trash/prj_01JD5K8Q2M7R4T9W3XAB6C0DEF",
+                      "requestId": "req_01JD5K8Q2M7R4T9W3XAB6C0DEF",
+                      "status": 404,
+                      "title": "Not found",
+                      "type": "urn:pp:problem:not_found"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "stale version": {
+                    "value": {
+                      "code": "version_conflict",
+                      "detail": "The record changed since you read it.",
+                      "instance": "/api/v1/trash/prj_01JD5K8Q2M7R4T9W3XAB6C0DEF",
+                      "requestId": "req_01JD5K8Q2M7R4T9W3XAB6C0DEF",
+                      "status": 409,
+                      "title": "Version conflict",
+                      "type": "urn:pp:problem:version_conflict"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "not in the trash": {
+                    "value": {
+                      "code": "validation",
+                      "detail": "The project is not in the trash. Only a record in the trash is deleted permanently: delete it first.",
+                      "errors": [
+                        {
+                          "code": "trash.not_in_trash",
+                          "message": "The project is not in the trash. Only a record in the trash is deleted permanently: delete it first.",
+                          "path": "recordId",
+                          "source": "path"
+                        }
+                      ],
+                      "instance": "/api/v1/trash/prj_01JD5K8Q2M7R4T9W3XAB6C0DEF",
+                      "requestId": "req_01JD5K8Q2M7R4T9W3XAB6C0DEF",
+                      "status": 422,
+                      "title": "Validation failed",
+                      "type": "urn:pp:problem:validation"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Validation failed",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "428": {
+            "$ref": "#/components/responses/Problem428"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem429"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "summary": "Delete a record in the trash permanently",
+        "tags": [
+          "trash"
+        ],
+        "x-pp-audience": "n/a",
+        "x-pp-audit": {
+          "actions": [
+            "delete",
+            "update"
+          ],
+          "entities": [
+            "projects",
+            "people",
+            "milestones",
+            "tasks",
+            "waits",
+            "assignments",
+            "attachments",
+            "dependencies",
+            "events"
+          ]
+        },
+        "x-pp-idempotency": "key",
+        "x-pp-mcp-tool": null,
+        "x-pp-rate-limit": "write",
+        "x-pp-required-role": "owner",
+        "x-pp-required-scopes": [
+          "admin"
+        ],
+        "x-pp-session-only": true,
+        "x-pp-since": "1.83"
+      },
+      "get": {
+        "description": "The dry run of `trash.delete`: a project or person in the trash with its version (the `ETag`), what it holds (`holds`; `people` counts the allocations) and what goes or changes outside it (`elsewhere`): the dependencies of other projects that wait on it, with the names of at most 10 of those projects, the calendar windows for this project alone, which are deleted, and those for other projects too, which only lose it from their list. Writes nothing. The owner in a browser session only. 422 `trash.not_in_trash` for a record that is not deleted.",
+        "operationId": "trash.get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "recordId",
+            "required": true,
+            "schema": {
+              "pattern": "^(prj|per)_[0-9A-HJKMNP-TV-Z]{26}$",
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "project": {
+                    "value": {
+                      "data": {
+                        "archived": false,
+                        "deletedAt": "2026-12-04T09:30:00.000Z",
+                        "elsewhere": {
+                          "dependencies": 1,
+                          "dependencyProjects": [
+                            "Beta Rollout"
+                          ],
+                          "windowsChanged": 0,
+                          "windowsDeleted": 0,
+                          "windowsDeletedNames": []
+                        },
+                        "holds": {
+                          "attachments": 1,
+                          "deadlines": 1,
+                          "dependencies": 2,
+                          "milestones": 3,
+                          "people": 2,
+                          "tasks": 12,
+                          "waits": 1
+                        },
+                        "id": "prj_01JD5K8Q2M7R4T9W3XAB6C0DEF",
+                        "key": "alpha-upgrade",
+                        "kind": "project",
+                        "name": "Alpha Upgrade",
+                        "version": 3
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/TrashGetData"
+                    },
+                    "meta": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "unknown": {
+                    "value": {
+                      "code": "not_found",
+                      "detail": "No such resource.",
+                      "instance": "/api/v1/trash/prj_01JD5K8Q2M7R4T9W3XAB6C0DEF",
+                      "requestId": "req_01JD5K8Q2M7R4T9W3XAB6C0DEF",
+                      "status": 404,
+                      "title": "Not found",
+                      "type": "urn:pp:problem:not_found"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "not in the trash": {
+                    "value": {
+                      "code": "validation",
+                      "detail": "The project is not in the trash. Only a record in the trash is deleted permanently: delete it first.",
+                      "errors": [
+                        {
+                          "code": "trash.not_in_trash",
+                          "message": "The project is not in the trash. Only a record in the trash is deleted permanently: delete it first.",
+                          "path": "recordId",
+                          "source": "path"
+                        }
+                      ],
+                      "instance": "/api/v1/trash/prj_01JD5K8Q2M7R4T9W3XAB6C0DEF",
+                      "requestId": "req_01JD5K8Q2M7R4T9W3XAB6C0DEF",
+                      "status": 422,
+                      "title": "Validation failed",
+                      "type": "urn:pp:problem:validation"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Validation failed",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem429"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "summary": "Read what a permanent delete would take",
+        "tags": [
+          "trash"
+        ],
+        "x-pp-audience": "n/a",
+        "x-pp-audit": "none",
+        "x-pp-idempotency": "natural",
+        "x-pp-mcp-tool": null,
+        "x-pp-rate-limit": "read",
+        "x-pp-required-role": "owner",
+        "x-pp-required-scopes": [
+          "admin"
+        ],
+        "x-pp-session-only": true,
+        "x-pp-since": "1.83"
+      }
+    },
     "/users/me/preferences": {
       "get": {
         "description": "Returns the caller's free-form preferences object (`me` is a literal, never a user id).",
@@ -56933,7 +57506,7 @@
                   "version": {
                     "value": {
                       "data": {
-                        "apiVersion": "1.82",
+                        "apiVersion": "1.83",
                         "appVersion": "0.0.0",
                         "build": "dev",
                         "installationName": "Example Team",
@@ -57891,6 +58464,10 @@
     {
       "description": "Tasks of a project.",
       "name": "tasks"
+    },
+    {
+      "description": "The permanent delete of a deleted project or person.",
+      "name": "trash"
     },
     {
       "description": "User accounts and per-user preferences.",

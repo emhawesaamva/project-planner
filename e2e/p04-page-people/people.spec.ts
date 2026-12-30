@@ -206,7 +206,7 @@ test.describe('People on the project (R2-PAGE)', () => {
     await expect(page.getByTestId(`project-assignment-${sam}-availability`)).toHaveText('None'); // still no capacity and nothing added (OWN-D122)
     await expect(page.getByTestId(`project-assignment-${sam}-contribution`)).toHaveText('—');
     await expect(page.getByTestId('project-header-end')).toHaveText(endBefore);
-    // and they have no load: no row on People
+    // and they have no load: no row on Workload
     const people = await read<{ rows: { personId: string }[] }>(request, entrySite, bearer, '/plan/load');
     expect(people.rows.map((r) => r.personId)).not.toContain(all.find((r) => r.id === sam)?.personId);
   });

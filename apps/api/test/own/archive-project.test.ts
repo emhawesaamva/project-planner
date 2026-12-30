@@ -220,6 +220,7 @@ describe('archive a project (OWN-D148)', () => {
       // not asked, each for its reason; a read that is added to the registry and named in neither list fails the test
       const NOT_ASKED: Record<string, string> = {
         'system.live': 'holds no plan data', 'system.ready': 'holds no plan data', 'system.backupStatus': 'holds no plan data (session only)', 'system.status': 'the owner\'s alone, so not in the walk of the other roles: asked by itself below', 'auth.session': 'holds no plan data',
+        'trash.get': 'the owner\'s alone, and of a record in the trash; an archived project that is not deleted is unknown to it (trash-permanent.test.ts)',
         'changes.preview': 'not a read of stored data: it answers for the operations it is sent (previewed below)',
         'changes.list': 'the history is a record', 'changes.feed': 'the history is a record', 'changes.get': 'the history is a record', 'audit.query': 'the history is a record', 'audit.get': 'the history is a record',
       };

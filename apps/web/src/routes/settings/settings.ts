@@ -20,18 +20,14 @@ export const canPlan = (session: Session): boolean => ['owner', 'planner'].inclu
 
 export type BackupStatus = components['schemas']['SystemBackupStatusData'];
 
-/** `12/26/26` in the time zone of the settings. */
-function backupDay(at: Date, timezone: string): string {
-  return formatDate(new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(at));
-}
-
 /** `12/26/26, 2:30 AM` in the time zone of the settings. */
 export function backupTime(stamp: string, timezone: string): string {
   const at = new Date(stamp);
-  return `${backupDay(at, timezone)}, ${new Intl.DateTimeFormat('en-US', { timeZone: timezone, hour: 'numeric', minute: '2-digit' }).format(at).replace(/\s/g, ' ')}`;
+  const day = formatDate(new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(at));
+  return `${day}, ${new Intl.DateTimeFormat('en-US', { timeZone: timezone, hour: 'numeric', minute: '2-digit' }).format(at).replace(/\s/g, ' ')}`;
 }
 
-/** OWN-D133: the backup line of General. `warnings` is empty when all is well; a server without backups is not a fault. */
+/** OWN-D133: the backup line of General. `warnings` is empty when all is well; a server without backups is not a fault. The answer's `macCopy` is not shown (owner 2026-12-30). */
 export function backupText(status: BackupStatus, timezone: string): { line: string | null; warnings: string[] } {
   if (!status.configured) return { line: 'Backups are not set up on this server.', warnings: [] };
   const { state, lastSuccessAt, ageHours } = status;
@@ -46,23 +42,6 @@ export function backupText(status: BackupStatus, timezone: string): { line: stri
   if (!status.fresh) warnings.push(ageHours >= status.maxAgeHours ? `The last good backup is older than ${status.maxAgeHours} hours.` : 'The time of the last good backup is in the future.');
   const age = ageHours === 0 ? 'less than an hour ago' : `${ageHours} ${ageHours === 1 ? 'hour' : 'hours'} ago`;
   return { line: `Last ${warnings.length > 0 ? 'good ' : ''}backup: ${backupTime(lastSuccessAt, timezone)}, ${age}`, warnings };
-}
-
-/**
- * OWN-D149: the second line of the Backups section, what the owner's Mac last reported about its own copy. A statement by the Mac, shown in words; every state
- * but a good report is a warning. Where the server makes no backups there is no line. The name of a set holds the time it was made (`pp-20261226T023000Z-d`).
- */
-export function macCopyText(status: BackupStatus, timezone: string): { line: string | null; warnings: string[] } {
-  if (!status.configured) return { line: null, warnings: [] };
-  const { state, checkedAt, newestSet, sets, silentDays } = status.macCopy;
-  if (state === 'never') return { line: null, warnings: ['The Mac has not reported yet.'] };
-  if (state === 'stale') return { line: null, warnings: [`The Mac has not reported for ${silentDays ?? 'some'} days.`] };
-  if (state === 'unreadable' || checkedAt === null || sets === null) return { line: null, warnings: ["The Mac's report cannot be read."] };
-  const made = /^pp-(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z-/.exec(newestSet ?? '');
-  const held = made === null || sets === 0 ? 'no backups there yet'
-    : `${sets} ${sets === 1 ? 'backup' : 'backups'}, newest from ${backupDay(new Date(`${made[1]}-${made[2]}-${made[3]}T${made[4]}:${made[5]}:${made[6]}Z`), timezone)}`;
-  const warnings = state === 'quarantined' ? ['A copy on the Mac failed its check.'] : state === 'pull_failed' ? ['The last pull on the Mac did not complete.'] : [];
-  return { line: `Copy on your Mac: checked ${backupTime(checkedAt, timezone)}, ${held}.`, warnings };
 }
 
 /** The tabs in their order; Projects directly below Goals (OWN-D131); System last (OWN-D158). */
@@ -172,7 +151,7 @@ export function settingGroups(doc: SettingsDoc, zones: readonly string[]): Setti
     { id: 'sizes', title: 'Sizes', note: 'The most days of work each size holds. XL is everything above L. A size is only a label for the days.', fields: doc.sizeBands.flatMap((band, index): SettingField[] => (band.maxDays === null ? [] : [{
       id: `size-${band.size.toLowerCase()}`, key: 'sizeBands', label: band.size, saidAs: `Size ${band.size}`, editor: 'text', initial: numberText(band.maxDays), text: (d) => `up to ${numberText(d.sizeBands[index]?.maxDays)} days`, parse: (text) => parseSizeBand(text, index, doc.sizeBands), merge: (d, value) => d.sizeBands.map((row, at) => (at === index ? { ...row, maxDays: value } : row)),
     }])) },
-    { id: 'load', title: 'Load colours', note: 'Where each colour on the People page ends, as a share of the working days a person is available. Above the last limit is a sixth colour. The legend on that page follows these limits. Over-allocated always means above 110%.', fields: doc.loadBands.map((limit, index): SettingField => ({
+    { id: 'load', title: 'Load colours', note: 'Where each colour on the Workload page ends, as a share of the working days a person is available. Above the last limit is a sixth colour. The legend on that page follows these limits. Over-allocated always means above 110%.', fields: doc.loadBands.map((limit, index): SettingField => ({
       id: `load-${index + 1}`, key: 'loadBands', label: `Colour ${index + 1} ends at`, saidAs: `The end of load colour ${index + 1}`, swatch: `var(--pp-heat-${LOAD_LIMITS[index] ?? 'critical'})`, editor: 'text', initial: String(percent(limit)), text: (d) => `${percent(d.loadBands[index] ?? 0)}%`, parse: (text) => parseLoadBand(text, index, doc.loadBands), merge: (d, value) => d.loadBands.map((row, at) => (at === index ? value : row)),
     })) },
   ];

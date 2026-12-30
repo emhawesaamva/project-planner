@@ -25,6 +25,7 @@ import type { UserRepository } from '../repositories/users.ts';
 import type { SettingsService } from './reference/settings.ts';
 import type { PeopleService } from './reference/people.ts';
 import type { GoalsService, GroupsService, EventsService } from './reference/simple.ts';
+import type { TrashService } from './trash/trash.ts';
 import type { LookupService } from './reference/lookup.ts';
 import type { PlanCalculator, PlanService } from './plan/index.ts';
 import type { SearchService } from './search/search.ts';
@@ -54,6 +55,8 @@ export interface Services {
   ids: IdFactory;
   /** The change-set core (DM-805): the one way a plan entity is written. */
   changes: ChangeService;
+  /** Owner 2026-12-30: the permanent delete of a record in the trash. */
+  trash: TrashService;
   /** The public `changes.preview|apply` (P3): the core behind the API-131 refusals and `previewHash`. */
   changeRequests: PublicChangesService;
   /** `changes.list|get|feed` (R1-UNDO, API-144). */

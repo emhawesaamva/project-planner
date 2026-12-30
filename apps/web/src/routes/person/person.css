@@ -1,4 +1,4 @@
-/* OWN-D141: the Person page. Tokens only (UI-020); the bands are those of the Load screen (load.css). */
+/* OWN-D141: the Person page. Tokens only (UI-020); the bands are those of the Workload page (load.css). */
 .person-facts { display: flex; flex-wrap: wrap; gap: var(--pp-space-2); margin: 0 0 var(--pp-space-4); }
 .person-section { margin-bottom: var(--pp-space-6); }
 .person-section h2 { margin-bottom: var(--pp-space-2); }

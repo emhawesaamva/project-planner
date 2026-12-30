@@ -32,7 +32,7 @@ for (const [width, height] of WIDTHS) {
         await expectNoSidewaysScroll(page, width, `${route.name}, ready`);
       }
       // a route the router does not have, and a record that does not exist
-      for (const path of ['/no-such-route', '/projects/no-such-project', '/people/per_00000000000000000000000000']) {
+      for (const path of ['/no-such-route', '/projects/no-such-project', '/team/per_00000000000000000000000000']) {
         await page.goto(`${site.api.baseUrl}${path}`);
         await expect(page.locator('[data-testid^="state-"]').first()).toBeVisible();
         await expectNoSeriousViolations(page, `${path}, not found, ${width} px`);
@@ -102,7 +102,7 @@ for (const [width, height] of WIDTHS) {
       await expect(page.getByRole('dialog', { name: 'Mark milestone done' })).toBeVisible();
       await check('Mark milestone done with its follow-ups');
 
-      await visit(page, site, `/people/${ids.person}`, 'person-ready');
+      await visit(page, site, `/team/${ids.person}`, 'person-ready');
       await page.getByTestId('person-button-capacity').click();
       await expect(page.getByTestId('person-capacityform')).toBeVisible();
       await check('the capacity dialog of the Person page');

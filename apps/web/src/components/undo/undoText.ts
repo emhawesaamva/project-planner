@@ -26,12 +26,19 @@ interface Blocker { entityType?: string; entityId?: string; reason?: string; cod
 /** A record of the change set, for the name of the one that is in the way. */
 export interface Named { entityType: string; entityId: string; label: string | null }
 
+/** Owner 2026-12-30: the change made, changed or named something that the owner deleted permanently in Trash. */
+const PURGED: Readonly<Record<string, string>> = {
+  project_purged: 'the project was deleted permanently.',
+  person_purged: 'the person was deleted permanently.',
+  record_purged: 'a record it touched was deleted permanently, together with a project.',
+};
 const REASONS: Readonly<Record<string, string>> = {
   already_undone: 'it was already undone.',
   is_undo: 'an undo cannot be undone. Redo the change it undid.',
   migration_channel: 'imported changes cannot be undone.',
   already_redone: 'it was already redone.',
   not_undone: 'it has not been undone.',
+  is_permanent: 'a permanent delete cannot be undone.',
 };
 
 /** The first blocker of a refusal whose record can be named; the caller then reads the names. */
@@ -87,6 +94,8 @@ export function refusalText(kind: Reversal, error: unknown, names: readonly Name
   const order = ORDER.exec(error.detail)?.[1];
   if (order !== undefined) return say(`the ${order}`);
   if (first) {
+    const purged = PURGED[first.reason ?? ''];
+    if (purged !== undefined) return say(purged);
     if (first.reason === 'project_deleted') return say('the project is deleted. Restore it first, in Settings, under Trash.');
     if (first.code === 'project.archived') return say('the project is archived. An owner can unarchive it first, in Settings, under Projects.'); // OWN-D148
     // OWN-D173: a rule of the plan refused it, not a later change of that record: the server's own words say which

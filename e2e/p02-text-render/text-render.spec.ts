@@ -38,7 +38,7 @@ test.describe('P2 text rendered on the Release 1 screens', () => {
     await expectNoSeriousViolations(page, 'Goals with the corpus');
 
     // Load: the person's name
-    await visit(page, site, '/people', 'load-ready');
+    await visit(page, site, '/workload', 'load-ready');
     await expect(page.getByTestId('load-section-page').or(page.locator('main')).first()).toContainText(SVG);
     await expectInert(page, 'load-section-page', dialogs);
 

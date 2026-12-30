@@ -79,7 +79,7 @@ export function ProjectsSection() {
   ];
   return (
     <>
-      <p ref={intro} tabIndex={-1} className="muted" data-testid="settings-projects-intro">Every project, closed ones too. An archived project is out of the plan and on no other screen until it is unarchived here; nothing of it is deleted. A deleted project can be restored from <Link to="/settings/trash">Trash</Link>.{owner ? '' : ' Only the owner can archive, unarchive, delete or restore one.'}</p>
+      <p ref={intro} tabIndex={-1} className="muted" data-testid="settings-projects-intro">Every project, closed ones too. An archived project is out of the plan and on no other screen until it is unarchived here; nothing of it is deleted. A deleted project can be restored from <Link to="/settings/trash">Trash</Link>, until the owner deletes it there permanently.{owner ? '' : ' Only the owner can archive, unarchive, delete or restore one.'}</p>
       {anyArchived ? (
         <p className="settings-projects-show">
           <label htmlFor="settings-projects-show">Show</label>{' '}

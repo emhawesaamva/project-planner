@@ -7,7 +7,7 @@ const test = planTest('ty');
 
 test('OWN-D134 [e2e] a date typed right after Add row stays what was typed, however late the page puts the rows in order', async ({ page, request, planSite, bearer }) => {
   const avery = await personNamed(request, planSite, bearer, 'Avery');
-  await visit(page, planSite, '/people', 'load-ready');
+  await visit(page, planSite, '/workload', 'load-ready');
   await page.getByTestId(`load-button-capacity-${avery.id}`).click();
   await expect(page.getByTestId('person-capacityform')).toBeVisible();
   await page.getByTestId('person-capacityform-percent-0').click(); // Add row then leaves this row by a press

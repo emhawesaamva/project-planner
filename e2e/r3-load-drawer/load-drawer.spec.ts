@@ -54,7 +54,7 @@ test.beforeEach(async ({ request, entrySite, bearer }) => {
 
 test.describe('Load cell drawer (OWN-D141)', () => {
   test('OWN-D141-AC-04 [e2e] journey J3: Ada\'s January is 130% and over; 25 for 60 in the drawer shows the server\'s End date and load first, Save is one change set, she is no longer over 110% and the health check passes, a capacity tried and dropped changes nothing, and Undo restores 130%', async ({ page, request, entrySite, bearer }) => {
-    await visit(page, entrySite, '/people', 'load-ready');
+    await visit(page, entrySite, '/workload', 'load-ready');
     const sent = writesOf(page);
     await expect(cell(page, ada)).toHaveText('130%');
     await expect(cell(page, ada)).toHaveAccessibleName(/over-allocated$/);
@@ -117,7 +117,7 @@ test.describe('Load cell drawer (OWN-D141)', () => {
   });
 
   test('OWN-D141-AC-05 [e2e] by keyboard: Enter opens the drawer and the field, Esc drops an unchanged field and then closes the drawer; with a changed one Close, Esc on the heading, another cell and another month ask first', async ({ page, entrySite }) => {
-    await visit(page, entrySite, '/people', 'load-ready');
+    await visit(page, entrySite, '/workload', 'load-ready');
     const sent = writesOf(page);
     await cell(page, ada).focus();
     await page.keyboard.press('Enter');
@@ -167,7 +167,7 @@ test.describe('Load cell drawer (OWN-D141)', () => {
   });
 
   test('OWN-D141-AC-06 [e2e] a wrong value is refused at the field and never sent; a refusal of the server is said there and the drawer stays; a change made meanwhile shows both values', async ({ page, request, entrySite, bearer }) => {
-    await visit(page, entrySite, '/people', 'load-ready');
+    await visit(page, entrySite, '/workload', 'load-ready');
     const sent = writesOf(page);
     await cell(page, ada).click();
     await field(page, short).click();
@@ -208,7 +208,7 @@ test.describe('Load cell drawer (OWN-D141)', () => {
   });
 
   test('OWN-D150-AC-22 [e2e] a filter takes the person out of the table while the save is under way: the refusal that comes then is said in a toast that stays, and nothing is saved', async ({ page, request, entrySite, bearer }) => {
-    await visit(page, entrySite, '/people', 'load-ready');
+    await visit(page, entrySite, '/workload', 'load-ready');
     const sent = writesOf(page);
     await cell(page, ada).click();
     await field(page, short).click();
@@ -235,7 +235,7 @@ test.describe('Load cell drawer (OWN-D141)', () => {
   test('OWN-D141-AC-07 [e2e] a project that ends before the month after the save leaves the drawer and the keyboard goes to its heading; with other months or a filter on screen the preview says what it covers', async ({ page, request, entrySite, bearer }) => {
     // at 25% Short Work runs far into 2027; at 100% it ends months earlier
     await put(request, entrySite, bearer, 'short-work', short, 25);
-    await visit(page, entrySite, '/people', 'load-ready');
+    await visit(page, entrySite, '/workload', 'load-ready');
     const late = '2027-08';
     await cell(page, ada, late).click();
     await expect(page.getByTestId('load-popover-item-short-work')).toBeVisible();
@@ -248,12 +248,12 @@ test.describe('Load cell drawer (OWN-D141)', () => {
     await page.keyboard.press('Escape');
     await expect(cell(page, ada, late)).toBeFocused();
 
-    await visit(page, entrySite, '/people?from=2026-10&to=2027-09', 'load-ready');
+    await visit(page, entrySite, '/workload?from=2026-10&to=2027-09', 'load-ready');
     await cell(page, ada).click();
     await field(page, long).click();
     await input(page, long).fill('60');
     await expect(preview(page, long)).toContainText(/The load preview covers Dec 26 to \w{3} \d\d only\./); // from this month to the last with load (owner 2026-12-30)
-    await visit(page, entrySite, '/people?q=long', 'load-ready');
+    await visit(page, entrySite, '/workload?q=long', 'load-ready');
     await cell(page, ada).click();
     await field(page, long).click();
     await input(page, long).fill('60');
@@ -264,7 +264,7 @@ test.describe('Load cell drawer (OWN-D141)', () => {
   test('OWN-D141-AC-08 [e2e] a contributor and a viewer read the drawer and see no control in it; the drawer with an open field passes axe and stays inside the window at 1440, 900 and 390 px', async ({ page, entrySite }) => {
     for (const width of [1440, 900, 390]) {
       await page.setViewportSize({ width, height: 900 });
-      await visit(page, entrySite, '/people', 'load-ready');
+      await visit(page, entrySite, '/workload', 'load-ready');
       await cell(page, ada).click();
       await field(page, short).click();
       await input(page, short).fill('25');
@@ -278,7 +278,7 @@ test.describe('Load cell drawer (OWN-D141)', () => {
     }
     for (const role of ['contributor', 'viewer']) {
       await asRole(page, role);
-      await visit(page, entrySite, '/people', 'load-ready');
+      await visit(page, entrySite, '/workload', 'load-ready');
       await cell(page, ada).click();
       await expect(page.getByTestId('load-popover-item-short-work')).toContainText('60% allocated');
       await expect(drawer(page).getByRole('button')).toHaveText(['Close']);

@@ -110,12 +110,12 @@ export const capacityOperation = (person: { id: string; version: number }, capac
 
 // ---- what a change does to the load ----
 
-/** `2027-02` -> `Feb 27`, as the columns of the People table are headed. */
+/** `2027-02` -> `Feb 27`, as the columns of the table of Workload are headed. */
 export const monthLabel = (ym: string): string => `${formatMonth(ym).slice(0, 3)} ${ym.slice(2, 4)}`;
 
 const figures = (change: CellChange): string => { const pair = loadPair(change); return `${pair.before} → ${pair.after}`; };
 export const CELLS_NAMED = 6;
-/** "Load: Avery Feb 27 47% → 50%, Avery Mar 27 0% → 6%": the cells of the People table that change, up to six by name. */
+/** "Load: Avery Feb 27 47% → 50%, Avery Mar 27 0% → 6%": the cells of the table of Workload that change, up to six by name. */
 export function loadSentence(load: Pick<LoadImpact, 'changedCells'>): string {
   const cells = load.changedCells;
   if (cells.length === 0) return 'No load changes';
@@ -138,7 +138,7 @@ export function overChange(load: Pick<LoadImpact, 'changedCells' | 'overAllocate
 }
 export const OVER_WORDS = { becomes: 'becomes over-allocated', stops: 'is no longer over-allocated', more: 'becomes over-allocated in more months', fewer: 'is over-allocated in fewer months', other: 'is over-allocated in other months' } as const;
 
-/** What of the People page is on screen behind the dialog. */
+/** What of the Workload page is on screen behind the dialog. */
 export interface LoadView { months: readonly string[]; filtered: boolean }
 /** Why the table behind the dialog does not show every new figure: the preview always covers the months from today on that have load, of all projects. */
 export function viewSentences(load: Pick<LoadImpact, 'months'>, view: LoadView | undefined): string[] {

@@ -39,6 +39,7 @@ const AREA_DESCRIPTIONS: Readonly<Record<Area, string>> = {
   proposals: 'Proposed changes awaiting review.',
   changes: 'The change feed and change sets.',
   savedViews: 'Saved views of lists and boards.',
+  trash: 'The permanent delete of a deleted project or person.',
   audit: 'The audit log.',
   search: 'Search across entities.',
   lookup: 'Lookup values for pickers.',

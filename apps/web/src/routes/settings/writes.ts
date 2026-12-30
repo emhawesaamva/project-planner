@@ -61,6 +61,15 @@ export const restore = async (row: TrashRow): Promise<Written> => once<Written>(
     : unwrap(api.POST('/people/{personId}/restore', { params: { path: { personId: row.id }, header }, body: {} }));
 });
 
+/**
+ * Owner 2026-12-30: the permanent delete of a record in Trash, with the version its dialog was opened on. The answer is passed on without its change set: nothing
+ * can undo it, so the notice offers no Undo and the undo key goes past it to the change before.
+ */
+export const deletePermanently = async (record: Versioned): Promise<Written> => {
+  const { warnings } = await changeOnce(`DELETE /trash/${record.id}`, record, null, (header) => unwrap(api.DELETE('/trash/{recordId}', { params: { path: { recordId: record.id }, header } })));
+  return { changeSetId: null, warnings };
+};
+
 /** Reads that stay on screen through a write and are not re-read by it (`REFERENCE_READS` of api/writes.ts): the write that changes them says so. */
 export type SharedRead = 'settings' | 'today' | 'filter-options';
 export function useThenReread(): <T>(work: Promise<T>, ...reads: SharedRead[]) => Promise<T> {

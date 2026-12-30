@@ -1,5 +1,5 @@
 // R2-JOURNEYS close-out review (2026-12-22): what the page specs of R2-PAGE did not look at.
-//   Narrow widths (390 and 900 px): the Roadmap, People, Dependencies, Projects, Quarters and Team stay inside the window outside their own scroll
+//   Narrow widths (390 and 900 px): the Roadmap, Workload, Dependencies, Projects, Quarters and Team stay inside the window outside their own scroll
 //   regions and pass axe; on the project page the Move and Pin all controls can be reached and pressed and every delete confirmation fits.
 //   A session that ends in the middle of an edit: the sign-in dialog opens over the page, what was typed is kept, and the save goes through after
 //   signing in again; a signed-out visit to a row of a project page lands on that row after sign-in.
@@ -39,7 +39,7 @@ async function endSessions(dbName: string): Promise<void> {
 interface Row { id: string; version: number; name: string; date: string | null; kind: string; status: string; taskEnd?: string | null; plannedDate?: string | null; number: number | null }
 
 test.describe('Review pass: narrow widths, a session that ends mid-edit (R2-JOURNEYS)', () => {
-  test('R2-JOURNEYS [e2e] at 390 and 900 px the Roadmap, People with a breakdown open, Dependencies with a line open, Projects (cards and table), Quarters and Team stay inside the window outside their own scroll regions, and axe finds no serious violation', async ({ page, request, entrySite, bearer }) => {
+  test('R2-JOURNEYS [e2e] at 390 and 900 px the Roadmap, Workload with a breakdown open, Dependencies with a line open, Projects (cards and table), Quarters and Team stay inside the window outside their own scroll regions, and axe finds no serious violation', async ({ page, request, entrySite, bearer }) => {
     test.setTimeout(120_000);
     const ada = await write<{ id: string }>(request, entrySite, bearer, 'post', '/people', { name: 'Ada Review', kind: 'team', capacity: [{ from: '2026-12-01', percent: 100 }] });
     const ben = await write<{ id: string }>(request, entrySite, bearer, 'post', '/people', { name: 'Benedict Longname-Review', kind: 'team', capacity: [{ from: '2026-12-01', percent: 80 }] });
@@ -60,7 +60,7 @@ test.describe('Review pass: narrow widths, a session that ends mid-edit (R2-JOUR
     }
     const screens: { path: string; ready: string; open?: (page: Page) => Promise<void> }[] = [
       { path: `/roadmap?open=${KEY}`, ready: 'roadmap-ready' },
-      { path: '/people', ready: 'load-ready', open: async (p) => { await p.getByTestId(`load-cell-${ada.id}-2026-12`).click(); await expect(p.getByTestId('load-popover')).toBeVisible(); } },
+      { path: '/workload', ready: 'load-ready', open: async (p) => { await p.getByTestId(`load-cell-${ada.id}-2026-12`).click(); await expect(p.getByTestId('load-popover')).toBeVisible(); } },
       { path: '/dependencies', ready: 'deps-ready', open: async (p) => { await p.getByTestId('deps-toggle-decision-budget-approved-by-the-steering-group').click(); } },
       { path: '/projects', ready: 'projects-ready', open: async (p) => { await p.getByTestId(`projects-card-toggle-${KEY}`).click(); } },
       { path: '/projects?view=table', ready: 'projects-ready' },
@@ -75,11 +75,11 @@ test.describe('Review pass: narrow widths, a session that ends mid-edit (R2-JOUR
         expect(await overflow(page), `${screen.path} at ${width} px`).toEqual({ page: 0, outside: [] });
         await expectNoSeriousViolations(page, `${screen.path} at ${width} px`);
       }
-      // the breakdown of a People cell is inside the window; the Roadmap's toolbar buttons are too
-      await visit(page, entrySite, '/people', 'load-ready');
+      // the breakdown of a Workload cell is inside the window; the Roadmap's toolbar buttons are too
+      await visit(page, entrySite, '/workload', 'load-ready');
       await page.getByTestId(`load-cell-${ben.id}-2026-12`).click();
       const popover = await page.getByTestId('load-popover').boundingBox();
-      expect((popover?.x ?? -1) >= 0 && (popover?.x ?? 0) + (popover?.width ?? 0) <= width, `the People breakdown at ${width} px`).toBe(true);
+      expect((popover?.x ?? -1) >= 0 && (popover?.x ?? 0) + (popover?.width ?? 0) <= width, `the Workload breakdown at ${width} px`).toBe(true);
       await visit(page, entrySite, '/roadmap', 'roadmap-ready');
       for (const id of ['roadmap-button-zoom-week', 'roadmap-button-pan-left', 'roadmap-button-today', 'roadmap-button-pan-right', 'roadmap-button-fit', 'roadmap-button-legend']) {
         const box = await page.getByTestId(id).boundingBox();

@@ -25,25 +25,25 @@ async function openAlpha(page: Page): Promise<void> {
 }
 
 test.describe('A change on one screen is on the others (R2-CHECK)', () => {
-  test('OWN-D134-AC-01 [e2e] a capacity edited on Team reads the same on Team, People, the project page and the Roadmap, and is what the API holds; no page is loaded again', async ({ page, request, planSite, bearer }) => {
+  test('OWN-D134-AC-01 [e2e] a capacity edited on Team reads the same on Team, Workload, the project page and the Roadmap, and is what the API holds; no page is loaded again', async ({ page, request, planSite, bearer }) => {
     const avery = await personNamed(request, planSite, bearer, 'Avery');
     expect(avery.capacity).toEqual([expect.objectContaining({ from: null, percent: 80 })]);
     const assignment = (await read<{ id: string; personId: string }[]>(request, planSite, bearer, '/projects/alpha-upgrade/assignments')).find((row) => row.personId === avery.id);
 
     /** What each screen shows, read by walking the app. */
     const walk = async () => {
-      await rail(page, 'people', 'load-ready');
-      const people = { today: await flat(page.getByTestId(`load-availability-${avery.id}`)), february: await flat(page.getByTestId(`load-cell-${avery.id}-2027-02`)) };
+      await rail(page, 'workload', 'load-ready');
+      const workload = { today: await flat(page.getByTestId(`load-availability-${avery.id}`)), february: await flat(page.getByTestId(`load-cell-${avery.id}-2027-02`)) };
       await openAlpha(page);
       const project = { capacity: await flat(page.getByTestId(`project-assignment-${assignment?.id ?? ''}-availability`)), end: await flat(page.getByTestId('project-header-end')) };
       await rail(page, 'roadmap', 'roadmap-ready');
-      return { people, project, bar: await page.getByTestId('roadmap-bar-alpha-upgrade').getAttribute('data-end') };
+      return { workload, project, bar: await page.getByTestId('roadmap-bar-alpha-upgrade').getAttribute('data-end') };
     };
     await visit(page, planSite, '/team', 'team-table');
     let loads = 0;
     page.on('request', (one) => { if (one.isNavigationRequest()) loads += 1; });
     const before = await walk();
-    expect(before.people.today).toContain('80%');
+    expect(before.workload.today).toContain('80%');
     expect(before.project.capacity).toContain('80%');
     expect(before.bar).toBe('2027-02-25');
 
@@ -62,9 +62,9 @@ test.describe('A change on one screen is on the others (R2-CHECK)', () => {
     const finish = (await read<{ schedule: { finish: string } }>(request, planSite, bearer, '/plan/projects/alpha-upgrade')).schedule.finish;
     expect(row?.availabilityToday).toBe(40);
     expect(mdy(finish), 'the End date the dialog said before the save').toBe(said);
-    expect(after.people.today).toContain('40%');
-    expect(after.people.february).toBe(`${Math.round(row?.allocated[load.months.findIndex((month) => month.ym === '2027-02')] ?? Number.NaN)}%`);
-    expect(after.people.february).not.toBe(before.people.february);
+    expect(after.workload.today).toContain('40%');
+    expect(after.workload.february).toBe(`${Math.round(row?.allocated[load.months.findIndex((month) => month.ym === '2027-02')] ?? Number.NaN)}%`);
+    expect(after.workload.february).not.toBe(before.workload.february);
     expect(after.project.capacity).toContain('40%');
     expect(after.project.end).toContain(mdy(finish));
     expect(after.bar).toBe(finish);

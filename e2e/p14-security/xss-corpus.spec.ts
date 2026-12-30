@@ -263,8 +263,8 @@ test.describe('the XSS corpus over every stored text', () => {
           await look(`/projects/${key} health note`);
         }
       }
-      await visit(page, entrySite, `/people/${people[round]}`, 'person-ready');
-      await look(`/people/${people[round]}`);
+      await visit(page, entrySite, `/team/${people[round]}`, 'person-ready');
+      await look(`/team/${people[round]}`);
     }
     // the closed projects: what is recorded at the end of one is in its unfolded card, and in the form that edits it
     await visit(page, entrySite, '/projects?lifecycle=complete', 'projects-ready');

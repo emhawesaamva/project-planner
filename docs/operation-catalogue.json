@@ -692,6 +692,18 @@
       "group": "G06"
     },
     {
+      "name": "trash.delete",
+      "method": "DELETE",
+      "path": "/trash/{recordId}",
+      "group": "G10"
+    },
+    {
+      "name": "trash.get",
+      "method": "GET",
+      "path": "/trash/{recordId}",
+      "group": "G10"
+    },
+    {
       "name": "users.preferences.get",
       "method": "GET",
       "path": "/users/me/preferences",

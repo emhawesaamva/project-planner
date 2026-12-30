@@ -112,7 +112,7 @@ test.describe('What if', () => {
     await expect(page.getByTestId(`whatif-load-row-${avery.id}`)).toBeVisible();
     await page.getByTestId('whatif-input-everyone').check();
 
-    // owner 2026-12-29: a cell opens the drawer of the People screen: the month's figure now and with the what-if starts, and the projects behind it; nothing can be changed there
+    // owner 2026-12-29: a cell opens the drawer of the Workload page: the month's figure now and with the what-if starts, and the projects behind it; nothing can be changed there
     const cell = page.getByTestId(`whatif-cell-${avery.id}-2027-01`);
     await cell.click();
     const drawer = page.getByTestId('load-popover');
@@ -141,7 +141,7 @@ test.describe('What if', () => {
     await expect(page.getByTestId('load-popover-whatif')).toHaveText('No projects this month with the what-if starts.');
     await page.keyboard.press('Escape');
     await cell.focus();
-    await page.keyboard.press('ArrowDown'); // the grid of the People screen: arrows move, Enter opens
+    await page.keyboard.press('ArrowDown'); // the grid of the Workload page: arrows move, Enter opens
     await page.keyboard.press('Enter');
     await expect(drawer).toBeVisible();
     await expect(drawer).not.toHaveAttribute('data-person', avery.id);

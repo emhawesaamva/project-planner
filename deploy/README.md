@@ -119,11 +119,11 @@ After every pull, good or bad, `mac-pull.sh` writes one small file, `status/mac-
 
 A stale or failed backup **on the server** is not in the report: the pull still ends 1 and says so in the Mac's log and `status/pull.json`, but the server knows that about itself.
 
-Under Settings, General the owner reads a second line below the last backup: "Copy on your Mac: checked <date, time>, <n> backups, newest from <date>." A warning replaces or follows it: "The Mac has not reported for <n> days." (silence for more than 3 days), "The Mac has not reported yet.", "A copy on the Mac failed its check.", "The last pull on the Mac did not complete.", "The Mac's report cannot be read." `verify-prod.sh` check 11 has the same as a second line.
+The application does not show this report: Settings names the server's own last backup only (owner 2026-12-30). The report is read by `verify-prod.sh` check 11, as a second line; the API still returns it to the owner (`macCopy` of `system.backupStatus` and `system.status`).
 
-- **What the owner must do, once:** on the Mac, in the repository, `bash deploy/backup/mac-setup.sh` (no options; the saved settings are used and the key is kept). launchd runs an installed copy of the pull script, so until this is done the Mac does not report and Settings says "The Mac has not reported yet." Nothing changes on the server: the application user's ssh login that the pull uses may already write that folder.
+- **What the owner must do, once:** on the Mac, in the repository, `bash deploy/backup/mac-setup.sh` (no options; the saved settings are used and the key is kept). launchd runs an installed copy of the pull script, so until this is done the Mac does not report and check 11 warns that it has not reported yet. Nothing changes on the server: the application user's ssh login that the pull uses may already write that folder.
 - **If that ssh login is ever restricted** (a forced command or `rrsync -ro` in `authorized_keys`), the report can no longer be written; the pull still works and logs `NOTE    mac-pull: the report could not be sent to the server`. The narrowest thing to allow then is a write of the single file `mac-copy.json` in `~/apps/pm/backups/status/`. Do not widen the login for it.
-- **It is a statement by the Mac, not a proof.** The server cannot look at the Mac. Whoever controls the server, or the Mac's ssh login, can write a report that says `ok`. The Mac's own log (`~/Library/Logs/project-planner-backup.log`) and `~/Backups/project-planner/status/pull.json` are the authority on the copies; the line in Settings is a reminder to look, and a restore drill is the only proof that a copy restores.
+- **It is a statement by the Mac, not a proof.** The server cannot look at the Mac. Whoever controls the server, or the Mac's ssh login, can write a report that says `ok`. The Mac's own log (`~/Library/Logs/project-planner-backup.log`) and `~/Backups/project-planner/status/pull.json` are the authority on the copies; the line of check 11 is a reminder to look, and a restore drill is the only proof that a copy restores.
 - **The server reads the file as untrusted input**, on request only: at most 1024 bytes, exactly the five members, the set-name pattern, no time more than 5 minutes in the future, and a newest set that this server itself made (in the backup folder or named as a good backup in `last-run.json` or `history.jsonl`). A link is not followed. Anything else reads "The Mac's report cannot be read.", never as good. The file is never executed and never changes what the server does.
 - **A report cannot weaken the Mac or the key:** it travels from the Mac to the server only, the server still holds no credential for the Mac, and the private key is not read by the pull.
 
@@ -188,7 +188,7 @@ On the Mac, in the repository's `app` folder:
 
 The dump holds the application's database only: not MongoDB's users, not `~/apps/pm/.env`.
 
-Before choosing a set, look at the Mac itself: `~/Library/Logs/project-planner-backup.log` and `~/Backups/project-planner/status/pull.json` say which copies passed their check. They are the authority. The line "Copy on your Mac" in Settings and in `verify-prod.sh` (OWN-D149) repeats what the Mac last told the server; it is not proof, and a server that is damaged or in other hands can show anything there.
+Before choosing a set, look at the Mac itself: `~/Library/Logs/project-planner-backup.log` and `~/Backups/project-planner/status/pull.json` say which copies passed their check. They are the authority. The line "11 copy on the Mac" of `verify-prod.sh` (OWN-D149) repeats what the Mac last told the server; it is not proof, and a server that is damaged or in other hands can show anything there.
 
 1. Stop the application: `pm2 stop pm-api`.
 2. If the damaged database can still be read, keep it: `pp-backup.sh --label before-recovery`.
@@ -233,7 +233,7 @@ Run `verify` without `--manifest`: the migration records are made anew, so they 
 
 ### Limits
 
-- The Mac must be on, logged in and able to reach the server. Missed nights are caught up while the server still has them. Nothing sends an alarm: look at Settings, General in the application, at `verify-prod.sh` check 11 and at the Mac's log.
+- The Mac must be on, logged in and able to reach the server. Missed nights are caught up while the server still has them. Nothing sends an alarm: look at Settings, General in the application (the server's own backup only), at `verify-prod.sh` check 11 and at the Mac's log.
 - The server knows about the Mac's copies only what the Mac tells it (OWN-D149). A Mac that is off says nothing, which reads as a warning after 3 days; a report can be false if the server or the Mac's ssh login is in other hands.
 - The private key is only in the Mac's login Keychain. If that is lost, no backup can be read. Any program running as the owner on that Mac can ask the Keychain for it.
 - A lost server cannot delete the Mac's copies, but someone who controls the server can make false new ones: `age` hides the content, it does not prove who wrote it.

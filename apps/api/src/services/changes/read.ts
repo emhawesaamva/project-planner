@@ -14,6 +14,7 @@ import { redactDiff, redactDocument } from './diff.ts';
 import type { DiffItem } from './diff.ts';
 import type { EntityRegistry } from './entity-def.ts';
 import { tokenHidden } from './token-hidden.ts';
+import { PURGED_ENTITY, purgedImages } from './purged.ts';
 import { decodeFeedCursor, encodeFeedCursor } from './feed-cursor.ts';
 
 export interface ChangesReadContext {
@@ -122,7 +123,7 @@ export function createChangesReadService(deps: { db: Db; entities: EntityRegistr
    * assignment by its role or by the id of its person, so that one is named here, for the person it had in that change. A project has its key and title of today.
    * OWN-D178: an update of a project has its lifecycle and archived value before and after, read from the audit and nothing else of it, so stored changes have them too.
    */
-  async function withLabels(_ctx: ChangesReadContext, docs: readonly Document[], views: Record<string, unknown>[]): Promise<void> {
+  async function withLabels(ctx: ChangesReadContext, docs: readonly Document[], views: Record<string, unknown>[]): Promise<void> {
     const entries = await feed.find({ _id: { $in: docs.map((doc) => Number(doc.seq)) } }, { projection: { changeSetId: 1, entities: 1 } }).toArray();
     const recorded = new Map(entries.flatMap((entry) => (entry.entities as { entityType: string; entityId: string; label?: string; changedPaths?: string[] }[]).map((entity) => [`${String(entry.changeSetId)}/${entity.entityType}/${entity.entityId}`, entity] as const)));
     const all = views.flatMap((view) => view.entities as Labelled[]);
@@ -159,6 +160,9 @@ export function createChangesReadService(deps: { db: Db; entities: EntityRegistr
     const people = new Map((await db.collection('people').find({ _id: { $in: [...named] as never[] } }, { projection: { name: 1 } }).toArray()).map((row) => [String(row._id), String(row.name)] as const));
     const projectIds = [...new Set(all.flatMap((entity) => (entity.projectId ? [entity.projectId] : [])))];
     const projects = new Map((await db.collection('projects').find({ _id: { $in: projectIds as never[] } }, { projection: { key: 1, title: 1 } }).toArray()).map((row) => [String(row._id), row] as const));
+    // owner 2026-12-30: one that was deleted permanently keeps its name in the history. Not its key: another project may have it now, and the screen links with it
+    for (const [id, image] of await purgedImages(ctx.access, db, 'people', [...named].filter((one) => !people.has(one)))) people.set(id, String(image.name));
+    for (const [id, image] of await purgedImages(ctx.access, db, 'projects', projectIds.filter((one) => !projects.has(one)))) projects.set(id, { _id: id as never, title: image.title });
 
     const updated = views.filter((view) => (view.entities as Labelled[]).some((entity) => entity.entityType === 'projects' && entity.action === 'update')).map((view) => String(view.id));
     const turns = new Map(updated.length === 0 ? [] : (await db.collection('auditLog').find({ changeSetId: { $in: updated }, entityType: 'projects', 'diff.path': { $in: ['/lifecycle', '/archived'] } }, { projection: { changeSetId: 1, entityId: 1, diff: 1 } }).toArray())
@@ -185,7 +189,7 @@ export function createChangesReadService(deps: { db: Db; entities: EntityRegistr
       // and not a change of records that no longer exist only (OWN-D120)
       const undoable = list.filters.find((filter) => filter.field === 'undoable');
       const rest: ParsedList = { ...list, filters: list.filters.filter((filter) => filter.field !== 'undoable') };
-      const eligible = { undoneBy: null, undoes: null, channel: { $ne: 'migration' }, $or: [{ entities: { $size: 0 } }, { entities: { $elemMatch: { entityType: { $nin: [...RETIRED_ENTITY_TYPES] } } } }] };
+      const eligible = { undoneBy: null, undoes: null, channel: { $ne: 'migration' }, entities: { $not: { $elemMatch: PURGED_ENTITY } } /* a permanent delete stands */, $or: [{ entities: { $size: 0 } }, { entities: { $elemMatch: { entityType: { $nin: [...RETIRED_ENTITY_TYPES] } } } }] };
       const base = undoable === undefined ? {} : undoable.values[0] === true ? eligible : { $nor: [eligible] };
       const docs: Document[] = [];
       const out = await runList(sets, { access: ctx.access,

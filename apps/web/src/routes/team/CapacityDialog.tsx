@@ -1,4 +1,4 @@
-// OWN-D132 (OWN-D124): the capacity of one person over time, edited from Team and from a row of People: rows of a date, a percentage and a note. The
+// OWN-D132 (OWN-D124): the capacity of one person over time, edited from Team and from a row of Workload: rows of a date, a percentage and a note. The
 // person is read when the dialog opens, and what is saved is compared with, and sent for, that version: a change made meanwhile is said, never passed
 // over (OWN-D126). While it is open the server's preview (OWN-D123) says which End dates and load figures move; `onPreview` hands the load to the table behind.
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
@@ -26,7 +26,7 @@ interface Props {
   /** Null keeps the dialog closed. */
   person: { id: string; name: string } | null;
   onClose: () => void;
-  /** What the People table behind the dialog shows; left out on Team. */
+  /** What the table of Workload behind the dialog shows; left out on Team. */
   view?: LoadView | undefined;
   /** The load the change would give, or null while there is no answer for what is typed. Keep it stable (a state setter). */
   onPreview?: ((load: LoadImpact | null) => void) | undefined;

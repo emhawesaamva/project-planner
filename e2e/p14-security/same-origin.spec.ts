@@ -101,7 +101,7 @@ test.describe('no third party, no policy violation', () => {
     await expect(page.getByTestId('project-ready')).toBeAttached();
     const ids = await idsOf(page, site);
     for (const route of ROUTES) await visit(page, site, pathOf(route, ids), route.ready);
-    for (const path of ['/no-such-route', '/projects/no-such-project', '/people/per_00000000000000000000000000', '/settings/tokens', '/settings/users']) {
+    for (const path of ['/no-such-route', '/projects/no-such-project', '/team/per_00000000000000000000000000', '/settings/tokens', '/settings/users']) {
       await page.goto(`${site.api.baseUrl}${path}`);
       await expect(page.locator('[data-testid^="state-"]').first()).toBeVisible();
     }

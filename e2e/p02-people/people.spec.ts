@@ -164,7 +164,9 @@ test.describe('People on Team (OWN-D132)', () => {
       await page.unroute('**/api/v1/auth/session');
       await asRole(page, role);
       await visit(page, planSite, '/team', 'team-table');
-      await expect(page.getByTestId('team-page').getByRole('button')).toHaveCount(0);
+      // the buttons that are left sort and filter (owner 2026-12-30): three menus and six headings
+      await expect(page.getByTestId('team-page').getByRole('button')).toHaveText(['Kind', 'Company', 'Status', 'Name', 'Company', 'Kind', 'Status', 'Capacity today', 'Capacity changes']);
+      await expect(page.getByTestId('team-table').locator('tbody').getByRole('button')).toHaveCount(0);
     }
   });
 });
