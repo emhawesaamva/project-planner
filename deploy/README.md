@@ -213,7 +213,7 @@ Do steps 1 to 5 above, with three differences. Copying the set to the server (st
 
 ```
 age -d -i <(security find-generic-password -a "$USER" -s pp-backup-age-key -w) ~/Backups/project-planner/<name>.json.age | ssh <user>@<host> \
-  'cd ~/apps/pm/app && ~/.nvm/versions/node/v24.18.1/bin/node --env-file=$HOME/apps/pm/.env --import tsx apps/api/cli/pp.ts import-json -'
+  'cd ~/apps/pm/app && ~/.nvm/versions/node/v24.24.0/bin/node --env-file=$HOME/apps/pm/.env --import tsx apps/api/cli/pp.ts import-json -'
 ```
 
 The key stays on the Mac. The decrypted plan goes through the two pipes and ssh into the database, never to a disk. Expect `pp import-json: PASS: <n> documents in <n> collections are in <database>, each equal to the export of <time>`. Then check it on the server, and go on with step 7:

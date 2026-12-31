@@ -12,7 +12,7 @@ set -euo pipefail
 DEPLOY_HOST="${DEPLOY_HOST:?set DEPLOY_HOST to the ssh host name of the server}"
 DEPLOY_USER="${DEPLOY_USER:?set DEPLOY_USER to the login name on the server}"
 DEPLOY_DIR="${DEPLOY_DIR:-apps/pm}"          # relative to the remote home; holds .env, ecosystem.config.cjs and app/
-NODE_VERSION="${NODE_VERSION:-24.18.1}"
+NODE_VERSION="${NODE_VERSION:-24.24.0}"
 TARGET="${DEPLOY_USER}@${DEPLOY_HOST}"
 
 VERIFY_URL="${DEPLOY_VERIFY_URL:-}"

@@ -225,7 +225,7 @@ if ! host_checks; then
 else
   if ! command -v pm2 >/dev/null 2>&1 && [ -s "$HOME/.nvm/nvm.sh" ]; then
     # shellcheck disable=SC1091
-    . "$HOME/.nvm/nvm.sh" >/dev/null 2>&1 && nvm use "${NODE_VERSION:-24.18.1}" >/dev/null 2>&1
+    . "$HOME/.nvm/nvm.sh" >/dev/null 2>&1 && nvm use "${NODE_VERSION:-24.24.0}" >/dev/null 2>&1
   fi
   if ! command -v pm2 >/dev/null 2>&1; then
     fail "7 pm2: pm2 is not on the PATH (also looked in ~/.nvm), so $pm2_name cannot be checked"
