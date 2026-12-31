@@ -1,27 +1,61 @@
 {
   "note": "SEC-502: the answer of the npm registry about the installed packages, written by `pnpm audit:record` and read by tools/test/security/dependency-audit.test.ts. Do not edit by hand. `lockfileSha256` is the lock file it is about: after a change of a dependency the test fails until the audit is recorded again.",
-  "checkedOn": "2026-12-28",
-  "lockfileSha256": "18be6a9445ba24ac2ebe1c788e8dcfcb69948dee6eb964e96f470f38d76b8b63",
+  "checkedOn": "2026-12-31",
+  "lockfileSha256": "584d036c24bbf0b04a9f0f887da4daa30744bea00cf9177e9fdad7cad28a56bc",
   "production": {
     "dependencies": 177,
     "counts": {
       "info": 0,
-      "low": 0,
-      "moderate": 0,
+      "low": 1,
+      "moderate": 1,
       "high": 0,
       "critical": 0
     },
-    "advisories": []
+    "advisories": [
+      {
+        "id": "GHSA-ph72-6qx5-m2gq",
+        "package": "glob",
+        "severity": "moderate",
+        "title": "Glob: includeChildMatches:false ignore pattern built from unescaped directory name leaks children and suppresses siblings",
+        "vulnerable": ">=10.4.0 <=15.0.4",
+        "patched": ">=15.0.5"
+      },
+      {
+        "id": "GHSA-w4g8-mp59-hhc3",
+        "package": "glob",
+        "severity": "low",
+        "title": "Glob: Bypass of childrenIgnored() in GlobWalker.#step() and Processor.processPatterns() for Literal Path Prefixes",
+        "vulnerable": ">=9.2.0 <15.0.14",
+        "patched": ">=15.0.14"
+      }
+    ]
   },
   "all": {
-    "dependencies": 394,
+    "dependencies": 391,
     "counts": {
       "info": 0,
-      "low": 0,
-      "moderate": 0,
+      "low": 1,
+      "moderate": 1,
       "high": 0,
       "critical": 0
     },
-    "advisories": []
+    "advisories": [
+      {
+        "id": "GHSA-ph72-6qx5-m2gq",
+        "package": "glob",
+        "severity": "moderate",
+        "title": "Glob: includeChildMatches:false ignore pattern built from unescaped directory name leaks children and suppresses siblings",
+        "vulnerable": ">=10.4.0 <=15.0.4",
+        "patched": ">=15.0.5"
+      },
+      {
+        "id": "GHSA-w4g8-mp59-hhc3",
+        "package": "glob",
+        "severity": "low",
+        "title": "Glob: Bypass of childrenIgnored() in GlobWalker.#step() and Processor.processPatterns() for Literal Path Prefixes",
+        "vulnerable": ">=9.2.0 <15.0.14",
+        "patched": ">=15.0.14"
+      }
+    ]
   }
 }

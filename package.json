@@ -6,7 +6,7 @@
   "description": "Project Planner - project management application (Release 1 build)",
   "packageManager": "pnpm@12.26.0",
   "engines": {
-    "node": ">=24.18.1 <25"
+    "node": ">=24.24.0 <25"
   },
   "scripts": {
     "prepare": "node tools/install-hooks.mjs",

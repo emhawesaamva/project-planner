@@ -22,7 +22,7 @@ find_backup_node() {
   local candidate newest
   # shellcheck disable=SC2012
   newest="$(ls -1 "$HOME"/.nvm/versions/node/v*/bin/node 2>/dev/null | sort -V | tail -n 1)"
-  for candidate in "${PP_BACKUP_NODE:-}" "$HOME/.nvm/versions/node/v${NODE_VERSION:-24.18.1}/bin/node" "$(command -v node 2>/dev/null)" "$newest"; do
+  for candidate in "${PP_BACKUP_NODE:-}" "$HOME/.nvm/versions/node/v${NODE_VERSION:-24.24.0}/bin/node" "$(command -v node 2>/dev/null)" "$newest"; do
     if [ -n "$candidate" ] && [ -x "$candidate" ]; then NODE_BIN="$candidate"; return 0; fi
   done
   return 1

@@ -7,3 +7,8 @@ minimumReleaseAge: 4320
 overrides:
   # flatted 3.6.x was published inside the 3-day release-age window at P0 (2026-12-05); 3.5.1 is the newest outside it.
   flatted: 3.5.1
+  # Security (2026-12-31): GHSA-2xrw-5p2q-h55j (high) in js-yaml <4.3.3, via openapi-typescript (dev only);
+  # minimatch <11.0.25 and @isaacs/nonrecursive-glob-match <1.1.11 (moderate), via eslint (dev only).
+  js-yaml: 4.3.3
+  minimatch: 11.0.25
+  '@isaacs/nonrecursive-glob-match': 1.1.11

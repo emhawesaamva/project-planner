@@ -122,7 +122,7 @@ find_node() {
   if command -v node >/dev/null 2>&1; then NODE_BIN="$(command -v node)"; return 0; fi
   if [ -s "$HOME/.nvm/nvm.sh" ]; then
     # shellcheck disable=SC1091
-    . "$HOME/.nvm/nvm.sh" >/dev/null 2>&1 && nvm use "${NODE_VERSION:-24.18.1}" >/dev/null 2>&1 && NODE_BIN="$(command -v node)"
+    . "$HOME/.nvm/nvm.sh" >/dev/null 2>&1 && nvm use "${NODE_VERSION:-24.24.0}" >/dev/null 2>&1 && NODE_BIN="$(command -v node)"
   fi
   [ -n "$NODE_BIN" ] || die_usage "node is needed to read JSON and was not found (PATH or ~/.nvm)"
 }

@@ -154,7 +154,7 @@ main() {
   DIR="${words[0]:-apps/pm}"
   BASE="$HOME/$DIR"
   ARGUMENTS="${words[*]:+ ${words[*]}}"
-  NODE_VERSION="${words[1]:-24.18.1}"
+  NODE_VERSION="${words[1]:-24.24.0}"
   case "$command" in prepare|activate|back) ;; *) stop 2 "usage: release.sh prepare|activate|back [<dir>] [<node version>] [--database-restored]" ;; esac
   cd "$BASE" || stop 2 "there is no $BASE"
   "$command"

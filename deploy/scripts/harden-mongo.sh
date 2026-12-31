@@ -97,7 +97,7 @@ set_policy() { docker update --restart="${2:-no}" "$1" >/dev/null; }
 if [ "$use_pm2" -eq 1 ]; then
   if ! command -v pm2 >/dev/null 2>&1 && [ -s "$HOME/.nvm/nvm.sh" ]; then
     # shellcheck disable=SC1091
-    . "$HOME/.nvm/nvm.sh" >/dev/null 2>&1 && nvm use "${NODE_VERSION:-24.18.1}" >/dev/null 2>&1
+    . "$HOME/.nvm/nvm.sh" >/dev/null 2>&1 && nvm use "${NODE_VERSION:-24.24.0}" >/dev/null 2>&1
   fi
   command -v pm2 >/dev/null 2>&1 || refuse "pm2 is not on the PATH (also looked in ~/.nvm); the API must be stopped while the container is exchanged"
 fi
