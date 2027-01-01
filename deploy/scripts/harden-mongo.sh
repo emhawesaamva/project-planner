@@ -6,10 +6,13 @@
 #   a memory limit and a pids limit       a restart policy
 # It changes nothing unless --apply is given. Run it on the server as the application user (who is in the docker group; no root).
 #
-# Usage:  harden-mongo.sh [--apply] [--rollback] [--env-file <path>] [--base-url <https://host>] [--state-dir <dir>] [--no-pm2]
+# Usage:  harden-mongo.sh [--apply] [--rollback] [--image <name:tag@sha256:digest>] [--env-file <path>] [--base-url <https://host>] [--state-dir <dir>] [--no-pm2]
 #   (no option)   DRY RUN: shows the old container (environment values hidden), the `docker run` that would replace it and what it adds.
 #   --apply       does it: see "What --apply does" below.
 #   --rollback    DRY RUN of the way back; with --apply it puts the previous container back (the kept one, else one made from the saved inspect).
+#   --image       an upgrade (OWN-D179): the new container is made on this image, pinned by digest (MONGO_IMAGE of lib.sh), pulled if it is
+#                 missing. Everything else is as above; a container that already has every option is made again all the same. Keep to
+#                 patch releases of the same series: mongod may change its data files on a larger step, and --rollback then cannot go back.
 #   --env-file    the application's env file (or PP_ENV_FILE); default ~/apps/pm/.env. `pp backup:describe` and `pp verify` read the database
 #                 through it, as the application does. Nothing of it is printed.
 #   --base-url    the public origin through which /readyz is asked (or PP_BASE_URL); default PP_PUBLIC_BASE_URL of the env file. The API refuses a
@@ -47,7 +50,7 @@ step() { printf '\n== %s\n' "$*"; }
 
 apply=0; rollback=0; use_pm2=1
 env_file="${PP_ENV_FILE:-$(default_env_file)}"
-state_dir=""; base_url="${PP_BASE_URL:-}"
+state_dir=""; base_url="${PP_BASE_URL:-}"; new_image=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --apply)     apply=1; shift ;;
@@ -55,6 +58,7 @@ while [ $# -gt 0 ]; do
     --no-pm2)    use_pm2=0; shift ;;
     --env-file)  [ $# -ge 2 ] || die_usage "--env-file needs a value"; env_file="$2"; shift 2 ;;
     --base-url)  [ $# -ge 2 ] || die_usage "--base-url needs a value"; base_url="$2"; shift 2 ;;
+    --image)     [ $# -ge 2 ] || die_usage "--image needs a value"; new_image="$2"; shift 2 ;;
     --state-dir) [ $# -ge 2 ] || die_usage "--state-dir needs a value"; state_dir="$2"; shift 2 ;;
     -h|--help)   usage; exit 0 ;;
     *)           usage; die_usage "unknown argument: $1" ;;
@@ -69,6 +73,10 @@ max_backup_minutes="${PP_HARDEN_MAX_BACKUP_MINUTES:-120}"
 [[ "$name" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ && "$pm2_name" =~ ^[A-Za-z0-9._-]+$ ]] || die_usage "PM_MONGO_CONTAINER and PM_PM2_NAME may hold letters, digits, dot, dash and underscore only"
 [[ "$pids" =~ ^[0-9]{2,6}$ && "$max_backup_minutes" =~ ^[0-9]{1,5}$ ]] || die_usage "PM_MONGO_PIDS and PP_HARDEN_MAX_BACKUP_MINUTES must be numbers"
 [[ "$memory" =~ ^[0-9]+[kmgKMG]?$ ]] || die_usage "PM_MONGO_MEMORY must be a size such as 1g or 768m"
+if [ -n "$new_image" ]; then
+  [ "$rollback" -eq 0 ] || die_usage "--image and --rollback go not together: a rollback puts back the container that ran before, with its image"
+  [[ "$new_image" =~ ^[a-z0-9][a-z0-9._/-]*:[A-Za-z0-9._-]+@sha256:[0-9a-f]{64}$ ]] || die_usage "--image must be pinned by digest: name:tag@sha256:<64 hex>"
+fi
 [ -n "$state_dir" ] || state_dir="$(dirname "$env_file")/harden"
 backup_dir="$(dirname "$env_file")/backups"
 app_dir="$(cd "$LIB_DIR/../.." && pwd)"
@@ -240,13 +248,22 @@ docker inspect "$name" >"$inspect_file" || refuse "docker inspect $name failed"
 image_id="$(docker inspect -f '{{.Image}}' "$name")"
 docker image inspect "$image_id" >"$image_file" || refuse "the image of $name is no longer on this machine ($image_id)"
 chmod 600 "$inspect_file" "$image_file"
+new_image_file=""; new_id=""
+if [ -n "$new_image" ]; then
+  new_image_file="$state_dir/$stamp.new-image.json"
+  docker image inspect "$new_image" >/dev/null 2>&1 || docker pull -q "$new_image" >/dev/null || { rm -f "$inspect_file" "$image_file"; refuse "the image $new_image could not be pulled"; }
+  docker image inspect "$new_image" >"$new_image_file" && chmod 600 "$new_image_file" || refuse "docker image inspect $new_image failed"
+  new_id="$(docker image inspect -f '{{.Id}}' "$new_image")"
+  [ "$new_id" != "$image_id" ] || { rm -f "$inspect_file" "$image_file" "$new_image_file"; refuse "the container $name runs $new_image already"; }
+fi
+image_args=(); [ -z "$new_image_file" ] || image_args=(--image "$new_image_file")
 
 step "the container $name as it is now (environment values hidden; the full inspect is in $inspect_file, mode 600)"
 "$NODE_BIN" "$lib" redact "$inspect_file"
 step "its hardening now"
 "$NODE_BIN" "$lib" hardening "$inspect_file" && already=1 || already=0
 step "the container that replaces it"
-"$NODE_BIN" "$lib" plan "$inspect_file" "$image_file" --name "$name" --harden --memory "$memory" --pids "$pids" || { rm -f "$inspect_file" "$image_file"; refuse "the container cannot be made again as it is (see above); nothing was changed"; }
+"$NODE_BIN" "$lib" plan "$inspect_file" "$image_file" --name "$name" --harden --memory "$memory" --pids "$pids" "${image_args[@]}" || { rm -f "$inspect_file" "$image_file" $new_image_file; refuse "the container cannot be made again as it is (see above); nothing was changed"; }
 
 step "the last managed backup"
 if backup_state="$("$NODE_BIN" "$LIB_DIR/../backup/backup-lib.mjs" check-status "$backup_dir" 2>&1)" && backup_minutes="$("$NODE_BIN" "$lib" backup-age "$backup_dir" 2>/dev/null)" && [ "$backup_minutes" -le "$max_backup_minutes" ]; then
@@ -259,16 +276,16 @@ step "the API"
 ready_now && ready_ok=1 || ready_ok=0
 
 if [ "$apply" -eq 0 ]; then
-  rm -f "$inspect_file" "$image_file"
+  rm -f "$inspect_file" "$image_file" $new_image_file
   say ""
   [ "$ready_ok" -eq 1 ] || say "--apply would refuse: the API must answer /readyz first."
-  [ "$already" -eq 1 ] && say "The container already has every option; --apply would refuse."
+  [ "$already" -eq 1 ] && [ -z "$new_image" ] && say "The container already has every option; --apply would refuse."
   [ "$backup_ok" -eq 1 ] || say "--apply would refuse: make a backup first (deploy/backup/pp-backup.sh), then run this within $max_backup_minutes minutes."
   say "DRY RUN: nothing was changed. Run again with --apply to do it."
   exit 0
 fi
 
-[ "$already" -eq 0 ] || { rm -f "$inspect_file" "$image_file"; refuse "the container $name already has every option; nothing to do"; }
+[ "$already" -eq 0 ] || [ -n "$new_image" ] || { rm -f "$inspect_file" "$image_file"; refuse "the container $name already has every option; nothing to do"; }
 [ "$backup_ok" -eq 1 ] || { rm -f "$inspect_file" "$image_file"; refuse "no good managed backup younger than $max_backup_minutes minutes; run deploy/backup/pp-backup.sh first"; }
 [ "$ready_ok" -eq 1 ] || { rm -f "$inspect_file" "$image_file"; refuse "the API does not answer /readyz with 200 now (see above); nothing was changed"; }
 kept="$name-pre-harden-$stamp"
@@ -309,7 +326,7 @@ docker rename "$name" "$kept" || put_back "the container could not be renamed"
 set_policy "$kept" no || put_back "the restart policy of the old container could not be switched off"
 say "the old container is stopped and kept as $kept"
 printf '%s\n' "$stamp" >"$latest_file"
-"$NODE_BIN" "$lib" run "$inspect_file" "$image_file" --name "$name" --harden --memory "$memory" --pids "$pids" --variables "$state_dir/$stamp.env" >/dev/null; made=$?
+"$NODE_BIN" "$lib" run "$inspect_file" "$image_file" --name "$name" --harden --memory "$memory" --pids "$pids" "${image_args[@]}" --variables "$state_dir/$stamp.env" >/dev/null; made=$?
 rm -f "$state_dir/$stamp.env"
 [ "$made" -eq 0 ] || put_back "docker run refused the new container"
 say "the new container $name is started"
@@ -328,6 +345,8 @@ count_into "$state_dir/$stamp.restarted.json" || { docker logs --tail 80 "$name"
 step "the container $name now"
 docker inspect "$name" >"$state_dir/$stamp.hardened.json" && chmod 600 "$state_dir/$stamp.hardened.json"
 "$NODE_BIN" "$lib" hardening "$state_dir/$stamp.hardened.json" || put_back "the new container does not show the options"
+[ -z "$new_id" ] || [ "$(docker inspect -f '{{.Image}}' "$name")" = "$new_id" ] || put_back "the new container does not run $new_image"
+[ -z "$new_id" ] || say "image: $new_image"
 docker port "$name" 2>/dev/null | sed 's/^/published: /'
 
 undo=""; trap '' INT TERM   # from here the new container is the one that runs

@@ -7,7 +7,7 @@ name: pp
 # newest 7.0 patch instead. See PROGRESS.md "Spec issues" (P0-SI-1) before changing this line.
 services:
   mongo:
-    image: mongo:7.0.48@sha256:41e8195b2791692695e1dc9bd21cd51d0a3af05fff8ace9304a5c1acf94f1ae1
+    image: mongo:7.0.50@sha256:2e7d41a1f44c2298ee549ab9be485f1e09fc80864b39d55b2a738d7bd8651208
     # The test runs create and drop hundreds of databases, about 18,000 indexes in one api run. By default the server keeps the file of a dropped
     # index for five minutes (the snapshot history window) and until the next checkpoint (one a minute), and its open handle for ten minutes, about
     # 40 KB of memory each and outside the cache: 3 GB after one run and more with the next, until the server was killed, with thousands of files
@@ -43,7 +43,7 @@ services:
   # Migration scratch server (ruling Q29): started only with `--profile migrate`, never by `pnpm db:up`.
   mongo-scratch:
     profiles: ["migrate"]
-    image: mongo:7.0.48@sha256:41e8195b2791692695e1dc9bd21cd51d0a3af05fff8ace9304a5c1acf94f1ae1
+    image: mongo:7.0.50@sha256:2e7d41a1f44c2298ee549ab9be485f1e09fc80864b39d55b2a738d7bd8651208
     command: ["--replSet", "rs0", "--bind_ip_all", "--wiredTigerCacheSizeGB", "0.5"]
     ports: ["127.0.0.1:27018:27017"]
     volumes: ["pp-migrate-scratch:/data/db"]

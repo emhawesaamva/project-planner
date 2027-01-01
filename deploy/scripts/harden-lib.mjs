@@ -138,7 +138,8 @@ function healthArgs(health, problems) {
  * The `docker run` of a container that is `inspect` again, hardened or not.
  * @param inspect the object `docker inspect <container>` prints for it
  * @param image the object `docker image inspect <its image>` prints: what is the image's own and need not be said again
- * @param options `{ name, harden, memory?, pids? }`
+ * @param options `{ name, harden, memory?, pids?, image? }`: `image`, the `docker image inspect` of another image, makes the container on
+ *          that image instead (an upgrade): what the old container took from its own image is left for the new image to say
  * @returns `{ problems, args, env, added }`: `args` are the arguments after `docker run` (the env file is not among them), `env`
  *          the `NAME=value` lines of the env file, `added` what hardening adds, in words, `commandAt` where in `args` the container's own command begins
  */
@@ -254,7 +255,8 @@ export function planOf(inspect, image, options) {
 
   // the entrypoint, the image (by its id: exactly the one that ran) and the command
   if (Array.isArray(config.Entrypoint) && !same(config.Entrypoint, base.Entrypoint)) args.push('--entrypoint', config.Entrypoint[0] ?? '');
-  args.push(inspect.Image);
+  if (options.image && !options.image.Id) problems.push('the new image has no id: this is no `docker image inspect`');
+  args.push(options.image?.Id ?? inspect.Image);
   const commandAt = args.length;
   if (Array.isArray(config.Cmd) && !same(config.Cmd, base.Cmd)) args.push(...config.Cmd);
   return { problems, args, env, added, commandAt };
@@ -308,9 +310,9 @@ function main(argv) {
     case 'redact': // <inspect.json>
       process.stdout.write(`${JSON.stringify(redact(first(readJson(rest[0]))), null, 2)}\n`);
       return 0;
-    case 'plan': // <inspect.json> <image.json> --name N [--harden] [--memory M] [--pids P] [--variables F]
+    case 'plan': // <inspect.json> <image.json> --name N [--harden] [--memory M] [--pids P] [--image <new image.json>] [--variables F]
     case 'run': {
-      const plan = planOf(first(readJson(rest[0])), first(readJson(rest[1])), { name: option('--name'), harden: rest.includes('--harden'), memory: option('--memory'), pids: option('--pids') });
+      const plan = planOf(first(readJson(rest[0])), first(readJson(rest[1])), { name: option('--name'), harden: rest.includes('--harden'), memory: option('--memory'), pids: option('--pids'), image: option('--image') ? first(readJson(option('--image'))) : undefined });
       if (plan.problems.length > 0) {
         for (const problem of plan.problems) process.stderr.write(`refused: ${problem}\n`);
         return 3;
@@ -321,6 +323,7 @@ function main(argv) {
         process.stdout.write(`environment variables carried over (values not shown): ${plan.env.map((entry) => entry.split('=')[0]).join(', ') || 'none'}\n`);
         for (const line of plan.added) process.stdout.write(`adds: ${line}\n`);
         if (rest.includes('--harden') && plan.added.length === 0) process.stdout.write('adds: nothing; the container already has every option\n');
+        if (option('--image')) process.stdout.write(`image: ${first(readJson(rest[1])).Id} is replaced by ${first(readJson(option('--image'))).Id}\n`);
         return 0;
       }
       if (!envFile) { process.stderr.write('run needs --variables\n'); return 2; }

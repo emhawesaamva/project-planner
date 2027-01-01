@@ -62,6 +62,22 @@ describe('harden-mongo', () => {
     expect(plain.args.join(' ')).not.toMatch(/--read-only|--cap-drop|--security-opt|--memory/);
   });
 
+  it('OWN-D179-AC-30 [unit] with a new image (an upgrade) the container is made on that image by its id, and what the old one took from its own image (its version) is left to the new image; all else, the hardening included, is carried over', () => {
+    const old = { Id: 'sha256:image', Config: { ...image.Config, Env: ['PATH=/usr/bin', 'MONGO_VERSION=7.0.48'] } };
+    const next = { Id: 'sha256:next', Config: { ...image.Config, Env: ['PATH=/usr/bin', 'MONGO_VERSION=7.0.50'] } };
+    const hardened = container({ SecurityOpt: ['no-new-privileges'], CapDrop: ['ALL'], CapAdd: ['CHOWN', 'DAC_OVERRIDE', 'SETGID', 'SETUID'], ReadonlyRootfs: true, Memory: 2147483648, MemorySwap: 2147483648, PidsLimit: 1024, Tmpfs: { '/tmp': 'rw,noexec,nosuid,nodev,size=64m' } },
+      { Env: ['PATH=/usr/bin', 'MONGO_VERSION=7.0.48', 'EXAMPLE_VALUE=not-shown'] });
+    const plan = lib.planOf(hardened, old, { name: 'pm-mongo', harden: true, image: next });
+    expect(plan.problems).toEqual([]);
+    expect(plan.added).toEqual([]);
+    const line = ` ${plan.args.join(' ')} `;
+    expect(line).toContain(' sha256:next --replSet rs0 --keyFile /key ');
+    expect(line).not.toContain('sha256:image');
+    for (const part of ['-v data:/data/db', '--hostname abc123def456', '--read-only', '--cap-drop ALL', '--pids-limit 1024', '--restart always']) expect(line, part).toContain(` ${part}`);
+    expect(plan.env).toEqual(['EXAMPLE_VALUE=not-shown']);
+    expect(lib.planOf(hardened, old, { name: 'pm-mongo', harden: true, image: { Config: {} } }).problems).toContain('the new image has no id: this is no `docker image inspect`');
+  });
+
   it('OWN-D158-AC-11 [unit] nothing is made again as something less than it was or as something that cannot run: whatever is not carried over is a refusal, and so are a port beyond loopback and a cache too large for the memory limit', () => {
     const problems = (host: Record<string, unknown>, config: Record<string, unknown> = {}, options: Record<string, unknown> = {}): string => lib.planOf(container(host, config), image, { name: 'pm-mongo', harden: true, ...options }).problems.join('; ');
     for (const [host, word] of [[{ Privileged: true }, 'privileged'], [{ AutoRemove: true }, '--rm'], [{ CpusetCpus: '0' }, 'CPU set'], [{ Runtime: 'runsc' }, 'runtime'], [{ PidMode: 'host' }, 'PidMode'], [{ Devices: [{}] }, 'devices']] as const) expect(problems(host), word).toContain(word);

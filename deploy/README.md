@@ -91,6 +91,14 @@ The container was made by hand and its definition is in no file, so the script r
 - `~/apps/pm/harden/` (mode 700) holds the saved `docker inspect`, which includes the container's root password. Delete the folder's files only when no rollback is wanted; keep `latest`.
 - `/readyz` is asked by the public name: in production the API refuses `127.0.0.1` as a host name.
 
+**Upgrading MongoDB (`--image`, OWN-D179).** The same script moves the container to a new image, pinned by digest, with everything else kept, the hardening included:
+
+1. Raise `MONGO_IMAGE` in `scripts/lib.sh` and both services in `compose.dev.yaml` to the new `name:tag@sha256:<digest>`, test (with `PP_TEST_MONGODB_URI` pointing at a MongoDB of that image, never production) and deploy.
+2. On the server: `backup/pp-backup.sh --label before-mongo-upgrade`, then `scripts/harden-mongo.sh --image <the new MONGO_IMAGE>` (a dry run that shows both image ids), then the same with `--apply`.
+3. `verify-prod.sh`: check 7 "database image" passes once the running image is the pinned one. It fails between steps 1 and 2 by design.
+
+Keep to patch releases of one series (7.0.x): `--rollback --apply` puts the previous container, with its image, back on the same data, which mongod allows within a series. A step to another series changes the feature compatibility version and needs its own plan.
+
 If docker is not usable by the application user, the docker parts of checks 4 and 7, the image among them, print NOT RUN with that reason rather than passing.
 
 Tests: `apps/api/test/p10/verify-cli.test.ts` and `apps/api/test/p10/deploy-scripts.test.ts`; `apps/api/test/p10/backup.test.ts` for the backups and check 11; `tools/test/security/image-pin.test.ts` for the image line of check 7. No test runs the check scripts against a real server: the tests check them statically, run the helpers of `lib.sh` with a stub `curl`, run `verify-prod.sh` with nothing behind its address and a stand-in `docker` for the lines of checks 7 (image) and 11, and send smoke's requests to the real application on loopback.

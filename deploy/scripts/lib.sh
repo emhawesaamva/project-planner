@@ -17,7 +17,7 @@ LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # production with it and restore-drill.sh runs it. compose.dev.yaml cannot read this file and says it again; a test keeps the two equal. An
 # upgrade of the database changes it here first. The digest is that of the multi-platform index, which is what a pull records.
 # shellcheck disable=SC2034
-MONGO_IMAGE='mongo:7.0.48@sha256:41e8195b2791692695e1dc9bd21cd51d0a3af05fff8ace9304a5c1acf94f1ae1'
+MONGO_IMAGE='mongo:7.0.50@sha256:2e7d41a1f44c2298ee549ab9be485f1e09fc80864b39d55b2a738d7bd8651208'
 
 PASS_COUNT=0
 FAIL_COUNT=0
