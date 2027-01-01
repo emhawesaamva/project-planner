@@ -1,0 +1,21 @@
+# A notice when MongoDB 7.0 gets a new patch release (OWN-D179).
+# Dependabot opens a pull request that raises the pin in compose.dev.yaml only.
+# Before merging it:
+#   1. put the same image (tag and digest) in MONGO_IMAGE in deploy/scripts/lib.sh;
+#      test OWN-D179-AC-02 fails until both match;
+#   2. run pnpm test;
+#   3. after the deploy, upgrade the live database with
+#      deploy/scripts/harden-mongo.sh --image <image> (deploy/README.md, "Upgrading MongoDB").
+# Minor and major versions (7.2, 8.0) are ignored here: moving to 8.0 is a project of its own.
+version: 2
+updates:
+  - package-ecosystem: "docker-compose"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 2
+    commit-message:
+      prefix: "mongo"
+    ignore:
+      - dependency-name: "mongo"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
