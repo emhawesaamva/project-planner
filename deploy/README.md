@@ -97,6 +97,8 @@ The container was made by hand and its definition is in no file, so the script r
 2. On the server: `backup/pp-backup.sh --label before-mongo-upgrade`, then `scripts/harden-mongo.sh --image <the new MONGO_IMAGE>` (a dry run that shows both image ids), then the same with `--apply`.
 3. `verify-prod.sh`: check 7 "database image" passes once the running image is the pinned one. It fails between steps 1 and 2 by design.
 
+**Notice of a new patch:** `.github/dependabot.yml` has Dependabot check weekly for a new 7.0.x image and open a pull request. It raises the pin in `compose.dev.yaml` only: add the same image to `MONGO_IMAGE` in `scripts/lib.sh` on that branch (test OWN-D179-AC-02 fails until they match), then follow the steps above. Minor and major versions are ignored.
+
 Keep to patch releases of one series (7.0.x): `--rollback --apply` puts the previous container, with its image, back on the same data, which mongod allows within a series. A step to another series changes the feature compatibility version and needs its own plan.
 
 If docker is not usable by the application user, the docker parts of checks 4 and 7, the image among them, print NOT RUN with that reason rather than passing.
